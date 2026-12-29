@@ -1507,6 +1507,29 @@ export const CREATURE_SPECS = {
     attackRange: 4.0,
     usesTelegraph: true,
   },
+
+  // === ワールド3 最終ボス ===
+  bossOwlKing: {
+    kind: 'bossOwlKing',
+    name: '大フクロウ王',
+    icon: '🦉',
+    role: 'finalBoss',
+    world: 'world3',
+    trivia: '月影の樹海を統べる夜の覇王。闇のベール・月位相・古木への急降下・月蝕の嵐の4形態！全ての極技とひなたを総動員しろ！',
+    isPrey: false,
+    isBoss: true,
+    isFinalBoss: true,
+    maxHP: 22000,
+    attack: 340,
+    speed: 5.8,
+    xp: 9000,
+    heal: 0,
+    radius: 2.4,
+    aggroRadius: 24.0,
+    damageReduction: 0.22,
+    attackRange: 4.4,
+    usesTelegraph: true,
+  },
 };
 
 export const ENCHANTMENTS = [
