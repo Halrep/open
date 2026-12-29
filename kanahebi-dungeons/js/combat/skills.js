@@ -116,8 +116,8 @@ function triggerTackleShockwave(game) {
 }
 
 function activateTongueHook(game, spec, cf, lv = 1) {
-  const maxRange = lv >= 2 ? GAME_CONFIG.tongueHookLv2Range : GAME_CONFIG.tongueHookRange;
-  const dmgMult = lv >= 2 ? GAME_CONFIG.tongueHookLv2DmgMult : 1.25;
+  const maxRange = lv >= 3 ? GAME_CONFIG.tongueHookLv3Range : (lv >= 2 ? GAME_CONFIG.tongueHookLv2Range : GAME_CONFIG.tongueHookRange);
+  const dmgMult = lv >= 3 ? GAME_CONFIG.tongueHookLv3DmgMult : (lv >= 2 ? GAME_CONFIG.tongueHookLv2DmgMult : 1.25);
   const fwdX = -Math.sin(game.playerFacing);
   const fwdZ = -Math.cos(game.playerFacing);
 
@@ -134,9 +134,17 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     const dot = (fwdX * dx + fwdZ * dz) / dist;
     const minDot = wideAngle ? 0.15 : 0.32;
     if (dot < minDot) return;
-    // Lv.1は高空ボス＆金のフック柱を拒否（ヒント表示）
+    // 高空・月高空ボス＆上位フック柱のLvチェック
+    if (kind === 'airBoss' && obj.requiresLv3Hook && lv < 3) {
+      rejectedLv2 = { x: tx, z: tz, msg: '👅 月糸で高すぎる！『極・舌フック(Lv.3)』が必要！' };
+      return;
+    }
     if (kind === 'airBoss' && obj.highAltitude && lv < 2) {
       rejectedLv2 = { x: tx, z: tz, msg: '👅 高すぎて届かない！『真・舌フック(Lv.2)』が必要！' };
+      return;
+    }
+    if (kind === 'post' && obj.requiresLv3 && lv < 3) {
+      rejectedLv2 = { x: tx, z: tz, msg: '👅 月光のフック柱だ！『極・舌フック(Lv.3)』が必要！' };
       return;
     }
     if (kind === 'post' && obj.requiresLv2 && lv < 2) {
@@ -205,7 +213,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     boss.airborne = false;
     boss.highAltitude = false;
     boss.gimmickShield = false;
-    boss.stunTimer = lv >= 2 ? 6.0 : 5.5;
+    boss.stunTimer = lv >= 3 ? 6.6 : (lv >= 2 ? 6.0 : 5.5);
     boss.bossTimer = 0;
     boss.attackCd = 2.0;
     if (boss.rig.hookRingMesh) boss.rig.hookRingMesh.visible = false;
@@ -219,7 +227,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
       }
       game.callbacks.onBanner('💥 双子の連携を崩した！今が攻撃のチャンス！');
     }
-    game.applyDamageToCreature(boss, game.effectiveAttack * (lv >= 2 ? 1.85 : 1.4), 2.0, { allowAirborne: true, ignoreBackstab: true });
+    game.applyDamageToCreature(boss, game.effectiveAttack * (lv >= 3 ? 2.4 : (lv >= 2 ? 1.85 : 1.4)), 2.0, { allowAirborne: true, ignoreBackstab: true });
     if (boss.hp <= 0) {
       const idx = game.creatures.indexOf(boss);
       if (idx >= 0) {
@@ -269,7 +277,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
       c.x = pull.x;
       c.z = pull.z;
     } else if (!c.spec.isBoss) {
-      c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 1.3 : 0.9);
+      c.stunTimer = Math.max(c.stunTimer, lv >= 3 ? 2.5 : (lv >= 2 ? 1.3 : 0.9));
     }
     const res = game.applyDamageToCreature(c, game.effectiveAttack * dmgMult, 3.0, { ignoreBackstab: true });
     if (res.defeated) {
@@ -511,11 +519,13 @@ function activateSunBeam(game, spec, cf, lv = 1) {
 }
 
 function activateMoltStealth(game, spec, cf, lv = 1) {
-  const dur = lv >= 2 ? GAME_CONFIG.moltStealthLv2Duration : GAME_CONFIG.moltStealthDuration;
+  const baseDur = lv >= 3 ? GAME_CONFIG.moltStealthLv3Duration : (lv >= 2 ? GAME_CONFIG.moltStealthLv2Duration : GAME_CONFIG.moltStealthDuration);
+  const newMoonBonus = lv >= 3 && game.isNewMoon && game.isNewMoon() ? 2.2 : 0;
+  const dur = baseDur + newMoonBonus;
   setSkillCd(game, 'moltStealth', spec.cooldown * cf);
   game.timers.moltStealth = dur;
   game.state.isMoltStealth = true;
-  game.playerRig.setOpacity(0.26, lv >= 2 ? 0xf59e0b : 0xa855f7);
+  game.playerRig.setOpacity(0.26, lv >= 3 ? 0xa5b4fc : (lv >= 2 ? 0xf59e0b : 0xa855f7));
 
   if (game.moltHusk) {
     game.dynamicRoot.remove(game.moltHusk.mesh);
@@ -531,6 +541,7 @@ function activateMoltStealth(game, spec, cf, lv = 1) {
     z: game.playerPos.z,
     remaining: dur,
     explosive: lv >= 2,
+    lv3: lv >= 3,
   };
 
   for (const c of game.creatures) {
@@ -544,7 +555,7 @@ function activateMoltStealth(game, spec, cf, lv = 1) {
 
   soundEngine.play(lv >= 2 ? 'skillUpgrade' : 'moltStealth');
   game.spawnVoxelBurst(game.playerPos.x, game.playerPos.z, lv >= 2 ? 0xfacc15 : 0xc084fc, 14);
-  game.emitFloatingText(lv >= 2 ? '🌑 真・脱皮ステルス！' : '🌑 脱皮ステルス！', game.playerPos.x, 2.0, game.playerPos.z, lv >= 2 ? '#fde047' : '#d8b4fe', true);
+  game.emitFloatingText(lv >= 3 ? (newMoonBonus > 0 ? '🌑 極・脱皮（新月延長！）' : '🌑 極・脱皮ステルス！') : (lv >= 2 ? '🌑 真・脱皮ステルス！' : '🌑 脱皮ステルス！'), game.playerPos.x, 2.0, game.playerPos.z, lv >= 3 ? '#e0e7ff' : (lv >= 2 ? '#fde047' : '#d8b4fe'), true);
 }
 
 export function updateActiveSkills(game, dt) {

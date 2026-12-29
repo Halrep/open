@@ -541,6 +541,8 @@ function isDoorLocked(game, ctx, def) {
   if (def.lockedBy === 'puzzle') return !ctx.puzzleSolved;
   if (def.lockedBy === 'midboss') return !prog.midBossDefeated;
   if (def.lockedBy === 'boss') return !prog.bossDefeated && game.creatures.some((c) => c.spec.isBoss);
+  if (def.lockedBy === 'fullMoon') return game.state?.moonPhase === 'new';
+  if (def.lockedBy === 'newMoon') return game.state?.moonPhase !== 'new';
   return false;
 }
 
@@ -549,8 +551,13 @@ function updateDoorVisuals(game, ctx) {
     const locked = isDoorLocked(game, ctx, door);
     door.locked = locked;
     door.gate.visible = locked;
-    door.gateMat.color.setHex(locked ? 0xef4444 : 0x4ade80);
-    door.gateMat.emissive.setHex(locked ? 0x991b1b : 0x16a34a);
+    if (door.lockedBy === 'fullMoon' || door.lockedBy === 'newMoon') {
+      door.gateMat.color.setHex(locked ? 0x6366f1 : 0xe0e7ff);
+      door.gateMat.emissive.setHex(locked ? 0x3730a3 : 0xa5b4fc);
+    } else {
+      door.gateMat.color.setHex(locked ? 0xef4444 : 0x4ade80);
+      door.gateMat.emissive.setHex(locked ? 0x991b1b : 0x16a34a);
+    }
     door.gateMat.opacity = locked ? 0.82 : 0.2;
   }
 }
@@ -1194,6 +1201,13 @@ export function updateDungeonRoom(game, dt) {
       game.state.dungeonProgress[ctx.dungeon.id].altarClaimed = true;
       game.unlockSpecialSkill(ctx.skillAltar.skillId, ctx.skillAltar.level || 1);
     }
+  }
+
+  // 7.5) 月位相で開閉する扉（満月扉・新月扉）のリアルタイム更新
+  const curMoon = game.state?.moonPhase || 'full';
+  if (ctx._lastMoonPhase !== curMoon) {
+    ctx._lastMoonPhase = curMoon;
+    updateDoorVisuals(game, ctx);
   }
 
   // 8) 外への出口ポータル

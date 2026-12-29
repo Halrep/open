@@ -17,8 +17,8 @@ import {
   buildWorldGate,
 } from '../voxels.js';
 
-// ワールド3のダンジョンが実装済みになったら true にする（ポータル表示用）
-export const WORLD3_DUNGEONS_READY = false;
+// ワールド3のダンジョン（全4か所）のポータルを有効化
+export const WORLD3_DUNGEONS_READY = true;
 
 // 月の満ち欠け（満月10秒 → 新月10秒 の20秒周期）
 export const MOON_CYCLE = { fullSeconds: 10, newSeconds: 10 };
