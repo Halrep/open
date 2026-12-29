@@ -945,6 +945,56 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       }
       break;
     }
+    case 'lanternMoth':
+    case 'bossGreatMoth': {
+      const isMain = kind === 'bossGreatMoth';
+      const g = new THREE.Group();
+      g.scale.setScalar(isMain ? 1.85 : 1.35);
+      body.add(g);
+      addPart(0.46, 0.42, 0.96, isMain ? 0x3b0764 : 0x4c1d95, 0, 0.52, 0, g, { emissive: 0x7c3aed, emissiveIntensity: 0.45 });
+      addPart(0.32, 0.28, 0.30, 0xfef08a, 0, 0.62, -0.58, g, { emissive: 0xfacc15, emissiveIntensity: 1.1 });
+      for (const s of [-1, 1]) {
+        const w = addPart(1.15, 0.08, 0.96, isMain ? 0xe0e7ff : 0xc4b5fd, s * 0.72, 0.62, 0.04, g, { opacity: 0.86, emissive: isMain ? 0x818cf8 : 0x8b5cf6, emissiveIntensity: 0.65 });
+        w.rotation.z = s * -0.18;
+        animParts.push(w);
+        addPart(0.28, 0.09, 0.28, 0xbef264, s * 0.90, 0.66, 0.0, g, { emissive: 0xa3e635, emissiveIntensity: 1.1 });
+      }
+      if (isMain) {
+        darkBarrierMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(2.6, 18, 12),
+          getMaterial(0x6366f1, { opacity: 0.32, emissive: 0x4338ca, emissiveIntensity: 1.1, unique: true, doubleSide: true })
+        );
+        darkBarrierMesh.position.y = 1.4;
+        darkBarrierMesh.visible = false;
+        root.add(darkBarrierMesh);
+      }
+      break;
+    }
+    case 'sporeToad':
+    case 'bossVenomToad': {
+      const isMain = kind === 'bossVenomToad';
+      const g = new THREE.Group();
+      g.scale.setScalar(isMain ? 1.75 : 1.32);
+      body.add(g);
+      addPart(1.12, 0.72, 1.24, isMain ? 0x3f6212 : 0x4d7c0f, 0, 0.50, 0, g);
+      addPart(0.94, 0.48, 0.62, 0x65a30d, 0, 0.68, -0.58, g);
+      for (const s of [-1, 1]) {
+        addPart(0.26, 0.26, 0.26, 0xfde047, s * 0.34, 1.02, -0.64, g, { emissive: 0xeab308, emissiveIntensity: 0.8 });
+        addPart(0.36, 0.34, 0.66, 0x365314, s * 0.60, 0.24, 0.48, g);
+        addPart(0.24, 0.24, 0.24, 0xc084fc, s * 0.32, 0.96, 0.14, g, { emissive: 0x9333ea, emissiveIntensity: 1.15 });
+      }
+      if (isMain) {
+        addPart(0.56, 0.26, 0.56, 0xa855f7, 0, 1.04, 0.18, g, { emissive: 0x7e22ce, emissiveIntensity: 1.0 });
+      }
+      armorMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(isMain ? 2.4 : 1.8, 16, 12),
+        getMaterial(0xa855f7, { opacity: 0.36, emissive: 0x7c3aed, emissiveIntensity: 0.95, unique: true, doubleSide: true })
+      );
+      armorMesh.position.y = 1.1;
+      armorMesh.visible = false;
+      root.add(armorMesh);
+      break;
+    }
     default:
       addPart(0.5, 0.5, 0.5, 0x999999, 0, 0.25, 0);
   }

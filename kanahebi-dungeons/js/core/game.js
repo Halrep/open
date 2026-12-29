@@ -187,6 +187,7 @@ export class KanahebiGame {
       sunBaskCd: 0,
       sunBaskActive: 0,
       sunBaskTick: 0,
+      lingeringLight: 0,
       sunSlabTick: 0,
       waterBoost: 0,
       splashCd: 0,
@@ -1429,11 +1430,14 @@ export class KanahebiGame {
       highAltitude: kind === 'bossGiantToad' || kind === 'bossEagleGeneral',
       burrowed: false,
       armorActive: kind === 'antCaptain' || kind === 'giantMantis' || kind === 'giantRiverCrab'
-        || kind === 'bossQueenAnt' || kind === 'bossCrowKing' || kind === 'bossHornetQueen' || kind === 'bossKiteKing',
+        || kind === 'bossQueenAnt' || kind === 'bossCrowKing' || kind === 'bossHornetQueen' || kind === 'bossKiteKing'
+        || kind === 'sporeToad' || kind === 'bossVenomToad',
       requiresLv2Tackle: kind === 'giantRiverCrab' || kind === 'bossHornetQueen' || kind === 'bossKiteKing',
+      requiresLv3Tackle: kind === 'bossVenomToad',
       requiresLv2Beam: kind === 'bossGoldenSnake',
       darkBarrier: kind === 'bossGoldenSnake',
-      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
+      shadowVeil: kind === 'bossGreatMoth',
+      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
       darkBarrierTimer: 0,
       novaCd: 11.0,
       twinRole: opts.twinRole || 'swoop',
@@ -1539,7 +1543,12 @@ export class KanahebiGame {
     }
     this.state.activeSkill = skillId;
     const sk = SPECIAL_SKILLS[skillId];
-    if (nextLv >= 2 && prevLv < 2) {
+    if (nextLv >= 3 && prevLv < 3) {
+      soundEngine.play('skillUpgrade');
+      this.spawnSlashEffect(5.6, 0xc4b5fd, this.playerPos.x, this.playerPos.z);
+      this.callbacks.onBanner(`🌙 スペシャル技が極覚醒！『${sk.icon} ${sk.lv3Name || sk.lv2Name} (Lv.3)』を習得！`);
+      this.emitFloatingText(`${sk.icon} ${sk.lv3Name || sk.lv2Name}！`, this.playerPos.x, 2.4, this.playerPos.z, '#e0e7ff', true);
+    } else if (nextLv >= 2 && prevLv < 2) {
       soundEngine.play('skillUpgrade');
       this.spawnSlashEffect(4.8, 0xfacc15, this.playerPos.x, this.playerPos.z);
       this.callbacks.onBanner(`✨ スペシャル技が真覚醒！『${sk.icon} ${sk.lv2Name} (Lv.2)』を習得！`);
@@ -1685,8 +1694,21 @@ export class KanahebiGame {
     this.timers.sunBaskTick = 0;
     this.state.isSunBasking = true;
     soundEngine.play('sunBask');
-    this.spawnSlashEffect(2.4, 0xfacc15, this.playerPos.x, this.playerPos.z);
+    this.spawnSlashEffect(2.8, 0xfacc15, this.playerPos.x, this.playerPos.z);
     this.emitFloatingText(sunlit ? '☀️ ひなた大強化！' : '☀️ ひなたぼっこ！', this.playerPos.x, 1.8, this.playerPos.z, '#facc15', true);
+    // 周囲の闇のベール（ステルス中のボス等）を光で暴く！
+    for (const c of this.creatures) {
+      if (c.shadowVeil && Math.hypot(c.x - this.playerPos.x, c.z - this.playerPos.z) <= 9.5) {
+        c.shadowVeil = false;
+        c.gimmickShield = false;
+        c.bossTimer = 0;
+        c.stunTimer = Math.max(c.stunTimer, 5.2);
+        soundEngine.play('shatter');
+        this.spawnSlashEffect(4.6, 0xfef08a, c.x, c.z);
+        this.callbacks.onBanner(`☀️ ひなたの光で『${c.spec.name}』の闇のベールを暴いた！今だ！`);
+        this.emitFloatingText('☀️ 姿が暴かれた！', c.x, 3.2, c.z, '#fef08a', true);
+      }
+    }
   }
 
   triggerTailDrop() {
@@ -1906,6 +1928,18 @@ export class KanahebiGame {
     t.dodgeCd = Math.max(0, t.dodgeCd - dt);
     t.tailWhipCd = Math.max(0, t.tailWhipCd - dt);
     t.sunBaskCd = Math.max(0, t.sunBaskCd - dt * sunCdMult);
+    if (t.lingeringLight > 0) {
+      t.lingeringLight = Math.max(0, t.lingeringLight - dt);
+      for (const c of this.creatures) {
+        if (c.shadowVeil && Math.hypot(c.x - this.playerPos.x, c.z - this.playerPos.z) <= 10.5) {
+          c.shadowVeil = false;
+          c.gimmickShield = false;
+          c.stunTimer = Math.max(c.stunTimer, 4.5);
+          soundEngine.play('shatter');
+          this.emitFloatingText('☀️ 極光の残光で暴いた！', c.x, 3.2, c.z, '#fef08a', true);
+        }
+      }
+    }
     t.tailDropCd = Math.max(0, t.tailDropCd - dt);
     if (!t.specialCds) t.specialCds = { tackle: 0, tongueHook: 0, sunBeam: 0, moltStealth: 0 };
     if (!this.state.specialCds) this.state.specialCds = {};
@@ -2599,7 +2633,7 @@ export class KanahebiGame {
     const k = c.spec.kind;
     const isFlyer = [
       'crowScout', 'crowSentinel', 'bossTwinCrow', 'bossCrowKing', 'bossCrow',
-      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth',
+      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth', 'lanternMoth', 'bossGreatMoth',
     ].includes(k);
     const hoverY = c.airborne
       ? (c.highAltitude ? 5.6 : 4.0) + Math.sin(c.animPhase * 1.2) * 0.25
@@ -2618,6 +2652,18 @@ export class KanahebiGame {
     }
     if (c.rig.armorMesh) {
       c.rig.armorMesh.visible = !!c.armorActive;
+    }
+    if (c.rig.body) {
+      const wantFade = !!c.shadowVeil;
+      if (c._lastShadowVeil !== wantFade) {
+        c._lastShadowVeil = wantFade;
+        for (const f of c.rig.flashMeshes || []) {
+          if (f.mesh?.material) {
+            f.mesh.material.transparent = wantFade || f.mesh.material.opacity < 1;
+            f.mesh.material.opacity = wantFade ? 0.18 : 1.0;
+          }
+        }
+      }
     }
     if (c.rig.darkBarrierMesh) {
       const showBarrier = !!(c.darkBarrier || c.gimmickShield);
@@ -2677,6 +2723,13 @@ export class KanahebiGame {
       return { hit: false, crit: false, backstab: false, defeated: false };
     }
 
+    // 闇のベール展開中は光（太陽ビーム・ひなた）以外完全無効
+    if (c.shadowVeil && !opts.isSunBeam) {
+      soundEngine.play('switchFail');
+      this.emitFloatingText('🌑 闇のベール無効！ひなたか太陽ビーム！', c.x, 3.4, c.z, '#c4b5fd', false);
+      return { hit: false, crit: false, backstab: false, defeated: false };
+    }
+
     // ダンジョンボス＆ワールド最終ボスは、展開中の守りに対して通常攻撃を完全無効化（ゴリ押し不可！）
     const isMajorBoss = c.spec.isBoss && !c.spec.isMidBoss;
     if (isMajorBoss) {
@@ -2688,11 +2741,11 @@ export class KanahebiGame {
         this.emitFloatingText(msg, c.x, 3.4, c.z, '#d8b4fe', false);
         return { hit: false, crit: false, backstab: false, defeated: false };
       }
-      if (c.armorActive && (!opts.isTackle || (c.requiresLv2Tackle && (opts.tackleLv || 1) < 2))) {
+      if (c.armorActive && (!opts.isTackle || (c.requiresLv3Tackle && (opts.tackleLv || 1) < 3) || (c.requiresLv2Tackle && (opts.tackleLv || 1) < 2))) {
         soundEngine.play('switchFail');
-        const msg = c.requiresLv2Tackle
-          ? '🛡 無効！真・タックル(Lv.2)かギミック！'
-          : '🛡 無効！タックルかギミックで砕け！';
+        const msg = c.requiresLv3Tackle
+          ? '🛡 無効！極・タックル(Lv.3)で砕け！'
+          : (c.requiresLv2Tackle ? '🛡 無効！真・タックル(Lv.2)かギミック！' : '🛡 無効！タックルかギミックで砕け！');
         this.emitFloatingText(msg, c.x, 3.4, c.z, '#fbbf24', false);
         return { hit: false, crit: false, backstab: false, defeated: false };
       }

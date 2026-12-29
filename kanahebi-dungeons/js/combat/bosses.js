@@ -90,6 +90,19 @@ export function updateBossAI(game, c, dt) {
     case 'bossKiteKing':
       updateKiteKing(game, c, tx, tz, dist, nx, nz, dt, spdMult);
       break;
+    // ワールド3 ボス群（PR 2: ⑨ほたるの洞・⑩毒キノコ沼）
+    case 'lanternMoth':
+      updateLanternMoth(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'bossGreatMoth':
+      updateGreatMoth(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'sporeToad':
+      updateSporeToad(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'bossVenomToad':
+      updateVenomToad(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
     default:
       break;
   }
@@ -1009,4 +1022,118 @@ function updateKiteKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     }
   }
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (c.bossPhase === 3 ? 1.2 : 1.0), dt);
+}
+
+// ============================================================
+// ワールド3 ダンジョン⑨・⑩ 中ボス＆ボス（大ヨルガ・毒沼の大ガエル）
+// ============================================================
+function updateLanternMoth(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  if (!c.shadowVeil && c.bossTimer >= 6.5) {
+    c.shadowVeil = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🌑 闇に紛れた！ひなたかビーム！', c.x, 2.8, c.z, '#c4b5fd', true);
+  }
+  c.rig.setAlertState(c.shadowVeil ? 'barrier' : null);
+  if (c.attackCd <= 0) {
+    c.attackCd = 2.0;
+    spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.8, 3, 0xa855f7);
+    soundEngine.play('bossWarning');
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (c.shadowVeil ? 1.15 : 0.9), dt);
+}
+
+function updateGreatMoth(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  const enraged = c.hp <= c.maxHP * 0.5;
+  if (enraged && !c.enragedTriggered) {
+    c.enragedTriggered = true;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🦋 大ヨルガが激昂！光で闇のベールを破り『💥タックル』で叩き落とせ！');
+  }
+  // 闇のベールを定期的に張り直す（ひなた or 太陽ビームで剥がないと無効）
+  if (!c.shadowVeil && c.bossTimer >= (enraged ? 5.2 : 6.4)) {
+    c.shadowVeil = true;
+    c.gimmickShield = true;
+    c.bossTimer = 0;
+    soundEngine.play('moltStealth');
+    game.callbacks.onBanner('🌑 大ヨルガが闇のベールに消えた！『☀️極・太陽ビーム』か『☀️ひなた』で暴け！');
+    game.emitFloatingText('🌑 闇のベール展開！', c.x, 3.3, c.z, '#c4b5fd', true);
+  }
+  c.rig.setAlertState(c.shadowVeil ? 'barrier' : null);
+
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1) {
+      c.attackCd = enraged ? 1.7 : 2.1;
+      spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.85, enraged ? 5 : 4, 0x818cf8);
+      soundEngine.play('bossWarning');
+      return;
+    }
+    c.telegraphLeft = enraged ? 0.72 : 0.86;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.6, 0xa855f7);
+    return;
+  }
+  // 光（ひなた）が出ていると光に惹き寄せられて近づく
+  const lureMult = game.state.isSunBasking ? 1.25 : 1.0;
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * lureMult, dt);
+}
+
+function updateSporeToad(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  if (!c.armorActive && c.bossTimer >= 6.8) {
+    c.armorActive = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🛡 毒の甲羅再生！極タックルで砕け！', c.x, 2.9, c.z, '#c084fc', true);
+  }
+  c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+  if (c.attackCd <= 0) {
+    c.attackCd = 2.2;
+    game.spawnHazard(tx, tz, 3.0, 1.05, c.effectiveAttack * 0.85, 0xa855f7);
+    soundEngine.play('splash');
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
+}
+
+function updateVenomToad(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  const enraged = c.hp <= c.maxHP * 0.5;
+  if (enraged && !c.enragedTriggered) {
+    c.enragedTriggered = true;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🐸 毒沼の大ガエルが激昂！『💥極・突進タックル(Lv.3)』で毒鎧と胞子霧を吹き飛ばせ！');
+  }
+  if (!c.armorActive && c.bossTimer >= (enraged ? 5.5 : 6.8)) {
+    c.armorActive = true;
+    c.requiresLv3Tackle = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🛡 毒鎧再生！極・タックル(Lv.3)で砕け！', c.x, 3.4, c.z, '#e9d5ff', true);
+  }
+  c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1) {
+      // 胞子霧エリア展開（極タックルの衝撃波で消せる！）
+      c.attackCd = enraged ? 2.0 : 2.5;
+      for (let i = 0; i < (enraged ? 3 : 2); i++) {
+        const ang = (i * Math.PI * 2) / (enraged ? 3 : 2) + game.animClock;
+        const hx = tx + Math.cos(ang) * 2.8;
+        const hz = tz + Math.sin(ang) * 2.8;
+        game.spawnHazard(hx, hz, 2.7, 1.35, c.effectiveAttack * 0.9, 0xa855f7);
+      }
+      soundEngine.play('splash');
+      game.emitFloatingText('🍄 胞子霧！極タックルで吹き消せ！', c.x, 3.4, c.z, '#d8b4fe', false);
+      return;
+    }
+    // 大跳躍プレス攻撃
+    c.telegraphLeft = enraged ? 0.78 : 0.92;
+    game.spawnEnemyTelegraph(c, tx, tz, 4.2, 0xc084fc);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.15 : 1.0), dt);
 }
