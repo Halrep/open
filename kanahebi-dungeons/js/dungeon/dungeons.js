@@ -420,7 +420,7 @@ export const WORLD1_DUNGEONS = {
         sunTiles: [{ x: -5.5, z: -4.2 }],
         sunCrystals: [{ id: 'cc1_1', x: 6.8, z: -4.2 }],
         watchers: [
-          { x: 0, z: -5.6, range: 5.5, angle: 0.62, baseYaw: 0, sweepAmp: 1.0, sweepSpeed: 1.2 },
+          { x: 0, z: -5.6, range: 5.5, angle: 0.62, baseYaw: Math.PI, sweepAmp: 1.0, sweepSpeed: 1.2 },
         ],
         hidingSpots: [
           { type: 'rockCrevice', x: -6.2, z: -2.8, radius: 1.55 },

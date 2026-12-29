@@ -1604,12 +1604,11 @@ export function buildWatcher(range = 6.2, angle = 0.65) {
   pupil.position.set(0, 0, -0.38);
   head.add(eye, pupil);
 
-  // 視界コーン（-Z方向へ扇形）
+  // 視界コーン（-Z方向へ扇形：目の向き・当たり判定と完全一致）
   const coneGeo = new THREE.CircleGeometry(range, 20, Math.PI / 2 - angle / 2, angle);
-  const coneMat = getMaterial(0xef4444, { opacity: 0.28, emissive: 0xdc2626, emissiveIntensity: 0.8, doubleSide: true, unique: true });
+  const coneMat = getMaterial(0xef4444, { opacity: 0.32, emissive: 0xdc2626, emissiveIntensity: 0.9, doubleSide: true, unique: true });
   const cone = new THREE.Mesh(coneGeo, coneMat);
   cone.rotation.x = -Math.PI / 2;
-  cone.rotation.z = Math.PI;
   cone.position.y = -2.35;
   head.add(cone);
 
