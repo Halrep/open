@@ -1523,12 +1523,12 @@ export function buildCursedCrystal() {
   return { root: g, gem, mat };
 }
 
-export function buildIcePillar() {
+export function buildIcePillar(w = 1.85, d = 1.2) {
   const g = new THREE.Group();
-  const m1 = makeBox(1.85, 2.5, 1.2, 0x7dd3fc, { opacity: 0.76, emissive: 0x0284c7, emissiveIntensity: 0.5 });
-  m1.position.y = 1.25;
-  const m2 = makeBox(1.1, 1.4, 0.95, 0xe0f2fe, { opacity: 0.84, emissive: 0x38bdf8, emissiveIntensity: 0.6 });
-  m2.position.set(0.2, 2.2, 0.1);
+  const m1 = makeBox(w, 2.3, d, 0x7dd3fc, { opacity: 0.76, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+  m1.position.y = 1.15;
+  const m2 = makeBox(w * 0.62, 1.3, d * 0.78, 0xe0f2fe, { opacity: 0.84, emissive: 0x38bdf8, emissiveIntensity: 0.6 });
+  m2.position.set(w * 0.1, 2.05, 0.08);
   g.add(m1, m2);
   return g;
 }

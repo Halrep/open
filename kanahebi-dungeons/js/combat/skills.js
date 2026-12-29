@@ -91,7 +91,8 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     const dx = tx - game.playerPos.x;
     const dz = tz - game.playerPos.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.8 || dist > maxRange) return;
+    const minDist = kind === 'post' ? 2.6 : 0.8;
+    if (dist < minDist || dist > maxRange) return;
     const dot = (fwdX * dx + fwdZ * dz) / dist;
     const minDot = wideAngle ? 0.15 : 0.32;
     if (dot < minDot) return;
