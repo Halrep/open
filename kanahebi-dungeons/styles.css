@@ -135,7 +135,7 @@ button {
   display: flex;
   align-items: center;
   gap: 5px;
-  max-width: 260px;
+  max-width: 340px;
   background: rgba(0, 0, 0, 0.42);
   border-radius: 999px;
   padding: 3px 11px 3px 8px;
@@ -188,7 +188,7 @@ button {
   padding: 2px 6px;
   border-radius: 6px;
 }
-.buff-sun { background: #facc15; color: #422006; }
+.buff-sun { background: #78350f; color: #fef08a; border: 1px solid #facc15; }
 .buff-slab { background: #fbbf24; color: #451a03; }
 .buff-water { background: #38bdf8; color: #082f49; }
 .buff-hide { background: #166534; color: #bbf7d0; border: 1px solid #4ade80; }
@@ -201,7 +201,6 @@ button {
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.55);
   overflow: hidden;
-  margin-bottom: 5px;
 }
 
 .hp-wrap { height: 17px; }
@@ -460,66 +459,50 @@ button {
   pointer-events: none;
 }
 
-/* ==================== 右下アクションボタン群 ==================== */
+/* ==================== 右下アクションボタン群（二層同心円・親指アーク） ==================== */
 .action-pad {
   position: absolute;
-  right: calc(env(safe-area-inset-right, 0px) + 24px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  right: calc(env(safe-area-inset-right, 0px) + 18px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
   display: flex;
   flex-direction: row;
   align-items: flex-end;
-  gap: 10px;
   pointer-events: none;
   touch-action: none;
 }
 
-.basic-cluster {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 9px;
-  pointer-events: none;
-}
-
-.basic-top-row, .basic-bottom-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 8px;
-  pointer-events: auto;
-}
-
 .attack-arc-cluster {
   position: relative;
-  width: 206px;
-  height: 194px;
+  width: 264px;
+  height: 264px;
   flex-shrink: 0;
   pointer-events: none;
 }
 
 .attack-arc-cluster .attack-btn {
   position: absolute;
-  right: 12px;
-  bottom: 8px;
+  right: 14px;
+  bottom: 14px;
   pointer-events: auto;
 }
 
 .skill-btn {
   position: relative;
-  width: 64px;
-  height: 64px;
-  border-radius: 15px;
-  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.86);
   color: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
+  padding: 2px;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-  transition: transform 0.08s ease;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+  transition: transform 0.08s ease, box-shadow 0.14s ease;
 }
 
 .skill-btn:active, .attack-btn:active,
@@ -527,27 +510,48 @@ button {
   transform: scale(0.90);
 }
 
+.skill-btn.arc-btn {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: auto;
+}
+
+.skill-btn.arc-btn .key-hint {
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9.5px;
+  padding: 0 4px;
+}
+
 .sk-whip { background: linear-gradient(180deg, #38bdf8, #0284c7); }
 .sk-sun { background: linear-gradient(180deg, #facc15, #ca8a04); }
 .sk-drop { background: linear-gradient(180deg, #c084fc, #7e22ce); }
-.sk-potion { background: linear-gradient(180deg, #22c55e, #15803d); width: 62px; height: 62px; }
-.sk-potion.empty { background: linear-gradient(180deg, #334155, #1e293b); opacity: 0.58; }
-.sk-dodge { background: linear-gradient(180deg, #4ade80, #15803d); width: 66px; height: 66px; }
+.sk-potion { background: linear-gradient(180deg, #10b981, #047857); border-color: rgba(167, 243, 208, 0.9); }
+.sk-potion.empty { background: linear-gradient(180deg, #334155, #1e293b); border-color: rgba(148, 163, 184, 0.5); opacity: 0.56; }
+.sk-dodge { background: linear-gradient(180deg, #4ade80, #15803d); border-color: #dcfce7; box-shadow: 0 4px 12px rgba(34, 197, 94, 0.45); }
 
-.skill-btn.sp-arc-btn {
-  position: absolute;
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.88);
-  pointer-events: auto;
-  padding: 2px;
+/* 内側アーク：基本戦闘スキル（attack中心: right 58px, bottom 58px, R=110px） */
+.skill-btn.basic-arc-btn { width: 56px; height: 56px; }
+.skill-btn.basic-arc-btn.sk-dodge { width: 62px; height: 62px; }
+.skill-btn.basic-arc-btn .btn-icon { font-size: 20px; }
+.skill-btn.basic-arc-btn .btn-label { font-size: 10px; letter-spacing: -0.05em; }
+.skill-btn.basic-arc-btn .cd-text { font-size: 19px; }
+
+.skill-btn.pos-dodge { right: 135px; bottom: 8px; }
+.skill-btn.pos-whip  { right: 129px; bottom: 78px; }
+.skill-btn.pos-sun   { right: 82px;  bottom: 127px; }
+.skill-btn.pos-drop  { right: 15px;  bottom: 139px; }
+
+/* 外側アーク：緊急回復＋特別技4種（同心円 R=180px、内側と互い違い配置） */
+.skill-btn.outer-arc-btn {
+  width: 54px;
+  height: 54px;
+  border: 2.5px solid rgba(255, 255, 255, 0.86);
 }
-
-.skill-btn.sp-arc-btn .btn-icon { font-size: 20px; }
-.skill-btn.sp-arc-btn .btn-label { font-size: 9.5px; letter-spacing: -0.05em; }
-.skill-btn.sp-arc-btn .cd-text { font-size: 19px; }
-.skill-btn.sp-arc-btn .key-hint { top: 2px; left: 50%; transform: translateX(-50%); font-size: 10px; padding: 0 4px; }
+.skill-btn.outer-arc-btn .btn-icon { font-size: 19px; }
+.skill-btn.outer-arc-btn .btn-label { font-size: 9px; letter-spacing: -0.06em; }
+.skill-btn.outer-arc-btn .cd-text { font-size: 18px; }
 
 .skill-btn.sp-arc-btn.locked {
   background: rgba(15, 23, 42, 0.58);
@@ -563,11 +567,11 @@ button {
   box-shadow: 0 0 16px rgba(250, 204, 21, 0.88), inset 0 0 10px rgba(254, 240, 138, 0.35);
 }
 
-/* デスクトップ/標準弧配置（attack中心: right 56px, bottom 52px, R≈115px, 全ボタン非重複） */
-.skill-btn.sp-pos-0 { right: 146px; bottom: 18px; }
-.skill-btn.sp-pos-1 { right: 130px; bottom: 82px; }
-.skill-btn.sp-pos-2 { right: 68px; bottom: 132px; }
-.skill-btn.sp-pos-3 { right: 4px; bottom: 132px; }
+.skill-btn.pos-potion { right: 209px; bottom: 6px; }
+.skill-btn.sp-pos-0   { right: 202px; bottom: 87px; }
+.skill-btn.sp-pos-1   { right: 160px; bottom: 156px; }
+.skill-btn.sp-pos-2   { right: 93px;  bottom: 200px; }
+.skill-btn.sp-pos-3   { right: 12px;  bottom: 210px; }
 
 .skill-btn.highlighted {
   border-color: #fef08a;
@@ -1146,10 +1150,10 @@ button:disabled {
   .hp-wrap { height: 15px; }
   .bar-label { font-size: 11px; }
   .scale-btn { font-size: 11.5px; padding: 1px 6px; }
-  .quest-strip { max-width: 230px; }
+  .quest-strip { max-width: 280px; }
   .quest-text { font-size: 12px; }
-  .area-caption { font-size: 9.5px; }
-  #minimap { width: 78px; height: 78px; }
+  .area-caption { font-size: 9px; }
+  #minimap { width: 84px; height: 84px; }
   .joystick-zone {
     left: calc(env(safe-area-inset-left, 0px) + clamp(40px, 6.8vw, 84px));
     bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
@@ -1159,27 +1163,29 @@ button:disabled {
   .joystick-base { width: 112px; height: 112px; }
   .joystick-knob { width: 46px; height: 46px; }
   .action-pad {
-    right: calc(env(safe-area-inset-right, 0px) + clamp(24px, 4.5vw, 56px));
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-    gap: 8px;
+    right: calc(env(safe-area-inset-right, 0px) + clamp(20px, 3.8vw, 44px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   }
-  .basic-cluster { gap: 6px; }
-  .basic-top-row, .basic-bottom-row { gap: 5px; }
-  .skill-btn { width: 62px; height: 52px; border-radius: 13px; }
-  .sk-potion { width: 54px; height: 52px; }
-  .sk-dodge { width: 58px; height: 54px; }
-  .attack-arc-cluster { width: 180px; height: 164px; }
-  .attack-arc-cluster .attack-btn { width: 74px; height: 74px; right: 10px; bottom: 6px; }
-  .skill-btn.sp-arc-btn { width: 50px; height: 50px; border-radius: 50%; }
-  .skill-btn.sp-arc-btn .btn-icon { font-size: 17px; }
-  .skill-btn.sp-arc-btn .btn-label { font-size: 8.5px; letter-spacing: -0.06em; }
-  .skill-btn.sp-arc-btn .cd-text { font-size: 16px; }
-  .skill-btn.sp-pos-0 { right: 128px; bottom: 14px; }
-  .skill-btn.sp-pos-1 { right: 112px; bottom: 68px; }
-  .skill-btn.sp-pos-2 { right: 58px; bottom: 110px; }
-  .skill-btn.sp-pos-3 { right: 4px; bottom: 112px; }
-  .btn-icon { font-size: 18px; }
-  .btn-label { font-size: 9.5px; letter-spacing: -0.05em; }
+  .attack-arc-cluster { width: 222px; height: 224px; }
+  .attack-arc-cluster .attack-btn { width: 72px; height: 72px; right: 10px; bottom: 12px; }
+  .skill-btn.basic-arc-btn { width: 48px; height: 48px; border-radius: 50%; }
+  .skill-btn.basic-arc-btn.sk-dodge { width: 52px; height: 52px; }
+  .skill-btn.basic-arc-btn .btn-icon { font-size: 17px; }
+  .skill-btn.basic-arc-btn .btn-label { font-size: 8.5px; letter-spacing: -0.06em; }
+  .skill-btn.basic-arc-btn .cd-text { font-size: 16px; }
+  .skill-btn.pos-dodge { right: 113px; bottom: 6px; }
+  .skill-btn.pos-whip  { right: 106px; bottom: 65px; }
+  .skill-btn.pos-sun   { right: 66px;  bottom: 107px; }
+  .skill-btn.pos-drop  { right: 9px;   bottom: 117px; }
+  .skill-btn.outer-arc-btn { width: 46px; height: 46px; border-radius: 50%; }
+  .skill-btn.outer-arc-btn .btn-icon { font-size: 16px; }
+  .skill-btn.outer-arc-btn .btn-label { font-size: 8px; letter-spacing: -0.07em; }
+  .skill-btn.outer-arc-btn .cd-text { font-size: 15px; }
+  .skill-btn.pos-potion { right: 176px; bottom: 4px; }
+  .skill-btn.sp-pos-0   { right: 169px; bottom: 73px; }
+  .skill-btn.sp-pos-1   { right: 134px; bottom: 132px; }
+  .skill-btn.sp-pos-2   { right: 76px;  bottom: 170px; }
+  .skill-btn.sp-pos-3   { right: 7px;   bottom: 178px; }
   .atk-icon { font-size: 24px; }
   .atk-label { font-size: 12px; }
   .banner { top: max(54px, calc(env(safe-area-inset-top) + 46px)); font-size: 14px; padding: 6px 16px; }
@@ -1222,7 +1228,7 @@ button:disabled {
   .bar-wrap { width: 124px; }
   .hp-wrap { height: 14px; }
   .bar-label { font-size: 10.5px; }
-  .quest-strip { max-width: 190px; }
+  .quest-strip { max-width: 210px; }
   .quest-text { font-size: 11.5px; }
   .area-caption { font-size: 9px; }
   .icon-btn { width: 32px; height: 32px; font-size: 15px; }
@@ -1236,28 +1242,31 @@ button:disabled {
   .joystick-base { width: 104px; height: 104px; }
   .joystick-knob { width: 42px; height: 42px; }
   .action-pad {
-    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    right: calc(env(safe-area-inset-right, 0px) + 8px);
     bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
   }
-  .basic-cluster { gap: 5px; }
-  .basic-top-row, .basic-bottom-row { gap: 5px; }
-  .skill-btn { width: 52px; height: 46px; }
-  .sk-potion { width: 48px; height: 46px; }
-  .sk-dodge { width: 52px; height: 46px; }
-  .attack-arc-cluster { width: 164px; height: 148px; }
-  .attack-arc-cluster .attack-btn { width: 68px; height: 68px; right: 8px; bottom: 4px; }
-  .skill-btn.sp-arc-btn { width: 46px; height: 46px; border-radius: 50%; }
-  .skill-btn.sp-arc-btn .btn-icon { font-size: 15.5px; }
-  .skill-btn.sp-arc-btn .btn-label { font-size: 8px; }
-  .skill-btn.sp-pos-0 { right: 116px; bottom: 10px; }
-  .skill-btn.sp-pos-1 { right: 102px; bottom: 60px; }
-  .skill-btn.sp-pos-2 { right: 52px; bottom: 98px; }
-  .skill-btn.sp-pos-3 { right: 2px; bottom: 100px; }
-  .btn-icon { font-size: 16px; }
-  .btn-label { font-size: 9px; letter-spacing: -0.05em; }
+  .attack-arc-cluster { width: 208px; height: 212px; }
+  .attack-arc-cluster .attack-btn { width: 66px; height: 66px; right: 8px; bottom: 12px; }
+  .skill-btn.basic-arc-btn { width: 44px; height: 44px; border-radius: 50%; }
+  .skill-btn.basic-arc-btn.sk-dodge { width: 48px; height: 48px; }
+  .skill-btn.basic-arc-btn .btn-icon { font-size: 15.5px; }
+  .skill-btn.basic-arc-btn .btn-label { font-size: 8px; letter-spacing: -0.06em; }
+  .skill-btn.basic-arc-btn .cd-text { font-size: 15px; }
+  .skill-btn.pos-dodge { right: 104px; bottom: 6px; }
+  .skill-btn.pos-whip  { right: 98px;  bottom: 62px; }
+  .skill-btn.pos-sun   { right: 60px;  bottom: 101px; }
+  .skill-btn.pos-drop  { right: 7px;   bottom: 110px; }
+  .skill-btn.outer-arc-btn { width: 44px; height: 44px; border-radius: 50%; }
+  .skill-btn.outer-arc-btn .btn-icon { font-size: 15px; }
+  .skill-btn.outer-arc-btn .btn-label { font-size: 7.5px; letter-spacing: -0.07em; }
+  .skill-btn.outer-arc-btn .cd-text { font-size: 14px; }
+  .skill-btn.pos-potion { right: 164px; bottom: 3px; }
+  .skill-btn.sp-pos-0   { right: 158px; bottom: 68px; }
+  .skill-btn.sp-pos-1   { right: 124px; bottom: 124px; }
+  .skill-btn.sp-pos-2   { right: 69px;  bottom: 160px; }
+  .skill-btn.sp-pos-3   { right: 4px;   bottom: 168px; }
+  .atk-icon { font-size: 23px; }
+  .atk-label { font-size: 11.5px; }
   .enchant-card { width: 156px; padding: 10px 9px; }
   .book-grid { grid-template-columns: repeat(2, 1fr); }
 }
