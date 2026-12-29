@@ -61,7 +61,7 @@ function addFloatingText({ text, x, y, color, isLarge }) {
   el.style.left = `${Math.max(32, Math.min(window.innerWidth - 32, x))}px`;
   el.style.top = `${Math.max(40, Math.min(window.innerHeight - 60, y))}px`;
   el.style.color = color;
-  el.style.fontSize = isLarge ? '21px' : '15px';
+  el.style.fontSize = isLarge ? '26px' : '19px';
   floatingLayer.appendChild(el);
   setTimeout(() => el.remove(), 860);
 }

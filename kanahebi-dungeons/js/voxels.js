@@ -110,14 +110,14 @@ function getIconSpriteMaterial(symbol, bgColor = 'rgba(15,23,42,0.82)', borderCo
 export function buildLabelSprite(text, bgColor = 'rgba(15,23,42,0.86)', textColor = '#fef08a') {
   if (typeof document === 'undefined') return new THREE.Group();
   const c = document.createElement('canvas');
-  const fontSize = 30;
-  c.width = Math.max(160, Math.min(512, text.length * 30 + 44));
-  c.height = 64;
+  const fontSize = 38;
+  c.width = Math.max(180, Math.min(640, text.length * 38 + 52));
+  c.height = 76;
   const ctx = c.getContext('2d');
   ctx.fillStyle = bgColor;
   ctx.beginPath();
   if (ctx.roundRect) {
-    ctx.roundRect(4, 6, c.width - 8, c.height - 12, 16);
+    ctx.roundRect(4, 6, c.width - 8, c.height - 12, 18);
   } else {
     ctx.rect(4, 6, c.width - 8, c.height - 12);
   }
@@ -135,7 +135,7 @@ export function buildLabelSprite(text, bgColor = 'rgba(15,23,42,0.86)', textColo
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   mat.userData.unique = true;
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(c.width / 70, c.height / 70, 1);
+  sprite.scale.set(c.width / 56, c.height / 56, 1);
   return sprite;
 }
 
@@ -1267,8 +1267,8 @@ export function buildResetPad() {
   const base = makeBox(1.4, 0.08, 1.4, 0x0284c7, { emissive: 0x0369a1, emissiveIntensity: 0.65, castShadow: false });
   base.position.y = 0.04;
   const label = buildLabelSprite('やり直し', 'rgba(12,74,110,0.88)', '#bae6fd');
-  label.scale.set(1.4, 0.55, 1);
-  label.position.y = 0.85;
+  label.scale.set(1.85, 0.72, 1);
+  label.position.y = 0.9;
   g.add(base, label);
   return g;
 }
@@ -1312,7 +1312,7 @@ export function buildExitPortal(colorHex = 0x38bdf8) {
   const glow = makeBox(2.0, 0.08, 2.0, colorHex, { opacity: 0.45, emissive: colorHex, emissiveIntensity: 0.9, castShadow: false });
   glow.position.y = 0.05;
   const label = buildLabelSprite('外へ出る', 'rgba(15,23,42,0.86)', '#bae6fd');
-  label.position.set(0, 1.5, 0);
+  label.position.set(0, 1.55, 0);
   g.add(ring, glow, label);
   return g;
 }
@@ -1325,8 +1325,8 @@ export function buildHintSign(text) {
   board.position.y = 0.95;
   g.add(post, board);
   const label = buildLabelSprite(text, 'rgba(30,41,59,0.9)', '#fde047');
-  label.scale.set(2.3, 0.65, 1);
-  label.position.set(0, 1.85, 0);
+  label.scale.set(2.95, 0.85, 1);
+  label.position.set(0, 1.9, 0);
   g.add(label);
   return g;
 }
