@@ -87,9 +87,28 @@ export function updateStealthEnemyAI(game, c, dt) {
   const isHidden = isPlayerStealthHidden(game);
   const targetPos = decoy ? { x: decoy.x, z: decoy.z } : game.playerPos;
 
-  const sight = decoy
+  // ワールド3の月位相による視界変化（満月: 視界広 / 新月: 暗闇で隠れやすい、ひなた発光中は見られやすい）
+  let moonVisionMult = 1.0;
+  if (game.currentWorldId === 'world3') {
+    if (game.state?.moonPhase === 'new') {
+      moonVisionMult = game.state?.isSunBasking ? 1.05 : 0.72;
+    } else {
+      moonVisionMult = 1.25;
+    }
+  }
+  const effectiveVisionMult = (diff.visionMult || 1.0) * moonVisionMult;
+
+  let sight = decoy
     ? { seen: Math.hypot(decoy.x - c.x, decoy.z - c.z) < 12, instant: true, dist: Math.hypot(decoy.x - c.x, decoy.z - c.z) }
-    : canEnemySeePlayer(c, game.playerPos, isHidden, diff.visionMult, game.state.isMoltStealth);
+    : canEnemySeePlayer(c, game.playerPos, isHidden, effectiveVisionMult, game.state.isMoltStealth);
+
+  // ヨルガは「ひなた」の光に反応して近寄ってくる
+  if (!decoy && !sight.seen && c.spec.kind === 'nightMoth' && game.state?.isSunBasking && !game.state?.isMoltStealth) {
+    const dLight = Math.hypot(game.playerPos.x - c.x, game.playerPos.z - c.z);
+    if (dLight < 13.5) {
+      sight = { seen: true, instant: false, dist: dLight };
+    }
+  }
 
   const prevState = c.aiState || 'wander';
 

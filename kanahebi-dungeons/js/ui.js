@@ -4,6 +4,8 @@ import {
   CREST_ORDER,
   WORLD2_CRESTS,
   WORLD2_CREST_ORDER,
+  WORLD3_CRESTS,
+  WORLD3_CREST_ORDER,
   SPECIAL_SKILLS,
   SPECIAL_SKILL_ORDER,
 } from './config.js';
@@ -145,6 +147,7 @@ function syncUI(state) {
     if (rec?.bestClearSeconds != null) parts.push(`🏆 W1最速 ${formatPlayTime(rec.bestClearSeconds)}`);
     if (rec?.totalWins > 0) parts.push(`👑 W1討伐 ${rec.totalWins}回`);
     if (rec?.world2TotalWins > 0) parts.push(`🦅 W2制覇 ${rec.world2TotalWins}回`);
+    if (rec?.world3TotalWins > 0) parts.push(`🦉 W3制覇 ${rec.world3TotalWins}回`);
     if (found > 0) parts.push(`📖 図鑑 ${found}/${totalSpecies}`);
     const recEl = $('title-record');
     if (parts.length > 0) {
@@ -189,19 +192,28 @@ function syncUI(state) {
     renderPauseModal(state);
   }
   if (state.phase === 'victory' && lastPhase !== 'victory') {
+    const isW3Win = state.lastVictoryWorld === 'world3';
     const isW2Win = state.lastVictoryWorld === 'world2';
     $('victory-new-record').classList.toggle('hidden', !state.isNewRecord);
     const vTitle = $('victory-title');
     const vSub = $('victory-sub');
     const w2Btn = $('btn-goto-world2');
-    if (isW2Win) {
-      if (vTitle) vTitle.textContent = '🦅 大トンビ王をたおした！ 🦅';
-      if (vSub) vSub.textContent = '2つの世界と8つの迷宮を完全制覇した、真の天空覇王カナヘビだ！';
+    const w3Btn = $('btn-goto-world3');
+    if (isW3Win) {
+      if (vTitle) vTitle.textContent = '🦉 大フクロウ王をたおした！ 🦉';
+      if (vSub) vSub.textContent = '月影の樹海に朝が来た！3つの世界を制覇した伝説のカナヘビだ！';
       if (w2Btn) w2Btn.classList.add('hidden');
+      if (w3Btn) w3Btn.classList.add('hidden');
+    } else if (isW2Win) {
+      if (vTitle) vTitle.textContent = '🦅 大トンビ王をたおした！ 🦅';
+      if (vSub) vSub.textContent = '新たな世界『月影の樹海（ワールド3）』への月のゲートが開いたぞ！';
+      if (w2Btn) w2Btn.classList.add('hidden');
+      if (w3Btn) w3Btn.classList.remove('hidden');
     } else {
       if (vTitle) vTitle.textContent = '👑 大カラス王をたおした！ 👑';
       if (vSub) vSub.textContent = '新たな世界『裏山と大渓谷（ワールド2）』へのゲートが開いたぞ！';
       if (w2Btn) w2Btn.classList.remove('hidden');
+      if (w3Btn) w3Btn.classList.add('hidden');
     }
     renderStats($('victory-stats'), state, true);
   }
@@ -217,6 +229,17 @@ function syncUI(state) {
   $('hud-sun-badge').classList.toggle('hidden', !state.isSunBasking);
   $('hud-slab-badge').classList.toggle('hidden', !(state.onSunSlab || state.onSunTile));
   $('hud-water-badge').classList.toggle('hidden', !state.isWaterBoosted);
+
+  const moonBadge = $('hud-moon-badge');
+  if (moonBadge) {
+    if (state.worldId === 'world3') {
+      const isNew = state.moonPhase === 'new';
+      moonBadge.textContent = isNew ? '🌑新月' : '🌕満月';
+      moonBadge.className = `buff-badge ${isNew ? 'buff-moon-new' : 'buff-moon-full'}`;
+    } else {
+      moonBadge.className = 'buff-badge hidden';
+    }
+  }
 
   const hideBadge = $('hud-hide-badge');
   if (state.isMoltStealth) {
@@ -241,9 +264,11 @@ function syncUI(state) {
   // 現在ワールドの4つの紋章ミニトラッカー
   const crestEl = $('hud-crests');
   if (crestEl) {
-    const order = state.worldId === 'world2' ? WORLD2_CREST_ORDER : CREST_ORDER;
-    const dict = state.worldId === 'world2' ? WORLD2_CRESTS : CRESTS;
-    const owned = state.worldId === 'world2' ? (state.world2Crests || []) : (state.crests || []);
+    const isW3 = state.worldId === 'world3';
+    const isW2 = state.worldId === 'world2';
+    const order = isW3 ? WORLD3_CREST_ORDER : (isW2 ? WORLD2_CREST_ORDER : CREST_ORDER);
+    const dict = isW3 ? WORLD3_CRESTS : (isW2 ? WORLD2_CRESTS : CRESTS);
+    const owned = isW3 ? (state.world3Crests || []) : (isW2 ? (state.world2Crests || []) : (state.crests || []));
     crestEl.innerHTML = order.map((cid) => {
       const has = owned.includes(cid);
       return `<span class="crest-dot ${has ? 'got' : ''}" title="${dict[cid].name}">${has ? dict[cid].icon : '◇'}</span>`;
@@ -266,7 +291,8 @@ function syncUI(state) {
   if (questProgEl) questProgEl.textContent = state.questProgress;
 
   const areaBadge = $('hud-area-badge');
-  areaBadge.textContent = state.worldId === 'world2' ? `W2 ${state.currentArea.name}` : state.currentArea.name;
+  const wPrefix = state.worldId === 'world3' ? 'W3 ' : (state.worldId === 'world2' ? 'W2 ' : '');
+  areaBadge.textContent = `${wPrefix}${state.currentArea.name}`;
   areaBadge.style.borderColor = state.currentArea.badgeColor;
 
   // ボスHPバー
@@ -474,6 +500,8 @@ $('btn-pause-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-title').addEventListener('click', () => game.returnToTitle());
 $('btn-book-close').addEventListener('click', closeEncyclopedia);
 $('btn-goto-world2').addEventListener('click', () => game.enterWorld2FromVictory());
+const gotoW3Btn = $('btn-goto-world3');
+if (gotoW3Btn) gotoW3Btn.addEventListener('click', () => game.enterWorld3FromVictory());
 $('btn-endless').addEventListener('click', () => game.continueEndless());
 $('btn-victory-restart').addEventListener('click', () => game.startNewGame());
 $('btn-respawn').addEventListener('click', () => game.respawnAtLastShrine());

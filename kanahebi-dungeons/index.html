@@ -7,11 +7,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="カナヘビダンジョンズ" />
   <meta name="theme-color" content="#0f172a" />
-  <title>カナヘビ・ダンジョンズ 〜2つの世界・8つの迷宮〜</title>
+  <title>カナヘビ・ダンジョンズ 〜3つの世界と月影の樹海〜</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=14" />
+  <link rel="stylesheet" href="./styles.css?v=16" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -42,6 +42,7 @@
               💎<b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
               <span class="scale-ready-tag hidden" id="hud-scale-ready">覚醒!</span>
             </button>
+            <span id="hud-moon-badge" class="buff-badge hidden">🌕満月</span>
             <span id="hud-hide-badge" class="buff-badge hidden">🌿かくれ中</span>
             <span id="hud-sun-badge" class="buff-badge buff-sun hidden">☀️強化</span>
             <span id="hud-slab-badge" class="buff-badge buff-slab hidden">🪨回復</span>
@@ -194,6 +195,10 @@
         <div class="section-label">⛰️ あつめた紋章（ワールド2）</div>
         <div id="pause-crests-w2" class="enchant-pills"></div>
       </div>
+      <div id="pause-crests-w3-sec" class="build-section hidden">
+        <div class="section-label">🌙 あつめた紋章（ワールド3）</div>
+        <div id="pause-crests-w3" class="enchant-pills"></div>
+      </div>
       <div class="build-section">
         <div class="section-label">🌟 スペシャル技</div>
         <div id="pause-skills" class="enchant-pills"></div>
@@ -217,7 +222,7 @@
   <!-- 生き物図鑑モーダル -->
   <div id="encyclopedia-modal" class="overlay hidden">
     <div class="modal-inner book-box">
-      <h2 class="book-title">📖 庭と大渓谷の生き物図鑑 <span id="book-progress" class="book-prog">0 / 36</span></h2>
+      <h2 class="book-title">📖 3つの世界の生き物図鑑 <span id="book-progress" class="book-prog">0 / 40</span></h2>
       <p class="modal-sub">食べたり たおしたりした生き物が 記録されるぞ！</p>
       <div id="book-grid" class="book-grid"></div>
       <button id="btn-book-close" class="primary-btn small" type="button">とじる</button>
@@ -227,9 +232,9 @@
   <!-- タイトル画面 -->
   <div id="title-overlay" class="overlay title-bg">
     <div class="modal-inner title-inner">
-      <div class="tag-pill">🦎 3D ボクセル・2ワールド＆8ダンジョンRPG 🦎</div>
+      <div class="tag-pill">🦎 3D ボクセル・3ワールド冒険アクションRPG 🦎</div>
       <h1 class="game-title">カナヘビ・ダンジョンズ</h1>
-      <p class="game-subtitle">〜 大カラス王の庭、その先の大トンビ王の渓谷へ 〜</p>
+      <p class="game-subtitle">〜 はじまりの庭・大渓谷、そして月影の樹海へ 〜</p>
 
       <div id="title-record" class="record-pill hidden"></div>
 
@@ -244,7 +249,7 @@
         <button id="btn-start" class="primary-btn" type="button">🆕 はじめから</button>
         <button id="btn-title-book" class="secondary-btn" type="button">📖 生き物図鑑</button>
       </div>
-      <p class="tip-line">🌿 隠れ場所で敵の目をかわし、2つの世界と8つの迷宮を制覇せよ！ / 💻 PC: WASD・Space・1-7・Q・E・P</p>
+      <p class="tip-line">🌿 隠れ場所と月影を味方に、3つの世界を制覇せよ！ / 💻 PC: WASD・Space・1-7・Q・E・P</p>
     </div>
   </div>
 
@@ -257,6 +262,7 @@
       <div class="stats-grid" id="victory-stats"></div>
       <div class="btn-row">
         <button id="btn-goto-world2" class="primary-btn world2-btn hidden" type="button">⛰️ ワールド2『裏山と大渓谷』へ！</button>
+        <button id="btn-goto-world3" class="primary-btn world3-btn hidden" type="button">🌙 ワールド3『月影の樹海』へ！</button>
         <button id="btn-endless" class="secondary-btn" type="button">もっと探索をつづける</button>
         <button id="btn-victory-restart" class="primary-btn small" type="button">もういちど最初から</button>
       </div>
@@ -276,6 +282,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=14"></script>
+  <script type="module" src="./js/ui.js?v=16"></script>
 </body>
 </html>

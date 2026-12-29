@@ -5,6 +5,8 @@ import {
   CREST_ORDER,
   WORLD2_CRESTS,
   WORLD2_CREST_ORDER,
+  WORLD3_CRESTS,
+  WORLD3_CREST_ORDER,
   DIFFICULTIES,
   DIFFICULTY_ORDER,
   ENCHANTMENTS,
@@ -44,9 +46,13 @@ export function renderContinueButtons(summaries, onLoad) {
   if (!autoBtn || !manualBtn) return;
 
   const formatSlotSub = (s) => {
-    const wTag = s.worldId === 'world2'
-      ? `W2 ・ 紋章${s.world2CrestsCount || 0}/4`
-      : (s.world2Unlocked ? `W1 ・ 紋章${s.crestsCount}/4 (W2解放)` : `紋章${s.crestsCount}/4`);
+    const wTag = s.worldId === 'world3'
+      ? `W3 ・ 紋章${s.world3CrestsCount || 0}/4`
+      : (s.worldId === 'world2'
+        ? `W2 ・ 紋章${s.world2CrestsCount || 0}/4${s.world3Unlocked ? ' (W3解放)' : ''}`
+        : (s.world3Unlocked
+          ? `W1 ・ 紋章${s.crestsCount}/4 (W3解放)`
+          : (s.world2Unlocked ? `W1 ・ 紋章${s.crestsCount}/4 (W2解放)` : `紋章${s.crestsCount}/4`)));
     return `Lv.${s.level} ・ ${wTag} ・ ${s.locationLabel} ・ ${formatPlayTime(s.playSeconds)}`;
   };
 
@@ -69,14 +75,19 @@ export function renderContinueButtons(summaries, onLoad) {
 
 export function renderStats(targetEl, state, includeBest = false) {
   const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
-  const isW2 = state.lastVictoryWorld === 'world2' || state.worldId === 'world2';
-  const bestSec = isW2 ? state.records?.world2BestClearSeconds : state.records?.bestClearSeconds;
+  const isW3 = state.lastVictoryWorld === 'world3' || state.worldId === 'world3';
+  const isW2 = !isW3 && (state.lastVictoryWorld === 'world2' || state.worldId === 'world2');
+  const bestSec = isW3
+    ? state.records?.world3BestClearSeconds
+    : (isW2 ? state.records?.world2BestClearSeconds : state.records?.bestClearSeconds);
   const bestHtml = includeBest && bestSec != null
     ? `<div class="stat-cell"><small>最速クリア</small><b>${formatPlayTime(bestSec)}</b></div>`
     : '';
-  const crestHtml = state.world2Unlocked
-    ? `<div class="stat-cell"><small>紋章(W1/W2)</small><b>${state.crests?.length || 0}/4 ・ ${state.world2Crests?.length || 0}/4</b></div>`
-    : `<div class="stat-cell"><small>紋章</small><b>${state.crests?.length || 0} / 4</b></div>`;
+  const crestHtml = state.world3Unlocked
+    ? `<div class="stat-cell"><small>紋章(W1/W2/W3)</small><b>${state.crests?.length || 0}/4 ・ ${state.world2Crests?.length || 0}/4 ・ ${state.world3Crests?.length || 0}/4</b></div>`
+    : (state.world2Unlocked
+      ? `<div class="stat-cell"><small>紋章(W1/W2)</small><b>${state.crests?.length || 0}/4 ・ ${state.world2Crests?.length || 0}/4</b></div>`
+      : `<div class="stat-cell"><small>紋章</small><b>${state.crests?.length || 0} / 4</b></div>`);
   targetEl.innerHTML = `
     <div class="stat-cell"><small>難易度</small><b>${diff.icon} ${diff.name}</b></div>
     <div class="stat-cell"><small>到達レベル</small><b>Lv.${state.level}</b></div>
@@ -94,8 +105,11 @@ export function renderPauseModal(state) {
 
   const worldBadge = $('pause-world-badge');
   if (worldBadge) {
-    worldBadge.textContent = state.worldId === 'world2' ? '⛰️ W2 裏山と大渓谷' : '🏡 W1 はじまりの庭';
+    worldBadge.textContent = state.worldId === 'world3'
+      ? '🌙 W3 月影の樹海'
+      : (state.worldId === 'world2' ? '⛰️ W2 裏山と大渓谷' : '🏡 W1 はじまりの庭');
     worldBadge.classList.toggle('w2', state.worldId === 'world2');
+    worldBadge.classList.toggle('w3', state.worldId === 'world3');
   }
 
   $('pause-stats').innerHTML = `
@@ -135,7 +149,24 @@ export function renderPauseModal(state) {
     }
   }
 
-  // 習得スペシャル技（Lv.1 / ★Lv.2）
+  // W3 4つの紋章（解放後表示）
+  const w3Sec = $('pause-crests-w3-sec');
+  const w3Row = $('pause-crests-w3');
+  if (w3Sec && w3Row) {
+    w3Sec.classList.toggle('hidden', !state.world3Unlocked);
+    w3Row.innerHTML = '';
+    for (const cid of WORLD3_CREST_ORDER) {
+      const c = WORLD3_CRESTS[cid];
+      const has = state.world3Crests?.includes(cid);
+      const el = document.createElement('span');
+      el.className = `crest-pill ${has ? 'got' : ''}`;
+      el.style.borderColor = has ? c.color : 'rgba(148,163,184,0.35)';
+      el.textContent = has ? `${c.icon} ${c.name}` : `🔒 ${c.name}`;
+      w3Row.appendChild(el);
+    }
+  }
+
+  // 習得スペシャル技（Lv.1 / ★Lv.2 / 🌙Lv.3）
   const skillRow = $('pause-skills');
   skillRow.innerHTML = '';
   for (const sid of SPECIAL_SKILL_ORDER) {
@@ -143,8 +174,9 @@ export function renderPauseModal(state) {
     const lv = state.skillLevels?.[sid] || (state.unlockedSkills?.includes(sid) ? 1 : 0);
     const el = document.createElement('span');
     el.className = `enc-pill ${lv > 0 ? '' : 'locked'} ${lv >= 2 ? 'lv2' : ''}`;
-    el.style.borderColor = lv >= 2 ? '#facc15' : (lv > 0 ? s.color : 'rgba(148,163,184,0.3)');
-    if (lv >= 2) el.textContent = `★ ${s.icon} ${s.lv2Name} Lv.2`;
+    el.style.borderColor = lv >= 3 ? '#c4b5fd' : (lv >= 2 ? '#facc15' : (lv > 0 ? s.color : 'rgba(148,163,184,0.3)'));
+    if (lv >= 3) el.textContent = `🌙 ${s.icon} ${s.lv3Name || s.lv2Name} Lv.3`;
+    else if (lv >= 2) el.textContent = `★ ${s.icon} ${s.lv2Name} Lv.2`;
     else if (lv === 1) el.textContent = `${s.icon} ${s.name} Lv.1`;
     else el.textContent = `🔒 ${s.shortName}`;
     skillRow.appendChild(el);
@@ -180,7 +212,14 @@ export function renderPauseModal(state) {
   const warpBtn = $('btn-pause-switch-world');
   if (warpBtn) {
     warpBtn.classList.toggle('hidden', !state.world2Unlocked || !state.canManualSave);
-    warpBtn.textContent = state.worldId === 'world2' ? '🏡 W1の庭へ' : '⛰️ W2の渓谷へ';
+    const unlockedWorlds = ['world1'];
+    if (state.world2Unlocked) unlockedWorlds.push('world2');
+    if (state.world3Unlocked) unlockedWorlds.push('world3');
+    const curIdx = unlockedWorlds.indexOf(state.worldId || 'world1');
+    const nextW = unlockedWorlds[(curIdx + 1) % unlockedWorlds.length];
+    warpBtn.textContent = nextW === 'world3'
+      ? '🌙 W3の樹海へ'
+      : (nextW === 'world2' ? '⛰️ W2の渓谷へ' : '🏡 W1の庭へ');
   }
 }
 
@@ -197,11 +236,14 @@ export function renderEncyclopedia(records) {
   for (const spec of specs) {
     const count = encData[spec.kind]?.count || 0;
     const discovered = count > 0;
+    const isW3 = spec.world === 'world3';
     const isW2 = spec.world === 'world2';
     const card = document.createElement('div');
     const roleClass = spec.isFinalBoss ? 'final' : (spec.isBoss ? 'boss' : (spec.isPrey ? 'prey' : 'enemy'));
     card.className = `book-card ${discovered ? roleClass : 'locked'}`;
-    const wTag = `<span class="book-world-tag ${isW2 ? 'w2' : 'w1'}">${isW2 ? 'W2' : 'W1'}</span>`;
+    const wCls = isW3 ? 'w3' : (isW2 ? 'w2' : 'w1');
+    const wTxt = isW3 ? 'W3' : (isW2 ? 'W2' : 'W1');
+    const wTag = `<span class="book-world-tag ${wCls}">${wTxt}</span>`;
     if (discovered) {
       const verb = spec.isPrey ? '食べた' : 'たおした';
       card.innerHTML = `
@@ -213,13 +255,16 @@ export function renderEncyclopedia(records) {
         <div class="book-trivia">${spec.trivia}</div>
       `;
     } else {
+      const hint = isW3
+        ? '月影の樹海（W3）に生息しているらしい…'
+        : (isW2 ? '裏山と大渓谷（W2）に生息しているらしい…' : '庭やダンジョン（W1）に生息しているらしい…');
       card.innerHTML = `
         <div class="book-card-head">
           <span class="book-icon">❓ ${wTag}</span>
           <span class="book-count">${roleLabel[spec.role] || '未発見'}</span>
         </div>
         <div class="book-name">？？？</div>
-        <div class="book-trivia">${isW2 ? '裏山と大渓谷（W2）に生息しているらしい…' : '庭やダンジョン（W1）に生息しているらしい…'}</div>
+        <div class="book-trivia">${hint}</div>
       `;
     }
     grid.appendChild(card);
