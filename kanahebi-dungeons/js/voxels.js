@@ -297,6 +297,8 @@ export function buildKanahebiRig() {
         3: [0x38bdf8, 0x0c4a6e],
         4: [0xfacc15, 0xa16207],
         5: [0xf472b6, 0xbe185d],
+        6: [0x38bdf8, 0x0284c7],
+        7: [0xfef08a, 0xd97706],
       }[stage.tier] || [0xfacc15, 0xa16207];
 
       dorsalStripes.forEach((s) => {
@@ -382,8 +384,69 @@ export function buildMoltHusk() {
 }
 
 // ============================================================
-// 餌・天敵・中ボス・ボス・最終ボスのボクセルモデル（全18種）
+// 餌・天敵・中ボス・ボス・最終ボスのボクセルモデル（全36種）
 // ============================================================
+function buildRaptorBase(addPart, body, animParts, opts) {
+  const {
+    scale = 1.0,
+    bodyHex = 0x78350f,
+    bellyHex = 0xd6d3d1,
+    wingHex = 0x92400e,
+    wingTipHex = 0xf59e0b,
+    crestHex = 0xfacc15,
+    eyeHex = 0xfef08a,
+    hasCrown = false,
+    forkedTail = false,
+  } = opts;
+  const g = new THREE.Group();
+  g.scale.setScalar(scale);
+  body.add(g);
+
+  addPart(1.5, 1.35, 1.9, bodyHex, 0, 1.36, 0, g);
+  addPart(1.22, 0.85, 0.62, bellyHex, 0, 1.24, -0.78, g);
+  addPart(1.0, 0.92, 1.05, bodyHex, 0, 2.22, -0.82, g);
+  // 鋭いかぎ状のくちばし
+  addPart(0.42, 0.34, 0.82, 0xf59e0b, 0, 2.12, -1.62, g, { emissive: 0xb45309, emissiveIntensity: 0.3 });
+  addPart(0.30, 0.24, 0.28, 0xd97706, 0, 1.92, -1.94, g);
+  for (const s of [-1, 1]) {
+    addPart(0.18, 0.22, 0.22, eyeHex, s * 0.48, 2.34, -1.04, g, { emissive: eyeHex });
+  }
+  addPart(0.28, 0.44, 0.56, crestHex, 0, 2.78, -0.68, g, { emissive: crestHex, emissiveIntensity: 0.55 });
+
+  if (hasCrown) {
+    addPart(0.92, 0.28, 0.92, 0xfacc15, 0, 2.82, -0.82, g, { emissive: 0xca8a04 });
+    for (const [cx, cz] of [[-0.36, -1.16], [0.36, -1.16], [0, -0.46]]) {
+      addPart(0.20, 0.40, 0.20, 0xef4444, cx, 3.12, cz, g, { emissive: 0xdc2626 });
+    }
+  }
+
+  for (const s of [-1, 1]) {
+    const wingPivot = new THREE.Group();
+    wingPivot.position.set(s * 0.76, 1.62, 0);
+    addPart(2.05, 0.22, 1.28, wingHex, s * 1.02, 0, 0.12, wingPivot);
+    addPart(0.95, 0.18, 0.98, wingTipHex, s * 2.28, -0.04, 0.22, wingPivot, { emissive: wingTipHex, emissiveIntensity: 0.4 });
+    g.add(wingPivot);
+    animParts.push(wingPivot);
+  }
+
+  if (forkedTail) {
+    // トンビ特有の三味線バチ状の尾羽
+    for (const s of [-1, 1]) {
+      const tip = addPart(0.56, 0.16, 1.35, bodyHex, s * 0.42, 1.05, 1.48, g);
+      tip.rotation.set(0.24, s * 0.22, 0);
+    }
+    addPart(0.52, 0.16, 0.85, wingTipHex, 0, 1.08, 1.18, g);
+  } else {
+    const tailFan = addPart(1.18, 0.18, 1.08, bodyHex, 0, 1.04, 1.28, g);
+    tailFan.rotation.x = 0.28;
+  }
+
+  for (const s of [-1, 1]) {
+    addPart(0.22, 0.72, 0.22, 0xf59e0b, s * 0.40, 0.36, 0.05, g);
+    addPart(0.36, 0.14, 0.48, 0xfbbf24, s * 0.40, 0.07, -0.10, g);
+  }
+}
+
 function buildCrowBase(addPart, body, animParts, opts) {
   const { scale = 1.0, bodyHex = 0x18181b, wingTipHex = 0x312e81, crestHex = 0x7c3aed, eyeHex = 0xef4444, hasCrown = false } = opts;
   const g = new THREE.Group();
@@ -540,6 +603,141 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       addPart(0.10, 0.20, 0.12, 0xfef08a, 0, 0.34, -0.52, body, { emissive: 0xca8a04 });
       break;
     }
+    case 'bambooBeetle': {
+      addPart(0.46, 0.28, 0.62, 0x10b981, 0, 0.22, 0.02, body, { emissive: 0x047857, emissiveIntensity: 0.35 });
+      addPart(0.30, 0.20, 0.26, 0x34d399, 0, 0.20, -0.36);
+      addPart(0.16, 0.10, 0.16, 0xfef08a, 0, 0.32, -0.44);
+      break;
+    }
+    case 'riverShrimp': {
+      for (let i = 0; i < 4; i++) {
+        addPart(0.30 - i * 0.04, 0.20 - i * 0.02, 0.22, i % 2 === 0 ? 0x38bdf8 : 0x0ea5e9, 0, 0.22, -0.24 + i * 0.20, body, { emissive: 0x0284c7, emissiveIntensity: 0.3 });
+      }
+      for (const s of [-1, 1]) {
+        addPart(0.05, 0.05, 0.30, 0xe0f2fe, s * 0.10, 0.26, -0.46);
+      }
+      break;
+    }
+    case 'thunderCicada': {
+      addPart(0.42, 0.30, 0.68, 0xeab308, 0, 0.32, 0, body, { emissive: 0xa16207, emissiveIntensity: 0.45 });
+      for (const s of [-1, 1]) {
+        const w = addPart(0.44, 0.06, 0.56, 0xfef08a, s * 0.28, 0.42, 0.08, body, { opacity: 0.72, emissive: 0xfacc15, emissiveIntensity: 0.6 });
+        w.rotation.z = s * -0.22;
+        animParts.push(w);
+      }
+      break;
+    }
+    case 'rainbowBeetle': {
+      addPart(0.58, 0.34, 0.76, 0x34d399, 0, 0.28, 0.04, body, { emissive: 0x059669, emissiveIntensity: 0.85 });
+      addPart(0.50, 0.12, 0.66, 0xf472b6, 0, 0.46, 0.04, body, { emissive: 0xdb2777, emissiveIntensity: 0.85 });
+      addPart(0.36, 0.24, 0.30, 0x38bdf8, 0, 0.24, -0.44, body, { emissive: 0x0284c7, emissiveIntensity: 0.85 });
+      break;
+    }
+    case 'bambooMantis':
+    case 'giantMantis': {
+      const isGiant = kind === 'giantMantis';
+      const g = new THREE.Group();
+      g.scale.setScalar(isGiant ? 1.55 : 1.0);
+      body.add(g);
+      const cA = isGiant ? 0x047857 : 0x16a34a;
+      const cB = isGiant ? 0x10b981 : 0x4ade80;
+      addPart(0.46, 0.36, 1.15, cA, 0, 0.42, 0.18, g);
+      addPart(0.28, 0.75, 0.30, cB, 0, 0.82, -0.34, g);
+      addPart(0.50, 0.34, 0.38, cB, 0, 1.24, -0.46, g);
+      for (const s of [-1, 1]) {
+        addPart(0.14, 0.14, 0.12, 0xfacc15, s * 0.24, 1.30, -0.62, g, { emissive: 0xca8a04 });
+        const scythe = addPart(0.16, 0.16, 0.92, 0xfef08a, s * 0.40, 0.78, -0.78, g, { emissive: isGiant ? 0x10b981 : 0x000000, emissiveIntensity: 0.45 });
+        scythe.rotation.x = 0.42;
+        animParts.push(scythe);
+        for (const z of [0.0, 0.45]) {
+          animParts.push(addPart(0.52, 0.08, 0.08, cA, s * 0.38, 0.18, z, g));
+        }
+      }
+      if (isGiant) {
+        armorMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 1.1, 1.1),
+          getMaterial(0x10b981, { opacity: 0.36, emissive: 0x059669, emissiveIntensity: 0.7, unique: true })
+        );
+        armorMesh.position.set(0, 0.78, -0.68);
+        root.add(armorMesh);
+      }
+      break;
+    }
+    case 'hornetScout':
+    case 'bossHornetQueen': {
+      const isQ = kind === 'bossHornetQueen';
+      const g = new THREE.Group();
+      g.scale.setScalar(isQ ? 1.55 : 0.95);
+      body.add(g);
+      addPart(0.58, 0.50, 0.62, 0x18181b, 0, 0.96, -0.45, g);
+      addPart(0.76, 0.62, 1.05, 0xfacc15, 0, 0.92, 0.38, g, { emissive: 0xb45309, emissiveIntensity: 0.3 });
+      addPart(0.80, 0.18, 0.22, 0x18181b, 0, 0.98, 0.18, g);
+      addPart(0.80, 0.18, 0.22, 0x18181b, 0, 0.98, 0.58, g);
+      addPart(0.20, 0.20, 0.58, 0xef4444, 0, 0.80, 1.08, g, { emissive: 0xb91c1c, emissiveIntensity: 0.55 });
+      for (const s of [-1, 1]) {
+        addPart(0.14, 0.16, 0.12, 0xef4444, s * 0.26, 1.06, -0.74, g, { emissive: 0xef4444 });
+        const wing = addPart(1.15, 0.08, 0.58, 0xfef3c7, s * 0.68, 1.32, 0.02, g, { opacity: 0.72, emissive: 0xfde047, emissiveIntensity: 0.5 });
+        animParts.push(wing);
+      }
+      if (isQ) {
+        addPart(0.62, 0.26, 0.62, 0xfacc15, 0, 1.42, -0.45, g, { emissive: 0xca8a04 });
+        armorMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(2.2, 0.20, 8, 24),
+          getMaterial(0xf59e0b, { opacity: 0.72, emissive: 0xd97706, emissiveIntensity: 1.0, unique: true })
+        );
+        armorMesh.rotation.x = Math.PI / 2;
+        armorMesh.position.y = 0.92;
+        armorMesh.visible = false;
+        root.add(armorMesh);
+      }
+      break;
+    }
+    case 'riverCrab':
+    case 'giantRiverCrab': {
+      const isG = kind === 'giantRiverCrab';
+      const g = new THREE.Group();
+      g.scale.setScalar(isG ? 1.55 : 1.0);
+      body.add(g);
+      const shell = isG ? 0x0369a1 : 0xea580c;
+      const trim = isG ? 0x38bdf8 : 0xfb923c;
+      addPart(1.12, 0.52, 0.88, shell, 0, 0.42, 0, g, isG ? { emissive: 0x0284c7, emissiveIntensity: 0.35 } : {});
+      addPart(0.84, 0.16, 0.68, trim, 0, 0.70, 0.04, g);
+      for (const s of [-1, 1]) {
+        addPart(0.14, 0.22, 0.14, 0xfacc15, s * 0.30, 0.72, -0.46, g, { emissive: 0xca8a04 });
+        const claw = addPart(0.46, 0.34, 0.66, isG ? 0xf97316 : 0xc2410c, s * 0.76, 0.44, -0.62, g);
+        animParts.push(claw);
+        for (const z of [-0.18, 0.18]) {
+          animParts.push(addPart(0.56, 0.12, 0.12, shell, s * 0.72, 0.22, z, g));
+        }
+      }
+      if (isG) {
+        armorMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(2.05, 0.20, 8, 24),
+          getMaterial(0x38bdf8, { opacity: 0.72, emissive: 0x0284c7, emissiveIntensity: 1.0, unique: true })
+        );
+        armorMesh.rotation.x = Math.PI / 2;
+        armorMesh.position.y = 0.65;
+        armorMesh.visible = false;
+        root.add(armorMesh);
+      }
+      break;
+    }
+    case 'bossGiantToad': {
+      const g = new THREE.Group();
+      g.scale.setScalar(1.42);
+      body.add(g);
+      addPart(1.85, 1.05, 1.75, 0x0f766e, 0, 0.68, 0.12, g);
+      addPart(1.45, 0.42, 1.45, 0x99f6e4, 0, 0.24, -0.10, g);
+      addPart(1.38, 0.62, 1.02, 0x115e59, 0, 1.15, -0.58, g);
+      addPart(0.75, 0.28, 0.75, 0xfacc15, 0, 1.62, -0.56, g, { emissive: 0xca8a04 });
+      for (const s of [-1, 1]) {
+        addPart(0.32, 0.30, 0.32, 0xfacc15, s * 0.56, 1.50, -0.82, g, { emissive: 0xeab308 });
+        addPart(0.14, 0.18, 0.14, 0x09090b, s * 0.56, 1.50, -0.98, g);
+        const leg = addPart(0.58, 0.42, 0.85, 0x134e4a, s * 1.02, 0.32, 0.45, g);
+        animParts.push(leg);
+      }
+      break;
+    }
     case 'spider':
     case 'venomSpider':
     case 'bossGreatSpider': {
@@ -594,36 +792,52 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       break;
     }
     case 'snake':
-    case 'bossBlueSnake': {
+    case 'bossBlueSnake':
+    case 'viperScout':
+    case 'viperCaptain':
+    case 'bossGoldenSnake': {
       const isBlue = kind === 'bossBlueSnake';
+      const isGolden = kind === 'bossGoldenSnake';
+      const isViperCap = kind === 'viperCaptain';
+      const isViper = kind === 'viperScout';
       const g = new THREE.Group();
-      g.scale.setScalar(isBlue ? 1.42 : 1.0);
+      g.scale.setScalar(isGolden ? 1.56 : (isBlue ? 1.42 : (isViperCap ? 1.32 : 1.0)));
       body.add(g);
-      const headCol = isBlue ? 0x0d9488 : 0x6b705c;
-      const bodyA = isBlue ? 0x0f766e : 0x525b44;
-      const bodyB = isBlue ? 0x115e59 : 0x3d4433;
-      addPart(0.72, 0.44, 0.82, headCol, 0, 0.44, -0.75, g);
+      const headCol = isGolden ? 0xfacc15 : (isBlue ? 0x0d9488 : (isViperCap ? 0x92400e : (isViper ? 0x78350f : 0x6b705c)));
+      const bodyA = isGolden ? 0xeab308 : (isBlue ? 0x0f766e : (isViperCap || isViper ? 0x57534e : 0x525b44));
+      const bodyB = isGolden ? 0xd97706 : (isBlue ? 0x115e59 : (isViperCap || isViper ? 0x3f3f46 : 0x3d4433));
+      const stripeCol = isGolden ? 0x38bdf8 : (isBlue ? 0x5eead4 : (isViperCap ? 0xfacc15 : (isViper ? 0xef4444 : 0x1e293b)));
+      addPart(0.72, 0.44, 0.82, headCol, 0, 0.44, -0.75, g, isGolden ? { emissive: 0xb45309, emissiveIntensity: 0.4 } : {});
       for (const s of [-1, 1]) {
-        addPart(0.12, 0.16, 0.14, 0xfacc15, s * 0.34, 0.52, -0.92, g, { emissive: 0xca8a04 });
+        addPart(0.12, 0.16, 0.14, isGolden ? 0x38bdf8 : 0xfacc15, s * 0.34, 0.52, -0.92, g, { emissive: isGolden ? 0x0284c7 : 0xca8a04 });
       }
       addPart(0.12, 0.04, 0.38, 0xef4444, 0, 0.34, -1.28, g, { emissive: 0xb91c1c });
       for (let i = 0; i < 6; i++) {
         const pivot = new THREE.Group();
         pivot.position.set(0, 0.34, -0.15 + i * 0.52);
         const w = Math.max(0.24, 0.64 - i * 0.07);
-        addPart(w, w * 0.72, 0.56, i % 2 === 0 ? bodyA : bodyB, 0, 0, 0, pivot);
-        addPart(w * 0.32, 0.08, 0.52, isBlue ? 0x5eead4 : 0x1e293b, 0, w * 0.38, 0, pivot);
+        addPart(w, w * 0.72, 0.56, i % 2 === 0 ? bodyA : bodyB, 0, 0, 0, pivot, isGolden ? { emissive: 0x92400e, emissiveIntensity: 0.3 } : {});
+        addPart(w * 0.32, 0.08, 0.52, stripeCol, 0, w * 0.38, 0, pivot);
         g.add(pivot);
         animParts.push(pivot);
       }
-      if (isBlue) {
+      if (isBlue || isGolden || isViperCap) {
         moundMesh = new THREE.Mesh(
           new THREE.CylinderGeometry(1.1, 1.8, 0.55, 16),
-          getMaterial(0xb45309, { opacity: 0.88, emissive: 0x7c2d12, emissiveIntensity: 0.35, unique: true })
+          getMaterial(isGolden ? 0xca8a04 : 0xb45309, { opacity: 0.88, emissive: isGolden ? 0x854d0e : 0x7c2d12, emissiveIntensity: 0.35, unique: true })
         );
         moundMesh.position.y = 0.25;
         moundMesh.visible = false;
         root.add(moundMesh);
+      }
+      if (isGolden) {
+        darkBarrierMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(2.8, 18, 14),
+          getMaterial(0xfacc15, { opacity: 0.36, emissive: 0xeab308, emissiveIntensity: 1.2, unique: true, doubleSide: true })
+        );
+        darkBarrierMesh.position.y = 1.4;
+        darkBarrierMesh.visible = false;
+        root.add(darkBarrierMesh);
       }
       break;
     }
@@ -654,6 +868,43 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       darkBarrierMesh.visible = false;
       root.add(darkBarrierMesh);
       break;
+    case 'falconGuard':
+      buildRaptorBase(addPart, body, animParts, { scale: 0.62, bodyHex: 0x334155, bellyHex: 0xe2e8f0, wingHex: 0x475569, wingTipHex: 0x38bdf8, crestHex: 0x0ea5e9, eyeHex: 0xfacc15 });
+      break;
+    case 'falconTwin':
+      buildRaptorBase(addPart, body, animParts, { scale: 0.84, bodyHex: 0x1e293b, bellyHex: 0xf1f5f9, wingHex: 0x0f766e, wingTipHex: 0x38bdf8, crestHex: 0xf97316, eyeHex: 0xfef08a });
+      break;
+    case 'bossEagleGeneral':
+      buildRaptorBase(addPart, body, animParts, { scale: 1.12, bodyHex: 0x451a03, bellyHex: 0xfef3c7, wingHex: 0x78350f, wingTipHex: 0xf59e0b, crestHex: 0xfacc15, eyeHex: 0xfef08a, hasCrown: true });
+      break;
+    case 'bossKiteKing':
+      buildRaptorBase(addPart, body, animParts, {
+        scale: 1.32,
+        bodyHex: 0x7c2d12,
+        bellyHex: 0xfde68a,
+        wingHex: 0x991b1b,
+        wingTipHex: 0xfacc15,
+        crestHex: 0xef4444,
+        eyeHex: 0xfef08a,
+        hasCrown: true,
+        forkedTail: true,
+      });
+      armorMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(2.6, 0.22, 8, 28),
+        getMaterial(0xf59e0b, { opacity: 0.72, emissive: 0xd97706, emissiveIntensity: 1.1, unique: true })
+      );
+      armorMesh.rotation.x = Math.PI / 2;
+      armorMesh.position.y = 1.4;
+      armorMesh.visible = false;
+      root.add(armorMesh);
+      darkBarrierMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.5, 20, 14),
+        getMaterial(0xf97316, { opacity: 0.36, emissive: 0xdc2626, emissiveIntensity: 1.25, unique: true, doubleSide: true })
+      );
+      darkBarrierMesh.position.y = 2.0;
+      darkBarrierMesh.visible = false;
+      root.add(darkBarrierMesh);
+      break;
     default:
       addPart(0.5, 0.5, 0.5, 0x999999, 0, 0.25, 0);
   }
@@ -661,9 +912,11 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
   // ボスオーラ＆舌フックターゲットリング
   let bossAuraMesh = null;
   if (isBoss) {
-    const auraRadius = kind === 'bossCrowKing' ? 2.75 : 2.15;
+    const auraRadius = kind === 'bossKiteKing' ? 2.95 : (kind === 'bossCrowKing' ? 2.75 : 2.15);
     const auraGeo = new THREE.TorusGeometry(auraRadius, 0.14, 8, 32);
-    const auraMat = getMaterial(0xc084fc, { opacity: 0.72, emissive: 0xa855f7, emissiveIntensity: 1.2, unique: true });
+    const auraCol = kind === 'bossKiteKing' ? 0xf97316 : 0xc084fc;
+    const auraEmit = kind === 'bossKiteKing' ? 0xea580c : 0xa855f7;
+    const auraMat = getMaterial(auraCol, { opacity: 0.72, emissive: auraEmit, emissiveIntensity: 1.2, unique: true });
     bossAuraMesh = new THREE.Mesh(auraGeo, auraMat);
     bossAuraMesh.rotation.x = Math.PI / 2;
     bossAuraMesh.position.y = 0.14;
@@ -686,7 +939,7 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
   if (!isPrey) {
     const bw = isBoss ? 2.7 : 1.15;
     const bh = isBoss ? 0.20 : 0.14;
-    const yPos = kind === 'bossCrowKing' ? 4.4 : (isBoss ? 3.35 : 1.50);
+    const yPos = kind === 'bossKiteKing' ? 4.6 : (kind === 'bossCrowKing' ? 4.4 : (isBoss ? 3.35 : 1.50));
     hpBarWidth = bw;
     hpBarGroup = new THREE.Group();
     hpBarGroup.position.set(0, yPos, 0);
@@ -1024,21 +1277,70 @@ export function buildDungeonPortal(colorHex, labelText = '') {
   return g;
 }
 
-export function buildSealedBossBarrier(radius = 8.2) {
+export function buildSealedBossBarrier(radius = 8.2, colorHex = 0x7c3aed, ringHex = 0xc084fc) {
   const g = new THREE.Group();
   const dome = new THREE.Mesh(
     new THREE.CylinderGeometry(radius, radius, 4.2, 32, 1, true),
-    getMaterial(0x7c3aed, { opacity: 0.24, emissive: 0x6d28d9, emissiveIntensity: 0.85, doubleSide: true, unique: true })
+    getMaterial(colorHex, { opacity: 0.24, emissive: colorHex, emissiveIntensity: 0.85, doubleSide: true, unique: true })
   );
   dome.position.y = 2.1;
   g.add(dome);
   const topRing = new THREE.Mesh(
     new THREE.TorusGeometry(radius, 0.18, 8, 36),
-    getMaterial(0xc084fc, { opacity: 0.78, emissive: 0x9333ea, emissiveIntensity: 1.1, unique: true })
+    getMaterial(ringHex, { opacity: 0.78, emissive: ringHex, emissiveIntensity: 1.1, unique: true })
   );
   topRing.rotation.x = Math.PI / 2;
   topRing.position.y = 4.0;
   g.add(topRing);
+  return g;
+}
+
+export function buildBambooCluster() {
+  const g = new THREE.Group();
+  const offsets = [[-0.45, -0.35, 3.9], [0.42, -0.22, 4.5], [-0.15, 0.42, 3.4], [0.35, 0.45, 3.7]];
+  for (const [bx, bz, bh] of offsets) {
+    const stalk = makeBox(0.28, bh, 0.28, 0x16a34a);
+    stalk.position.set(bx, bh * 0.5, bz);
+    g.add(stalk);
+    for (let y = 0.9; y < bh; y += 0.9) {
+      const joint = makeBox(0.34, 0.08, 0.34, 0x15803d);
+      joint.position.set(bx, y, bz);
+      g.add(joint);
+    }
+    const leaf = makeBox(0.95, 0.14, 0.45, 0x4ade80, { castShadow: false });
+    leaf.position.set(bx + (bx >= 0 ? 0.25 : -0.25), bh - 0.15, bz);
+    g.add(leaf);
+  }
+  return g;
+}
+
+export function buildWorldGate(colorHex = 0xfacc15, labelText = '') {
+  const g = new THREE.Group();
+  const pillarL = makeBox(0.95, 4.1, 0.95, 0x78350f);
+  pillarL.position.set(-2.05, 2.05, 0);
+  const pillarR = makeBox(0.95, 4.1, 0.95, 0x78350f);
+  pillarR.position.set(2.05, 2.05, 0);
+  const capL = makeBox(1.2, 0.35, 1.2, colorHex, { emissive: colorHex, emissiveIntensity: 0.9 });
+  capL.position.set(-2.05, 4.2, 0);
+  const capR = makeBox(1.2, 0.35, 1.2, colorHex, { emissive: colorHex, emissiveIntensity: 0.9 });
+  capR.position.set(2.05, 4.2, 0);
+  const lintel = makeBox(5.4, 0.78, 1.25, colorHex, { emissive: colorHex, emissiveIntensity: 0.75 });
+  lintel.position.set(0, 4.45, 0);
+  const veil = makeBox(3.1, 3.6, 0.20, colorHex, { opacity: 0.56, emissive: colorHex, emissiveIntensity: 1.2, doubleSide: true });
+  veil.position.set(0, 1.8, 0);
+  veil.name = 'worldGateVeil';
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(2.15, 0.12, 8, 32),
+    getMaterial(colorHex, { opacity: 0.9, emissive: colorHex, emissiveIntensity: 1.2 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.10;
+  g.add(pillarL, pillarR, capL, capR, lintel, veil, ring);
+  if (labelText) {
+    const label = buildLabelSprite(labelText, 'rgba(30,27,75,0.92)', '#fef08a');
+    label.position.set(0, 5.65, 0);
+    g.add(label);
+  }
   return g;
 }
 
@@ -1089,6 +1391,23 @@ export function buildCrackedWall(w, h, d, colorHex = 0x9a3412) {
   return g;
 }
 
+export function buildIronWall(w, h, d) {
+  const g = new THREE.Group();
+  const block = makeBox(w, h, d, 0x334155);
+  block.position.y = h * 0.5;
+  g.add(block);
+  const rivet = makeBox(w + 0.06, 0.22, d + 0.06, 0x64748b, { castShadow: false });
+  rivet.position.y = h - 0.3;
+  const crack = makeBox(w * 0.65, 0.20, d + 0.10, 0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 1.0, castShadow: false });
+  crack.position.set(0, h * 0.5, 0);
+  crack.rotation.z = -0.32;
+  const crack2 = makeBox(Math.min(w * 0.45, 0.8), h * 0.78, d + 0.09, 0x0f172a, { castShadow: false });
+  crack2.position.set(0, h * 0.5, 0);
+  crack2.rotation.z = 0.24;
+  g.add(rivet, crack2, crack);
+  return g;
+}
+
 export function buildRollingBoulder() {
   const geo = new THREE.DodecahedronGeometry(0.92, 0);
   const mesh = new THREE.Mesh(geo, getMaterial(0x78716c));
@@ -1113,19 +1432,25 @@ export function buildMossSwitch(orderNum) {
   return { root: g, pad, glowMat, label };
 }
 
-export function buildGrapplePost() {
+export function buildGrapplePost(isLv2 = false) {
   const g = new THREE.Group();
-  const base = makeBox(0.95, 0.35, 0.95, 0x57534e);
+  const base = makeBox(0.95, 0.35, 0.95, isLv2 ? 0x78350f : 0x57534e);
   base.position.y = 0.175;
-  const post = makeBox(0.45, 1.65, 0.45, 0x92400e);
+  const post = makeBox(0.45, 1.65, 0.45, isLv2 ? 0xd97706 : 0x92400e, isLv2 ? { emissive: 0x92400e, emissiveIntensity: 0.35 } : {});
   post.position.y = 1.0;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(0.42, 0.09, 8, 20),
-    getMaterial(0xf472b6, { emissive: 0xec4899, emissiveIntensity: 1.15 })
+    new THREE.TorusGeometry(isLv2 ? 0.52 : 0.42, 0.10, 8, 20),
+    getMaterial(isLv2 ? 0xfacc15 : 0xf472b6, { emissive: isLv2 ? 0xec4899 : 0xec4899, emissiveIntensity: 1.25 })
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 1.9;
   g.add(base, post, ring);
+  if (isLv2) {
+    const cap = makeBox(0.32, 0.32, 0.32, 0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.1 });
+    cap.position.y = 2.25;
+    cap.rotation.set(0.6, 0.6, 0);
+    g.add(cap);
+  }
   return g;
 }
 
@@ -1181,6 +1506,23 @@ export function buildSunCrystal() {
   return { root: g, gem, mat };
 }
 
+export function buildCursedCrystal() {
+  const g = new THREE.Group();
+  const base = makeBox(1.25, 0.48, 1.25, 0x1e1b4b);
+  base.position.y = 0.24;
+  const mat = getMaterial(0x9333ea, { emissive: 0x581c87, emissiveIntensity: 1.1, opacity: 0.92, unique: true });
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.78, 0), mat);
+  gem.position.y = 1.35;
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.08, 6, 20),
+    getMaterial(0xf43f5e, { opacity: 0.85, emissive: 0xe11d48, emissiveIntensity: 1.1 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 1.35;
+  g.add(base, gem, ring);
+  return { root: g, gem, mat };
+}
+
 export function buildIcePillar() {
   const g = new THREE.Group();
   const m1 = makeBox(1.85, 2.5, 1.2, 0x7dd3fc, { opacity: 0.76, emissive: 0x0284c7, emissiveIntensity: 0.5 });
@@ -1189,6 +1531,52 @@ export function buildIcePillar() {
   m2.position.set(0.2, 2.2, 0.1);
   g.add(m1, m2);
   return g;
+}
+
+export function buildBigIceWall(w = 4.4, d = 1.5) {
+  const g = new THREE.Group();
+  const main = makeBox(w, 2.9, d, 0x0284c7, { opacity: 0.78, emissive: 0x0369a1, emissiveIntensity: 0.85 });
+  main.position.y = 1.45;
+  const core = makeBox(w * 0.65, 2.1, d + 0.14, 0x7dd3fc, { opacity: 0.68, emissive: 0x38bdf8, emissiveIntensity: 0.9, castShadow: false });
+  core.position.y = 1.45;
+  const spireL = makeBox(0.9, 1.4, d * 0.75, 0xe0f2fe, { opacity: 0.88, emissive: 0x38bdf8, emissiveIntensity: 0.7 });
+  spireL.position.set(-w * 0.28, 2.9, 0);
+  const spireR = makeBox(0.9, 1.2, d * 0.75, 0xe0f2fe, { opacity: 0.88, emissive: 0x38bdf8, emissiveIntensity: 0.7 });
+  spireR.position.set(w * 0.28, 2.8, 0);
+  g.add(main, core, spireL, spireR);
+  return g;
+}
+
+export function buildWindZone(w, d, fx = 0, fz = 1) {
+  const g = new THREE.Group();
+  const pad = makeBox(w, 0.08, d, 0xbae6fd, { opacity: 0.34, emissive: 0x38bdf8, emissiveIntensity: 0.45, castShadow: false });
+  pad.position.y = 0.04;
+  g.add(pad);
+  const ang = Math.atan2(fx, fz);
+  const cols = Math.max(1, Math.min(4, Math.floor(w / 4.5)));
+  for (let i = 0; i < cols; i++) {
+    const ox = -w * 0.35 + (cols === 1 ? w * 0.35 : (i * w * 0.7) / (cols - 1));
+    const chevron = makeBox(0.32, 0.10, 1.35, 0xe0f2fe, { opacity: 0.75, emissive: 0x7dd3fc, emissiveIntensity: 0.9, castShadow: false });
+    chevron.position.set(ox, 0.14, 0);
+    chevron.rotation.y = ang;
+    g.add(chevron);
+  }
+  return g;
+}
+
+export function buildRotatingLaser(length = 8.0) {
+  const g = new THREE.Group();
+  const base = makeBox(1.1, 0.9, 1.1, 0x1e293b);
+  base.position.y = 0.45;
+  const turret = makeBox(0.7, 0.7, 0.7, 0xf43f5e, { emissive: 0xe11d48, emissiveIntensity: 1.0 });
+  turret.position.y = 1.1;
+  const pivot = new THREE.Group();
+  pivot.position.y = 1.05;
+  const beam = makeBox(0.34, 0.34, length, 0xf472b6, { opacity: 0.86, emissive: 0xe11d48, emissiveIntensity: 1.5, castShadow: false });
+  beam.position.set(0, 0, length * 0.5);
+  pivot.add(beam);
+  g.add(base, turret, pivot);
+  return { root: g, pivot, beam };
 }
 
 export function buildSunTile() {
@@ -1240,25 +1628,34 @@ export function buildLightBarrier(w, d) {
   return g;
 }
 
-export function buildSkillAltar(colorHex) {
+export function buildSkillAltar(colorHex, isLv2 = false) {
   const g = new THREE.Group();
-  const ped = makeBox(2.2, 0.5, 2.2, 0x334155);
+  const ped = makeBox(2.2, 0.5, 2.2, isLv2 ? 0x78350f : 0x334155);
   ped.position.y = 0.25;
-  const col = makeBox(1.2, 1.0, 1.2, 0x475569);
+  const col = makeBox(1.2, 1.0, 1.2, isLv2 ? 0xb45309 : 0x475569);
   col.position.y = 0.95;
   const orb = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.65, 0),
-    getMaterial(colorHex, { emissive: colorHex, emissiveIntensity: 1.3, unique: true })
+    new THREE.OctahedronGeometry(isLv2 ? 0.78 : 0.65, 0),
+    getMaterial(colorHex, { emissive: colorHex, emissiveIntensity: isLv2 ? 1.5 : 1.3, unique: true })
   );
   orb.position.y = 2.05;
   orb.name = 'altarOrb';
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(1.65, 0.08, 8, 28),
-    getMaterial(colorHex, { opacity: 0.78, emissive: colorHex, emissiveIntensity: 1.0 })
+    getMaterial(isLv2 ? 0xfacc15 : colorHex, { opacity: 0.85, emissive: isLv2 ? 0xf59e0b : colorHex, emissiveIntensity: 1.1 })
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.12;
   g.add(ped, col, orb, ring);
+  if (isLv2) {
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.2, 0.08, 8, 24),
+      getMaterial(0xfef08a, { opacity: 0.92, emissive: 0xfacc15, emissiveIntensity: 1.3 })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 2.05;
+    g.add(halo);
+  }
   return g;
 }
 

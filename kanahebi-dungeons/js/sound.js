@@ -38,12 +38,25 @@ const BOSS_BASS = [
   87.31, 0, 98.0, 0, 82.41, 82.41, 0, 82.41,
 ];
 
+const WORLD2_FIELD_MELODY = [
+  587.33, 0, 783.99, 880.0, 783.99, 659.25, 587.33, 0,
+  523.25, 587.33, 659.25, 0, 783.99, 0, 880.0, 0,
+  1046.5, 0, 880.0, 783.99, 659.25, 0, 783.99, 587.33,
+  523.25, 0, 440.0, 523.25, 587.33, 0, 0, 0,
+];
+const WORLD2_FIELD_BASS = [
+  146.83, 0, 220.0, 0, 164.81, 0, 220.0, 0,
+  130.81, 0, 196.0, 0, 146.83, 0, 196.0, 0,
+  174.61, 0, 220.0, 0, 164.81, 0, 196.0, 0,
+  130.81, 0, 146.83, 0, 146.83, 0, 220.0, 0,
+];
+
 class SoundEffectEngine {
   constructor() {
     this.ctx = null;
     this.enabled = true;
     this.bgmEnabled = true;
-    this.bgmMode = 'none'; // 'none' | 'field' | 'dungeon' | 'boss'
+    this.bgmMode = 'none'; // 'none' | 'field' | 'world2Field' | 'dungeon' | 'boss'
     this.bgmTimer = null;
     this.bgmStep = 0;
   }
@@ -91,21 +104,25 @@ class SoundEffectEngine {
 
   startBgmLoop() {
     if (this.bgmTimer || this.bgmMode === 'none') return;
-    const stepMs = this.bgmMode === 'boss' ? 145 : (this.bgmMode === 'dungeon' ? 185 : 195);
+    const stepMs = this.bgmMode === 'boss' ? 145 : (this.bgmMode === 'world2Field' ? 172 : (this.bgmMode === 'dungeon' ? 185 : 195));
     this.bgmStep = 0;
     this.bgmTimer = setInterval(() => {
       if (!this.enabled || !this.bgmEnabled || this.bgmMode === 'none') return;
       if (!this.ctx || this.ctx.state !== 'running') return;
       const mode = this.bgmMode;
-      const melody = mode === 'boss' ? BOSS_MELODY : (mode === 'dungeon' ? DUNGEON_MELODY : FIELD_MELODY);
-      const bass = mode === 'boss' ? BOSS_BASS : (mode === 'dungeon' ? DUNGEON_BASS : FIELD_BASS);
+      const melody = mode === 'boss'
+        ? BOSS_MELODY
+        : (mode === 'dungeon' ? DUNGEON_MELODY : (mode === 'world2Field' ? WORLD2_FIELD_MELODY : FIELD_MELODY));
+      const bass = mode === 'boss'
+        ? BOSS_BASS
+        : (mode === 'dungeon' ? DUNGEON_BASS : (mode === 'world2Field' ? WORLD2_FIELD_BASS : FIELD_BASS));
       const idx = this.bgmStep % melody.length;
       const mFreq = melody[idx];
       const bFreq = bass[idx];
       if (mFreq > 0) {
-        const wave = mode === 'boss' ? 'square' : (mode === 'dungeon' ? 'sine' : 'triangle');
-        const vol = mode === 'boss' ? 0.032 : (mode === 'dungeon' ? 0.034 : 0.038);
-        this.tone(mode === 'boss' ? 0.12 : 0.16, mFreq, mFreq, wave, vol);
+        const wave = mode === 'boss' ? 'square' : (mode === 'dungeon' ? 'sine' : (mode === 'world2Field' ? 'sawtooth' : 'triangle'));
+        const vol = mode === 'boss' ? 0.032 : (mode === 'world2Field' ? 0.022 : (mode === 'dungeon' ? 0.034 : 0.038));
+        this.tone(mode === 'boss' ? 0.12 : 0.15, mFreq, mFreq, wave, vol);
       }
       if (bFreq > 0) {
         const bVol = mode === 'boss' ? 0.042 : (mode === 'dungeon' ? 0.036 : 0.035);
@@ -229,6 +246,19 @@ class SoundEffectEngine {
         break;
       case 'crestGet':
         this.arpeggio([523, 659, 784, 988, 1046, 1318], 0.09, 'triangle', 0.20);
+        break;
+      case 'thunder':
+        this.tone(0.32, 220, 48, 'sawtooth', 0.22);
+        this.tone(0.18, 880, 140, 'square', 0.10);
+        break;
+      case 'windGust':
+        this.tone(0.38, 180, 420, 'triangle', 0.12);
+        break;
+      case 'worldWarp':
+        this.arpeggio([392, 523, 659, 784, 1046, 1318, 1568], 0.075, 'triangle', 0.18);
+        break;
+      case 'skillUpgrade':
+        this.arpeggio([587, 784, 988, 1175, 1568], 0.075, 'triangle', 0.20);
         break;
       case 'uiClick':
         this.tone(0.05, 620, 840, 'sine', 0.08);

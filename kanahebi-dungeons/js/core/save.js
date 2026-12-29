@@ -1,11 +1,22 @@
-// セーブデータ管理（バージョン付き・v1図鑑データの自動引き継ぎ・オート/手動スロット）
+// セーブデータ管理（バージョン付き・v1/v2データの自動引き継ぎ・オート/手動スロット）
 const LEGACY_META_KEY = 'kanahebi-dungeons-save-v1';
 export const META_KEY = 'kanahebi-dungeons-meta-v2';
 export const AUTO_SAVE_KEY = 'kanahebi-dungeons-slot-auto-v2';
 export const MANUAL_SAVE_KEY = 'kanahebi-dungeons-slot-manual-v2';
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
-const DUNGEON_IDS = ['antLabyrinth', 'rottingCavern', 'lavaCavern', 'crowTower'];
+const DUNGEON_IDS = [
+  'antLabyrinth',
+  'rottingCavern',
+  'lavaCavern',
+  'crowTower',
+  'bambooManor',
+  'waterfallCave',
+  'thunderTemple',
+  'windSpire',
+];
+
+const SKILL_IDS = ['tackle', 'tongueHook', 'sunBeam', 'moltStealth'];
 
 function getStorage(storageArg) {
   if (storageArg) return storageArg;
@@ -52,6 +63,17 @@ export function normalizeDungeonProgress(raw) {
   return base;
 }
 
+export function normalizeSkillLevels(rawLevels, unlockedSkills = []) {
+  const levels = {};
+  const unlockedSet = new Set(Array.isArray(unlockedSkills) ? unlockedSkills : []);
+  for (const sid of SKILL_IDS) {
+    const rawVal = rawLevels && typeof rawLevels[sid] === 'number' ? rawLevels[sid] : 0;
+    const minVal = unlockedSet.has(sid) ? 1 : 0;
+    levels[sid] = Math.max(minVal, Math.min(2, Math.floor(rawVal)));
+  }
+  return levels;
+}
+
 export function loadMeta(storageArg) {
   const storage = getStorage(storageArg);
   const fallback = {
@@ -59,6 +81,9 @@ export function loadMeta(storageArg) {
     bestClearSeconds: null,
     bestClearDifficulty: null,
     totalWins: 0,
+    world2TotalWins: 0,
+    world2BestClearSeconds: null,
+    world2BestClearDifficulty: null,
     highestLevel: 1,
     encyclopedia: {},
   };
@@ -76,10 +101,13 @@ export function loadMeta(storageArg) {
       bestClearSeconds: typeof parsed.bestClearSeconds === 'number' ? parsed.bestClearSeconds : null,
       bestClearDifficulty: typeof parsed.bestClearDifficulty === 'string' ? parsed.bestClearDifficulty : null,
       totalWins: typeof parsed.totalWins === 'number' ? parsed.totalWins : 0,
+      world2TotalWins: typeof parsed.world2TotalWins === 'number' ? parsed.world2TotalWins : 0,
+      world2BestClearSeconds: typeof parsed.world2BestClearSeconds === 'number' ? parsed.world2BestClearSeconds : null,
+      world2BestClearDifficulty: typeof parsed.world2BestClearDifficulty === 'string' ? parsed.world2BestClearDifficulty : null,
       highestLevel: typeof parsed.highestLevel === 'number' ? parsed.highestLevel : 1,
       encyclopedia: parsed.encyclopedia && typeof parsed.encyclopedia === 'object' ? { ...parsed.encyclopedia } : {},
     };
-    if (!storage.getItem(META_KEY)) {
+    if (!storage.getItem(META_KEY) || parsed.schemaVersion !== CURRENT_SCHEMA_VERSION) {
       storage.setItem(META_KEY, JSON.stringify(migrated));
     }
     return migrated;
@@ -109,6 +137,8 @@ function slotKey(slotType) {
 export function saveGameSlot(slotType, snapshot, storageArg) {
   const storage = getStorage(storageArg);
   if (!storage || !snapshot) return false;
+  const unlockedSkills = Array.isArray(snapshot.unlockedSkills) ? [...snapshot.unlockedSkills] : [];
+  const worldId = snapshot.worldId === 'world2' ? 'world2' : 'world1';
   const payload = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     slotType,
@@ -125,12 +155,18 @@ export function saveGameSlot(slotType, snapshot, storageArg) {
     eatenBugs: Math.max(0, Math.floor(snapshot.eatenBugs || 0)),
     defeatedEnemies: Math.max(0, Math.floor(snapshot.defeatedEnemies || 0)),
     enchantRanks: snapshot.enchantRanks && typeof snapshot.enchantRanks === 'object' ? { ...snapshot.enchantRanks } : {},
-    unlockedSkills: Array.isArray(snapshot.unlockedSkills) ? [...snapshot.unlockedSkills] : [],
+    unlockedSkills,
+    skillLevels: normalizeSkillLevels(snapshot.skillLevels, unlockedSkills),
     activeSkill: typeof snapshot.activeSkill === 'string' ? snapshot.activeSkill : null,
     crests: Array.isArray(snapshot.crests) ? [...snapshot.crests] : [],
+    world2Crests: Array.isArray(snapshot.world2Crests) ? [...snapshot.world2Crests] : [],
+    worldId,
+    world2Unlocked: !!(snapshot.world2Unlocked || snapshot.finalBossDefeated),
+    world2FinalBossDefeated: !!snapshot.world2FinalBossDefeated,
     dungeonProgress: normalizeDungeonProgress(snapshot.dungeonProgress),
     location: snapshot.location && typeof snapshot.location === 'object'
       ? {
+          worldId: snapshot.location.worldId === 'world2' ? 'world2' : worldId,
           mode: snapshot.location.mode === 'dungeon' ? 'dungeon' : 'overworld',
           dungeonId: snapshot.location.dungeonId || null,
           roomIndex: Number.isInteger(snapshot.location.roomIndex) ? snapshot.location.roomIndex : 0,
@@ -138,9 +174,10 @@ export function saveGameSlot(slotType, snapshot, storageArg) {
           z: typeof snapshot.location.z === 'number' ? snapshot.location.z : 16,
           label: typeof snapshot.location.label === 'string' ? snapshot.location.label : 'はじまりの草むら',
         }
-      : { mode: 'overworld', dungeonId: null, roomIndex: 0, x: -14, z: 16, label: 'はじまりの草むら' },
+      : { worldId: 'world1', mode: 'overworld', dungeonId: null, roomIndex: 0, x: -14, z: 16, label: 'はじまりの草むら' },
     lastShrine: snapshot.lastShrine && typeof snapshot.lastShrine === 'object'
       ? {
+          worldId: snapshot.lastShrine.worldId === 'world2' ? 'world2' : worldId,
           mode: snapshot.lastShrine.mode === 'dungeon' ? 'dungeon' : 'overworld',
           dungeonId: snapshot.lastShrine.dungeonId || null,
           roomIndex: Number.isInteger(snapshot.lastShrine.roomIndex) ? snapshot.lastShrine.roomIndex : 0,
@@ -148,7 +185,7 @@ export function saveGameSlot(slotType, snapshot, storageArg) {
           z: typeof snapshot.lastShrine.z === 'number' ? snapshot.lastShrine.z : 22,
           label: typeof snapshot.lastShrine.label === 'string' ? snapshot.lastShrine.label : '草むらの祠',
         }
-      : { mode: 'overworld', dungeonId: null, roomIndex: 0, x: -12, z: 22, label: '草むらの祠' },
+      : { worldId: 'world1', mode: 'overworld', dungeonId: null, roomIndex: 0, x: -12, z: 22, label: '草むらの祠' },
     finalBossDefeated: !!snapshot.finalBossDefeated,
   };
   try {
@@ -166,14 +203,38 @@ export function loadGameSlot(slotType, storageArg) {
     const raw = storage.getItem(slotKey(slotType));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || parsed.schemaVersion !== CURRENT_SCHEMA_VERSION) return null;
-    return {
+    if (!parsed || (parsed.schemaVersion !== 2 && parsed.schemaVersion !== CURRENT_SCHEMA_VERSION)) {
+      return null;
+    }
+    const unlockedSkills = Array.isArray(parsed.unlockedSkills) ? [...parsed.unlockedSkills] : [];
+    const worldId = parsed.worldId === 'world2' ? 'world2' : 'world1';
+    const finalBossDefeated = !!parsed.finalBossDefeated;
+    const migrated = {
       ...parsed,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      worldId,
+      world2Unlocked: !!(parsed.world2Unlocked || finalBossDefeated),
+      world2FinalBossDefeated: !!parsed.world2FinalBossDefeated,
       enchantRanks: parsed.enchantRanks && typeof parsed.enchantRanks === 'object' ? { ...parsed.enchantRanks } : {},
-      unlockedSkills: Array.isArray(parsed.unlockedSkills) ? [...parsed.unlockedSkills] : [],
+      unlockedSkills,
+      skillLevels: normalizeSkillLevels(parsed.skillLevels, unlockedSkills),
       crests: Array.isArray(parsed.crests) ? [...parsed.crests] : [],
+      world2Crests: Array.isArray(parsed.world2Crests) ? [...parsed.world2Crests] : [],
       dungeonProgress: normalizeDungeonProgress(parsed.dungeonProgress),
+      location: parsed.location && typeof parsed.location === 'object'
+        ? {
+            ...parsed.location,
+            worldId: parsed.location.worldId === 'world2' ? 'world2' : worldId,
+          }
+        : { worldId: 'world1', mode: 'overworld', dungeonId: null, roomIndex: 0, x: -12, z: 22, label: 'はじまりの草むら' },
+      lastShrine: parsed.lastShrine && typeof parsed.lastShrine === 'object'
+        ? {
+            ...parsed.lastShrine,
+            worldId: parsed.lastShrine.worldId === 'world2' ? 'world2' : 'world1',
+          }
+        : { worldId: 'world1', mode: 'overworld', dungeonId: null, roomIndex: 0, x: -12, z: 22, label: '草むらの祠' },
     };
+    return migrated;
   } catch {
     return null;
   }
@@ -185,7 +246,10 @@ export function getSaveSummaries(storageArg) {
     return {
       savedAt: slot.savedAt || 0,
       level: slot.level || 1,
+      worldId: slot.worldId || 'world1',
+      world2Unlocked: !!slot.world2Unlocked,
       crestsCount: Array.isArray(slot.crests) ? slot.crests.length : 0,
+      world2CrestsCount: Array.isArray(slot.world2Crests) ? slot.world2Crests.length : 0,
       skillsCount: Array.isArray(slot.unlockedSkills) ? slot.unlockedSkills.length : 0,
       difficulty: slot.difficulty || 'normal',
       locationLabel: slot.location?.label || slot.lastShrine?.label || 'はじまりの草むら',
