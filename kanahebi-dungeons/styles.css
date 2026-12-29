@@ -1095,6 +1095,21 @@ button:disabled {
   color: #422006;
   background: linear-gradient(90deg, #facc15, #fb923c);
 }
+.world-badge.w3 {
+  color: #eef2ff;
+  background: linear-gradient(90deg, #3730a3, #6d28d9);
+  border: 1px solid #a5b4fc;
+}
+.buff-moon-full {
+  background: #312e81;
+  color: #fef08a;
+  border: 1px solid #c7d2fe;
+}
+.buff-moon-new {
+  background: #0f172a;
+  color: #c4b5fd;
+  border: 1px solid #6366f1;
+}
 .sk-special.lv2 {
   border-color: #fde047;
   box-shadow: 0 0 16px rgba(250, 204, 21, 0.85), inset 0 0 10px rgba(254, 240, 138, 0.35);
@@ -1119,11 +1134,17 @@ button:disabled {
 }
 .book-world-tag.w1 { background: #15803d; color: #dcfce7; }
 .book-world-tag.w2 { background: #b45309; color: #fef3c7; }
+.book-world-tag.w3 { background: #4338ca; color: #e0e7ff; }
 .world2-btn {
   background: linear-gradient(180deg, #facc15, #d97706);
   color: #422006;
   text-shadow: none;
   border-color: #fef9c3;
+}
+.world3-btn {
+  background: linear-gradient(180deg, #818cf8, #4338ca);
+  color: #eef2ff;
+  border-color: #e0e7ff;
 }
 
 /* 横画面（スマホ横持ち・iPad・PC）：親指がラクに届く内側ポジション */

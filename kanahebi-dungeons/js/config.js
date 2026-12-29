@@ -299,7 +299,16 @@ export const WORLD2_CRESTS = {
   },
 };
 
-export const ALL_CRESTS = { ...CRESTS, ...WORLD2_CRESTS };
+export const WORLD3_CREST_ORDER = ['crest_firefly', 'crest_mushroom', 'crest_elder', 'crest_moon'];
+
+export const WORLD3_CRESTS = {
+  crest_firefly: { id: 'crest_firefly', dungeonId: 'fireflyGrotto', name: 'ほたるの紋章', icon: '✨', color: '#a3e635', hex: 0xa3e635, world: 'world3' },
+  crest_mushroom: { id: 'crest_mushroom', dungeonId: 'toxicSwamp', name: 'キノコの紋章', icon: '🍄', color: '#c084fc', hex: 0xc084fc, world: 'world3' },
+  crest_elder: { id: 'crest_elder', dungeonId: 'elderMaze', name: '古木の紋章', icon: '🌳', color: '#34d399', hex: 0x34d399, world: 'world3' },
+  crest_moon: { id: 'crest_moon', dungeonId: 'moonAltar', name: '月の紋章', icon: '🌙', color: '#e0e7ff', hex: 0xe0e7ff, world: 'world3' },
+};
+
+export const ALL_CRESTS = { ...CRESTS, ...WORLD2_CRESTS, ...WORLD3_CRESTS };
 
 export const BIOMES = {
   meadow: {
@@ -403,7 +412,58 @@ export const WORLD2_BIOMES = {
   },
 };
 
-export const ALL_BIOMES = { ...BIOMES, ...WORLD2_BIOMES };
+export const WORLD3_BIOMES = {
+  fireflyThicket: {
+    id: 'fireflyThicket',
+    name: 'ほたるの茂み',
+    subtitle: '推奨Lv.34〜 / 奥に『⑨ほたるの洞』',
+    badgeColor: '#a3e635',
+    skyColor: 0x1e1b4b,
+    fogColor: 0x312e81,
+    sunColor: 0xc7d2fe,
+    sunIntensity: 0.62,
+    recLv: 34,
+    world: 'world3',
+  },
+  toxicSwamp: {
+    id: 'toxicSwamp',
+    name: '毒キノコ沼',
+    subtitle: '推奨Lv.38〜 / 奥に『⑩毒キノコ沼』',
+    badgeColor: '#c084fc',
+    skyColor: 0x2e1065,
+    fogColor: 0x4c1d95,
+    sunColor: 0xddd6fe,
+    sunIntensity: 0.58,
+    recLv: 38,
+    world: 'world3',
+  },
+  elderWoods: {
+    id: 'elderWoods',
+    name: '古木の森',
+    subtitle: '推奨Lv.42〜 / 奥に『⑪古木の迷路』',
+    badgeColor: '#34d399',
+    skyColor: 0x052e16,
+    fogColor: 0x14532d,
+    sunColor: 0xbbf7d0,
+    sunIntensity: 0.55,
+    recLv: 42,
+    world: 'world3',
+  },
+  moonShrine: {
+    id: 'moonShrine',
+    name: '月の祭壇',
+    subtitle: '推奨Lv.46〜 / ⑫月の祭壇＆大フクロウ王',
+    badgeColor: '#e0e7ff',
+    skyColor: 0x0f172a,
+    fogColor: 0x1e293b,
+    sunColor: 0xe0e7ff,
+    sunIntensity: 0.7,
+    recLv: 46,
+    world: 'world3',
+  },
+};
+
+export const ALL_BIOMES = { ...BIOMES, ...WORLD2_BIOMES, ...WORLD3_BIOMES };
 
 // 全36種の生き物図鑑スペック（W1: 18種 + W2: 18種）
 export const CREATURE_SPECS = {
@@ -1158,6 +1218,99 @@ export const CREATURE_SPECS = {
     aggroRadius: 23.0,
     damageReduction: 0.24,
     attackRange: 5.2,
+    usesTelegraph: true,
+  },
+
+  // === ワールド3 新敵（夜の森）===
+  glowBug: {
+    kind: 'glowBug',
+    name: 'ヒカリムシ',
+    icon: '✨',
+    role: 'prey',
+    world: 'world3',
+    trivia: '夜の森でぼんやり光る虫。食べると体力がしっかり回復する。',
+    isPrey: true,
+    isBoss: false,
+    maxHP: 120,
+    attack: 0,
+    speed: 3.4,
+    xp: 130,
+    heal: 40,
+    radius: 0.55,
+    aggroRadius: 5.5,
+    attackRange: 0,
+    usesTelegraph: false,
+  },
+  nightMoth: {
+    kind: 'nightMoth',
+    name: 'ヨルガ',
+    icon: '🦋',
+    role: 'enemy',
+    world: 'world3',
+    trivia: '光に吸い寄せられる大きなガ。ひなたの光でおびき寄せられる。',
+    isPrey: false,
+    isBoss: false,
+    maxHP: 1100,
+    attack: 190,
+    speed: 5.0,
+    xp: 620,
+    heal: 0,
+    radius: 1.1,
+    aggroRadius: 12.5,
+    visionRange: 12.5,
+    visionAngle: Math.PI * 0.66,
+    packAlertRadius: 8.0,
+    flankBias: 0.45,
+    damageReduction: 0.14,
+    attackRange: 2.8,
+    usesTelegraph: true,
+  },
+  swampToad: {
+    kind: 'swampToad',
+    name: 'ドクガエル',
+    icon: '🐸',
+    role: 'enemy',
+    world: 'world3',
+    trivia: '沼でどっしり構える毒ガエル。跳びかかりは大きいぶん、着地に隙がある。',
+    isPrey: false,
+    isBoss: false,
+    maxHP: 1500,
+    attack: 215,
+    speed: 3.8,
+    xp: 760,
+    heal: 0,
+    radius: 1.35,
+    aggroRadius: 11.0,
+    visionRange: 11.0,
+    visionAngle: Math.PI * 0.66,
+    packAlertRadius: 6.0,
+    flankBias: 0.2,
+    damageReduction: 0.2,
+    attackRange: 3.2,
+    usesTelegraph: true,
+  },
+  nightSpider: {
+    kind: 'nightSpider',
+    name: 'ヨルグモ',
+    icon: '🕷️',
+    role: 'enemy',
+    world: 'world3',
+    trivia: '暗闇に紛れて糸を張る大グモ。待ち伏せが得意。',
+    isPrey: false,
+    isBoss: false,
+    maxHP: 1300,
+    attack: 230,
+    speed: 4.4,
+    xp: 700,
+    heal: 0,
+    radius: 1.25,
+    aggroRadius: 12.0,
+    visionRange: 12.0,
+    visionAngle: Math.PI * 0.66,
+    packAlertRadius: 7.0,
+    flankBias: 0.4,
+    damageReduction: 0.16,
+    attackRange: 3.0,
     usesTelegraph: true,
   },
 };

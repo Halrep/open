@@ -261,6 +261,23 @@ export function buildWorld2Overworld() {
     mesh: returnGateMesh,
   };
 
+  // 8.6 ワールド3『月影の樹海』へのゲート（大トンビ王撃破後に出現）
+  const w3GateLabel = '🌙 ワールド3『月影の樹海』へ';
+  const w3GateMesh = buildWorldGate(0xa5b4fc, w3GateLabel);
+  w3GateMesh.position.set(-3, 0, -31);
+  w3GateMesh.rotation.y = 0;
+  w3GateMesh.visible = false;
+  root.add(w3GateMesh);
+  const worldGate3 = {
+    x: -3,
+    z: -31,
+    radius: 2.2,
+    targetWorld: 'world3',
+    label: w3GateLabel,
+    active: false,
+    mesh: w3GateMesh,
+  };
+
   // 9. 大トンビの断崖（最終ボスアリーナ＋W2・4紋章封印バリア）
   const bossArenaCenter = { x: 21, z: -21 };
   const bossArenaRadius = 7.8;
@@ -320,6 +337,11 @@ export function buildWorld2Overworld() {
     worldGate.mesh.visible = true;
   }
 
+  function updateWorld3Gate(unlocked) {
+    worldGate3.active = !!unlocked;
+    worldGate3.mesh.visible = !!unlocked;
+  }
+
   // 10. 花＆草の装飾
   const flowerColors = [0xfef08a, 0x38bdf8, 0xfb923c, 0x4ade80, 0xf8fafc];
   let seed = 98765;
@@ -346,12 +368,14 @@ export function buildWorld2Overworld() {
     saveShrines,
     dungeonPortals,
     worldGate,
+    extraGates: [worldGate3],
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
     bossArenaRadius,
     sealBarrierMesh,
     updateBossSeal,
     updateWorldGate,
+    updateWorld3Gate,
     minimapColors: {
       nw: '#0369a1',
       ne: '#7c2d12',
