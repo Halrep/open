@@ -26,7 +26,8 @@ export function updateBossAI(game, c, dt) {
   const spdMult = game.currentDifficulty.enemySpeedMult;
 
   if (dist > c.spec.aggroRadius + 4 && !c.spec.isMidBoss && game.mapMode === 'overworld') {
-    c.rig.setAlertState(null);
+    if (c.spec.isFinalBoss) checkWorldBossReset(game, c);
+    c.rig.setAlertState(c.armorActive || c.darkBarrier ? 'barrier' : null);
     return;
   }
 
@@ -100,6 +101,43 @@ function chaseMove(game, c, nx, nz, speed, dt) {
   c.z = next.z;
 }
 
+function checkWorldBossReset(game, c) {
+  if (game.mapMode !== 'overworld' || !game.overworld?.bossArenaCenter) return false;
+  const bc = game.overworld.bossArenaCenter;
+  const pDist = Math.hypot(game.playerPos.x - bc.x, game.playerPos.z - bc.z);
+  if (pDist <= 22) return false;
+
+  if (c.hp < c.maxHP || c.bossPhase > 1 || c.airborne || c.darkBarrier || (game.bossCrystals?.length || 0) > 0) {
+    c.hp = c.maxHP;
+    c.bossPhase = 1;
+    c.bossTimer = 0;
+    c.airborne = false;
+    c.highAltitude = false;
+    c.darkBarrier = false;
+    c.gimmickShield = false;
+    c.armorActive = true;
+    c.requiresLv2Tackle = c.spec.kind === 'bossKiteKing';
+    c.requiresLv2Beam = false;
+    c.enragedTriggered = false;
+    c.x = bc.x;
+    c.z = bc.z;
+    c.rig.setHP(1);
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = false;
+    if (game.clearBossCrystals) game.clearBossCrystals();
+    game.clearAllHazards();
+    game.callbacks.onBanner('⚠️ アリーナから離れたため、ボスの体力が全快した！');
+  }
+  c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+  return true;
+}
+
+function spawnArenaCrystals(game, cx, cz, cursed) {
+  if (!game.spawnBossCrystal) return;
+  if (game.clearBossCrystals) game.clearBossCrystals();
+  game.spawnBossCrystal(cx - 5.2, cz + 3.2, { cursed });
+  game.spawnBossCrystal(cx + 5.2, cz + 3.2, { cursed });
+}
+
 function updateAntCaptain(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   c.rig.setAlertState(c.armorActive ? 'barrier' : null);
   c.bossTimer += dt;
@@ -166,37 +204,51 @@ function updateCrowSentinel(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
 }
 
+// ============================================================
+// ワールド1 ダンジョンボス4種（ゴリ押し不可・技＆ギミック必須）
+// ============================================================
 function updateQueenAnt(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  const enraged = c.hp <= c.maxHP * 0.7;
+  const enraged = c.hp <= c.maxHP * 0.65;
   if (enraged && !c.enragedTriggered) {
     c.enragedTriggered = true;
     c.armorActive = true;
+    c.bossTimer = 0;
     if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
     soundEngine.play('bossEnrage');
-    game.callbacks.onBanner('👑 女王アリが硬い殻をまとった！『💥 突進タックル』で砕け！');
-    game.emitFloatingText('🛡 甲殻展開！', c.x, 3.2, c.z, '#facc15', true);
+    game.callbacks.onBanner('👑 女王アリが怒りで硬化！『💥 タックル』か『🪨 転がる岩を弾き飛ばして』砕け！');
+    game.emitFloatingText('🛡 硬質甲殻！', c.x, 3.2, c.z, '#facc15', true);
+  }
+
+  // ブレイク終了後、一定時間で甲殻を再生
+  if (!c.armorActive) {
+    c.bossTimer += dt;
+    if (c.bossTimer >= 4.5) {
+      c.armorActive = true;
+      c.bossTimer = 0;
+      game.emitFloatingText('🛡 甲殻再生！タックルか岩！', c.x, 3.2, c.z, '#facc15', true);
+    }
   }
   c.rig.setAlertState(c.armorActive ? 'barrier' : null);
 
   // 兵隊アリを最大2体召喚
-  c.bossTimer += dt;
+  c.summonCd = (c.summonCd ?? 9.5) - dt;
   const minions = game.creatures.filter((m) => m.spec.kind === 'soldierAnt').length;
-  if (c.bossTimer > 11.0 && minions < 2 && c.summonCount < 4) {
-    c.bossTimer = 0;
+  if (c.summonCd <= 0 && minions < 2 && c.summonCount < 5) {
+    c.summonCd = 11.5;
     c.summonCount++;
     game.spawnCreature('soldierAnt', c.x + 2.5, c.z, 1.2);
-    game.emitFloatingText('🐜 子分を呼んだ！', c.x, 3.0, c.z, '#fb923c', false);
+    game.emitFloatingText('🐜 兵隊アリ召喚！', c.x, 3.0, c.z, '#fb923c', false);
   }
 
   if (c.attackCd <= 0) {
     c.bossAttackCount++;
     if (c.bossAttackCount % 3 === 0) {
-      c.attackCd = 2.6;
+      c.attackCd = 2.5;
       game.spawnHazard(c.x, c.z, 4.4, 1.05, c.effectiveAttack * 0.9, 0xd97706);
       soundEngine.play('bossWarning');
       return;
     }
-    c.telegraphLeft = enraged ? 0.85 : 1.05;
+    c.telegraphLeft = enraged ? 0.85 : 1.02;
     game.spawnEnemyTelegraph(c, tx, tz, 3.2, 0xef4444);
     return;
   }
@@ -205,22 +257,19 @@ function updateQueenAnt(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 
 function updateGreatSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   c.bossTimer += dt;
+  // 飛行（高い巣）からは自動着地しない！舌フックで引きずり下ろすまで降りない
   if (c.airborne) {
     c.rig.setAlertState('hookTarget');
     if (c.attackCd <= 0) {
-      c.attackCd = 1.9;
-      game.spawnHazard(tx, tz, 2.5, 0.85, c.effectiveAttack * 0.85, 0x4ade80, { linger: 3.0, slow: true });
-      game.emitFloatingText('🕸️ 毒糸弾！', c.x, 5.2, c.z, '#4ade80', false);
-    }
-    if (c.bossTimer >= 7.5) {
-      c.airborne = false;
-      c.bossTimer = 0;
+      c.attackCd = 1.85;
+      game.spawnHazard(tx, tz, 2.6, 0.85, c.effectiveAttack * 0.85, 0x4ade80, { linger: 3.0, slow: true });
+      game.emitFloatingText('🕸️ 毒糸弾！舌フックで落とせ！', c.x, 5.2, c.z, '#f472b6', false);
     }
     return;
   }
 
   c.rig.setAlertState(null);
-  if (c.hp <= c.maxHP * 0.8 && c.bossTimer >= 10.5) {
+  if (c.bossTimer >= 4.5) {
     c.airborne = true;
     c.bossTimer = 0;
     soundEngine.play('bossEnrage');
@@ -231,7 +280,7 @@ function updateGreatSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   if (c.attackCd <= 0) {
     c.bossAttackCount++;
     if (c.bossAttackCount % 2 === 1) {
-      c.attackCd = 2.4;
+      c.attackCd = 2.3;
       game.spawnHazard(tx, tz, 2.8, 0.85, c.effectiveAttack * 0.72, 0xa855f7, { linger: 3.5, slow: true });
       return;
     }
@@ -245,6 +294,7 @@ function updateGreatSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 function updateBlueSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   c.bossTimer += dt;
   if (c.burrowed) {
+    c.gimmickShield = true;
     chaseMove(game, c, nx, nz, c.spec.speed * spdMult * 1.45, dt);
     if (Math.random() < 0.35) game.spawnVoxelBurst(c.x, c.z, 0xb45309, 1);
     if (c.bossTimer >= 3.2 || dist < 2.2) {
@@ -252,20 +302,31 @@ function updateBlueSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
       c.telegraphLeft = 0.92;
       game.spawnEnemyTelegraph(c, c.x, c.z, 3.8, 0xef4444);
       soundEngine.play('bossWarning');
-      game.emitFloatingText('⚠️ 突き上げ注意！', c.x, 2.2, c.z, '#f97316', true);
+      game.emitFloatingText('⚠️ 突き上げ注意！太陽ビーム！', c.x, 2.2, c.z, '#f97316', true);
     }
     return;
   }
 
-  c.rig.setAlertState(null);
-  if (c.bossTimer >= 8.0) {
+  // ブレイク後しばらくすると潜って硬質ウロコを再生
+  if (!c.gimmickShield && c.bossTimer >= 4.5) {
+    c.bossTimer = 0;
+    c.burrowed = true;
+    c.gimmickShield = true;
+    c.rig.body.visible = false;
+    if (c.rig.moundMesh) c.rig.moundMesh.visible = true;
+    game.callbacks.onBanner('🐍 アオダイショウが潜りウロコを硬化！『☀️ 太陽ビーム』で焼き出せ！');
+    return;
+  }
+  if (c.gimmickShield && c.bossTimer >= 7.5) {
     c.bossTimer = 0;
     c.burrowed = true;
     c.rig.body.visible = false;
     if (c.rig.moundMesh) c.rig.moundMesh.visible = true;
-    game.callbacks.onBanner('🐍 アオダイショウが潜った！『☀️ 太陽ビーム』で引きずり出せる！');
+    game.callbacks.onBanner('🐍 アオダイショウが潜った！『☀️ 太陽ビーム』で引きずり出せ！');
     return;
   }
+
+  c.rig.setAlertState(c.gimmickShield ? 'barrier' : null);
 
   if (c.attackCd <= 0) {
     c.telegraphLeft = 0.85;
@@ -277,30 +338,57 @@ function updateBlueSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 
 function updateTwinCrow(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   c.bossTimer += dt;
-  const enraged = c.hp <= c.maxHP * 0.5;
+  const partner = game.creatures.find((other) => other !== c && other.spec.kind === 'bossTwinCrow');
+  const enraged = !partner || c.hp <= c.maxHP * 0.55;
+
+  // 抜け殻デコイに接近したら騙されてブレイク！
+  if (game.moltHusk && !c.airborne) {
+    const hd = Math.hypot(c.x - game.moltHusk.x, c.z - game.moltHusk.z);
+    if (hd <= 2.6) {
+      c.gimmickShield = false;
+      c.stunTimer = Math.max(c.stunTimer, 4.5);
+      c.bossTimer = 0;
+      soundEngine.play('shatter');
+      game.spawnSlashEffect(4.0, 0xc084fc, c.x, c.z);
+      game.emitFloatingText('🌑 抜け殻に騙された！ブレイク！', c.x, 3.2, c.z, '#d8b4fe', true);
+      game.detonateMoltHusk();
+      return;
+    }
+  }
+
+  // ホバー側（または残り1体時の飛翔）：自動着地しない！舌フックで落とす！
   if (c.airborne) {
     c.rig.setAlertState('hookTarget');
     if (c.attackCd <= 0) {
-      c.attackCd = 2.2;
+      c.attackCd = 2.1;
       game.spawnHazard(tx, tz, 2.4, 0.85, c.effectiveAttack * 0.85, 0xa855f7);
     }
-    if (c.bossTimer >= 6.5) {
-      c.airborne = false;
-      c.bossTimer = 0;
-    }
     return;
   }
 
-  c.rig.setAlertState(null);
-  if (c.twinRole === 'hover' && c.bossTimer >= 9.0) {
+  // 2体生存中、相方が飛んでいる間は地上カラスに影リンク障壁が張られる
+  if (partner && partner.airborne && !c.gimmickShield && c.bossTimer >= 4.0) {
+    c.gimmickShield = true;
+    game.emitFloatingText('🛡 影リンク障壁！', c.x, 3.1, c.z, '#d8b4fe', false);
+  }
+  if (!partner && !c.airborne && c.bossTimer >= 5.5) {
     c.airborne = true;
     c.bossTimer = 0;
-    game.emitFloatingText('👅 舌フックで落とせ！', c.x, 3.2, c.z, '#f472b6', false);
+    game.callbacks.onBanner('🐦‍⬛ 最後の1羽が舞い上がった！『👅 舌フック』で引きずり下ろせ！');
+    return;
+  }
+  if (partner && c.twinRole === 'hover' && c.bossTimer >= 4.8) {
+    c.airborne = true;
+    c.bossTimer = 0;
+    if (partner) partner.gimmickShield = true;
+    game.callbacks.onBanner('🐦‍⬛ 双子カラスが影リンク！空のカラスを『👅 舌フック』か、地上に『🌑 脱皮デコイ』を食わせろ！');
     return;
   }
 
+  c.rig.setAlertState(c.gimmickShield ? 'barrier' : null);
+
   if (enraged && c.novaCd <= 0) {
-    c.novaCd = 13.0;
+    c.novaCd = 12.0;
     game.spawnHazard(c.x, c.z, 8.2, 2.0, c.effectiveAttack * 1.15, 0x7c3aed, { isDarkNova: true });
     soundEngine.play('bossWarning');
     game.callbacks.onBanner('⚠️ 闇の波動！『🌑 脱皮ステルス』ですり抜けろ！');
@@ -316,41 +404,69 @@ function updateTwinCrow(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
 }
 
+// ============================================================
+// ワールド1 最終ボス：大カラス王（4技総動員＋石柱激突＋闇水晶）
+// ============================================================
 function updateCrowKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  if (checkWorldBossReset(game, c)) return;
+
   const ratio = c.hp / Math.max(1, c.maxHP);
+  const bc = game.overworld.bossArenaCenter;
 
   // フェーズ判定：第1 (100-66%) → 第2 (66-33%) → 第3 (33-0%)
   if (ratio <= 0.33 && c.bossPhase < 3) {
     c.bossPhase = 3;
     c.airborne = false;
     c.darkBarrier = true;
+    c.armorActive = true;
     c.darkBarrierTimer = 0;
-    c.novaCd = 9.0;
+    c.bossTimer = 0;
+    c.novaCd = 8.5;
+    if (game.clearBossCrystals) game.clearBossCrystals();
     if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
     soundEngine.play('bossEnrage');
     game.cameraShake = 0.55;
     game.spawnSlashEffect(7.0, 0x9333ea, c.x, c.z);
-    game.callbacks.onBanner('🌑 最終形態！『☀️ 太陽ビーム』で闇のバリアを砕け！');
-    game.emitFloatingText('🌑 第3形態：闇のバリア！', c.x, 4.2, c.z, '#d8b4fe', true);
+    game.callbacks.onBanner('🌑 最終形態！『☀️ 太陽ビーム』で闇バリア →『💥 タックル』で鎧を砕け！');
+    game.emitFloatingText('🌑 第3形態：闇バリア＋鉄甲！', c.x, 4.2, c.z, '#d8b4fe', true);
   } else if (ratio <= 0.66 && c.bossPhase < 2) {
     c.bossPhase = 2;
+    c.armorActive = false;
     c.airborne = true;
     c.bossTimer = 0;
+    spawnArenaCrystals(game, bc.x, bc.z, false);
     if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
     soundEngine.play('bossEnrage');
     game.cameraShake = 0.45;
-    game.callbacks.onBanner('🐦‍⬛ 第2形態！空を飛んだ！『👅 舌フック』で引きずり下ろせ！');
-    game.emitFloatingText('🕊️ 飛翔！', c.x, 4.4, c.z, '#f472b6', true);
+    game.callbacks.onBanner('🐦‍⬛ 第2形態！『☀️ 太陽ビーム』で闇の水晶を砕き『👅 舌フック』で落とせ！');
+    game.emitFloatingText('🕊️ 飛翔＆闇の水晶！', c.x, 4.4, c.z, '#f472b6', true);
   }
 
-  // 第2形態：飛行中は舌フックで落とすまで地上攻撃無効＆羽根の雨
+  // 第1形態：硬質鎧（タックル OR 石柱激突で砕く）
+  if (c.bossPhase === 1) {
+    if (!c.armorActive) {
+      c.bossTimer += dt;
+      if (c.bossTimer >= 4.5) {
+        c.armorActive = true;
+        c.bossTimer = 0;
+        game.emitFloatingText('🛡 闇の甲殻再生！タックルか石柱激突！', c.x, 4.0, c.z, '#facc15', true);
+      }
+    }
+    c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+  }
+
+  // 第2形態：飛行＋闇の水晶（自動着地なし！水晶を太陽ビームで破壊→舌フックで落とす）
   if (c.bossPhase === 2) {
     c.bossTimer += dt;
     if (c.airborne) {
-      c.rig.setAlertState('hookTarget');
-      // アリーナ上空を旋回
-      const orbitA = game.animClock * 0.7;
-      const bc = game.overworld.bossArenaCenter;
+      const crystalCount = game.bossCrystals?.length || 0;
+      c.rig.setAlertState(crystalCount > 0 ? 'barrier' : 'hookTarget');
+      // 水晶が残っている間は毎秒HP18回復
+      if (crystalCount > 0 && c.hp < c.maxHP) {
+        c.hp = Math.min(c.maxHP, c.hp + 18 * dt);
+        c.rig.setHP(c.hp / c.maxHP);
+      }
+      const orbitA = game.animClock * 0.72;
       c.x = bc.x + Math.cos(orbitA) * 4.5;
       c.z = bc.z + Math.sin(orbitA) * 4.5;
       if (c.attackCd <= 0) {
@@ -358,42 +474,54 @@ function updateCrowKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
         spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.8, 3);
         soundEngine.play('bossWarning');
       }
-      if (c.bossTimer > 12.0) {
-        c.bossTimer = 0;
-        c.airborne = false;
-      }
       return;
     }
-    // 引きずり下ろされた後に再び飛び上がる
-    if (c.bossTimer > 8.5) {
+    // 引きずり下ろされてブレイク終了後、再び舞い上がり水晶を再召喚
+    if (c.bossTimer > 5.0) {
       c.airborne = true;
       c.bossTimer = 0;
-      game.callbacks.onBanner('🐦‍⬛ 大カラス王が再び舞い上がった！『👅 舌フック』だ！');
+      spawnArenaCrystals(game, bc.x, bc.z, false);
+      game.callbacks.onBanner('🐦‍⬛ 大カラス王が再び舞い上がり闇の水晶を展開！『☀️ ビーム』→『👅 フック』だ！');
       return;
     }
+    c.rig.setAlertState(null);
   }
 
-  // 第3形態：闇のバリア再生＋必殺・闇の嵐（脱皮ステルスで回避）
+  // 第3形態：闇のバリア＋鎧再生＋必殺・闇の嵐（脱皮ステルス回避＆デコイ誘引）
   if (c.bossPhase === 3) {
-    c.rig.setAlertState(c.darkBarrier ? 'barrier' : null);
-    if (!c.darkBarrier && c.darkBarrierTimer > 0) {
-      c.darkBarrierTimer -= dt;
-      if (c.darkBarrierTimer <= 0) {
+    // 抜け殻デコイに近づいたら騙されて鎧解除＆ブレイク！
+    if (game.moltHusk && !c.darkBarrier) {
+      const hd = Math.hypot(c.x - game.moltHusk.x, c.z - game.moltHusk.z);
+      if (hd <= 2.7) {
+        c.armorActive = false;
+        c.stunTimer = Math.max(c.stunTimer, 3.8);
+        c.bossTimer = 0;
+        soundEngine.play('shatter');
+        game.spawnSlashEffect(4.4, 0xc084fc, c.x, c.z);
+        game.emitFloatingText('🌑 抜け殻に騙された！隙あり！', c.x, 4.0, c.z, '#d8b4fe', true);
+        game.detonateMoltHusk();
+        return;
+      }
+    }
+
+    c.rig.setAlertState(c.darkBarrier || c.armorActive ? 'barrier' : null);
+    if (!c.darkBarrier && !c.armorActive) {
+      c.bossTimer += dt;
+      if (c.bossTimer >= 6.0) {
         c.darkBarrier = true;
-        game.emitFloatingText('🛡 バリア再生！太陽ビーム！', c.x, 4.0, c.z, '#d8b4fe', true);
+        c.armorActive = true;
+        c.bossTimer = 0;
+        game.emitFloatingText('🛡 バリア＆鎧再生！太陽ビーム→タックル！', c.x, 4.0, c.z, '#d8b4fe', true);
       }
     }
     c.novaCd -= dt;
     if (c.novaCd <= 0) {
-      c.novaCd = 12.5;
-      const bc = game.overworld.bossArenaCenter;
+      c.novaCd = 12.0;
       game.spawnHazard(bc.x, bc.z, 9.8, 2.2, c.effectiveAttack * 1.4, 0x7c3aed, { isDarkNova: true });
       soundEngine.play('bossWarning');
       game.callbacks.onBanner('⚠️ 必殺・闇の嵐！『🌑 脱皮ステルス』ですり抜けろ！');
       return;
     }
-  } else {
-    c.rig.setAlertState(null);
   }
 
   // 共通攻撃（羽根の雨＆急降下予兆）
@@ -553,25 +681,35 @@ function updateFalconTwin(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 }
 
 function updateHornetQueen(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  const enraged = c.hp <= c.maxHP * 0.7;
+  const enraged = c.hp <= c.maxHP * 0.65;
   if (enraged && !c.enragedTriggered) {
     c.enragedTriggered = true;
     c.armorActive = true;
     c.requiresLv2Tackle = true;
+    c.bossTimer = 0;
     if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
     soundEngine.play('bossEnrage');
-    game.callbacks.onBanner('👑 オオスズメバチ女王が鉄針の殻をまとった！『💥 真・突進タックル(Lv.2)』で砕け！');
+    game.callbacks.onBanner('👑 オオスズメバチ女王が鉄針の殻を展開！『💥 真・突進タックル(Lv.2)』で砕け！');
     game.emitFloatingText('🛡 鉄殻展開！', c.x, 3.4, c.z, '#facc15', true);
+  }
+  if (!c.armorActive) {
+    c.bossTimer += dt;
+    if (c.bossTimer >= 4.5) {
+      c.armorActive = true;
+      c.requiresLv2Tackle = true;
+      c.bossTimer = 0;
+      game.emitFloatingText('🛡 鉄殻再生！真・タックル！', c.x, 3.4, c.z, '#facc15', true);
+    }
   }
   c.rig.setAlertState(c.armorActive ? 'barrier' : null);
 
-  c.bossTimer += dt;
+  c.summonCd = (c.summonCd ?? 9.5) - dt;
   const minions = game.creatures.filter((m) => m.spec.kind === 'hornetScout').length;
-  if (c.bossTimer > 10.5 && minions < 2 && c.summonCount < 5) {
-    c.bossTimer = 0;
+  if (c.summonCd <= 0 && minions < 2 && c.summonCount < 5) {
+    c.summonCd = 11.0;
     c.summonCount++;
     game.spawnCreature('hornetScout', c.x + 2.6, c.z, 1.2);
-    game.emitFloatingText('🐝 スズメバチ兵を呼んだ！', c.x, 3.0, c.z, '#facc15', false);
+    game.emitFloatingText('🐝 スズメバチ兵召喚！', c.x, 3.0, c.z, '#facc15', false);
   }
 
   if (c.attackCd <= 0) {
@@ -591,24 +729,21 @@ function updateHornetQueen(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 
 function updateGiantToad(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   c.bossTimer += dt;
+  // 高い岩場からは自動着地しない！真・舌フック(Lv.2)必須
   if (c.airborne) {
     c.rig.setAlertState('hookTarget');
     if (c.attackCd <= 0) {
       c.attackCd = 1.75;
       game.spawnHazard(tx, tz, 2.9, 0.85, c.effectiveAttack * 0.85, 0x22c55e, { linger: 3.6, slow: true });
-      game.emitFloatingText('🐸 猛毒弾！', c.x, 5.2, c.z, '#4ade80', false);
-    }
-    if (c.bossTimer >= 8.0) {
-      c.airborne = false;
-      c.highAltitude = false;
-      c.bossTimer = 0;
+      game.emitFloatingText('🐸 猛毒弾！真・舌フックで落とせ！', c.x, 5.4, c.z, '#f472b6', false);
     }
     return;
   }
-  c.rig.setAlertState(null);
-  if (c.hp <= c.maxHP * 0.85 && c.bossTimer >= 9.5) {
+  c.rig.setAlertState(c.gimmickShield ? 'barrier' : null);
+  if (c.bossTimer >= 4.5) {
     c.airborne = true;
     c.highAltitude = true;
+    c.gimmickShield = true;
     c.bossTimer = 0;
     soundEngine.play('bossEnrage');
     game.callbacks.onBanner('🐸 大ヒキガエルが高い岩場へ跳んだ！『👅 真・舌フック(Lv.2)』で引きずり下ろせ！');
@@ -629,24 +764,37 @@ function updateGiantToad(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 }
 
 function updateGoldenSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  c.bossTimer += dt;
-  const enraged = c.hp <= c.maxHP * 0.7;
-  if (enraged && !c.enragedTriggered) {
-    c.enragedTriggered = true;
+  // 初回に部屋の呪い水晶を2基召喚（破壊しないと雷障壁が割れない！）
+  if (!c.crystalsInit && game.spawnBossCrystal) {
+    c.crystalsInit = true;
     c.darkBarrier = true;
     c.requiresLv2Beam = true;
-    c.darkBarrierTimer = 0;
-    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
-    soundEngine.play('bossEnrage');
-    game.callbacks.onBanner('🐉 黄金ヤマカガシが雷障壁を展開！『☀️ 真・太陽ビーム(Lv.2)』で焼き切れ！');
+    game.spawnBossCrystal(-6.5, -3.5, { cursed: true });
+    game.spawnBossCrystal(6.5, -3.5, { cursed: true });
+    game.callbacks.onBanner('🐉 黄金ヤマカガシが呪い水晶を展開！先に水晶2つを『☀️ 真・太陽ビーム(Lv.2)』で焼き切れ！');
   }
-  if (c.enragedTriggered && !c.darkBarrier && c.darkBarrierTimer > 0) {
-    c.darkBarrierTimer -= dt;
-    if (c.darkBarrierTimer <= 0) {
-      c.darkBarrier = true;
-      c.requiresLv2Beam = true;
-      game.emitFloatingText('🛡 雷障壁再生！', c.x, 3.4, c.z, '#fde047', true);
+
+  // 呪い水晶が残っている間は定期的に落雷ハザード
+  if ((game.bossCrystals?.length || 0) > 0) {
+    c.crystalZapCd = (c.crystalZapCd ?? 3.5) - dt;
+    if (c.crystalZapCd <= 0) {
+      c.crystalZapCd = 4.2;
+      game.spawnHazard(tx, tz, 2.3, 1.0, c.effectiveAttack * 0.78, 0xfacc15);
+      soundEngine.play('thunder');
     }
+  }
+
+  c.bossTimer += dt;
+  // ブレイク後、一定時間で雷障壁＆呪い水晶を再展開
+  if (!c.darkBarrier && c.bossTimer >= 5.5) {
+    c.darkBarrier = true;
+    c.requiresLv2Beam = true;
+    c.bossTimer = 0;
+    if ((game.bossCrystals?.length || 0) === 0 && game.spawnBossCrystal) {
+      game.spawnBossCrystal(-6.5, -3.5, { cursed: true });
+      game.spawnBossCrystal(6.5, -3.5, { cursed: true });
+    }
+    game.emitFloatingText('🛡 雷障壁＆呪い水晶再生！', c.x, 3.5, c.z, '#fde047', true);
   }
   c.rig.setAlertState(c.darkBarrier ? 'barrier' : null);
 
@@ -661,12 +809,11 @@ function updateGoldenSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     }
     return;
   }
-  if (c.bossTimer >= 8.5) {
+  if (c.darkBarrier && c.bossTimer >= 8.5) {
     c.bossTimer = 0;
     c.burrowed = true;
     c.rig.body.visible = false;
     if (c.rig.moundMesh) c.rig.moundMesh.visible = true;
-    game.callbacks.onBanner('🐉 黄金ヤマカガシが潜った！『☀️ 真・太陽ビーム』で叩き起こせ！');
     return;
   }
   if (c.attackCd <= 0) {
@@ -687,6 +834,7 @@ function updateGoldenSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 function updateEagleGeneral(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   c.bossTimer += dt;
   const enraged = c.hp <= c.maxHP * 0.55;
+  // 高空からは自動着地しない！真・舌フック(Lv.2)で引きずり下ろせ
   if (c.airborne) {
     c.rig.setAlertState('hookTarget');
     if (c.attackCd <= 0) {
@@ -694,27 +842,23 @@ function updateEagleGeneral(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
       spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.85, 5, 0xf59e0b);
       soundEngine.play('bossWarning');
     }
-    if (c.bossTimer >= 8.5) {
-      c.airborne = false;
-      c.highAltitude = false;
-      c.bossTimer = 0;
-    }
     return;
   }
-  c.rig.setAlertState(null);
-  if (c.bossTimer >= 10.0) {
+  c.rig.setAlertState(c.gimmickShield ? 'barrier' : null);
+  if (c.bossTimer >= 5.5) {
     c.airborne = true;
     c.highAltitude = true;
+    c.gimmickShield = true;
     c.bossTimer = 0;
     soundEngine.play('bossEnrage');
-    game.callbacks.onBanner('🦅 イヌワシ将軍が高空へ舞い上がった！『👅 真・舌フック(Lv.2)』だ！');
+    game.callbacks.onBanner('🦅 イヌワシ将軍が高空へ舞い上がった！『👅 真・舌フック(Lv.2)』で落とせ！');
     return;
   }
-  if (enraged && c.novaCd <= 0) {
-    c.novaCd = 12.0;
+  if (c.novaCd <= 0) {
+    c.novaCd = enraged ? 9.5 : 11.5;
     game.spawnHazard(c.x, c.z, 9.2, 2.0, c.effectiveAttack * 1.25, 0xf97316, { isDarkNova: true, requiresLv2Stealth: true });
     soundEngine.play('windGust');
-    game.callbacks.onBanner('🌪️ 将軍の暴風波！『🌑 真・脱皮ステルス(Lv.2)』ですり抜けろ！');
+    game.callbacks.onBanner('🌪️ 将軍の暴風波！『🌑 真・脱皮ステルス(Lv.2)』ですり抜け抜け殻を爆破させろ！');
     return;
   }
   c.novaCd = Math.max(0, c.novaCd - dt);
@@ -726,24 +870,33 @@ function updateEagleGeneral(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
 }
 
+// ============================================================
+// ワールド2 最終ボス：大トンビ王（全4種Lv.2技＋石柱激突＋呪い水晶）
+// ============================================================
 function updateKiteKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  if (checkWorldBossReset(game, c)) return;
+
   const ratio = c.hp / Math.max(1, c.maxHP);
+  const bc = game.overworld.bossArenaCenter;
 
   // フェーズ判定：第1 (100-66%) → 第2 (66-33%) → 第3 (33-0%)
   if (ratio <= 0.33 && c.bossPhase < 3) {
     c.bossPhase = 3;
     c.airborne = false;
     c.highAltitude = false;
-    c.armorActive = false;
     c.darkBarrier = true;
     c.requiresLv2Beam = true;
+    c.armorActive = true;
+    c.requiresLv2Tackle = true;
     c.darkBarrierTimer = 0;
-    c.novaCd = 8.0;
+    c.bossTimer = 0;
+    c.novaCd = 7.5;
+    if (game.clearBossCrystals) game.clearBossCrystals();
     if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
     soundEngine.play('bossEnrage');
     game.cameraShake = 0.65;
     game.spawnSlashEffect(8.0, 0xf97316, c.x, c.z);
-    game.callbacks.onBanner('🔥 最終形態！『☀️ 真・太陽ビーム(Lv.2)』で嵐の障壁を焼き切れ！');
+    game.callbacks.onBanner('🔥 最終形態！『☀️ 真・ビーム(Lv.2)』→『💥 真・タックル(Lv.2)』＆『🌑 真・脱皮』で挑め！');
     game.emitFloatingText('🔥 第3形態：天空の嵐！', c.x, 4.6, c.z, '#fde047', true);
   } else if (ratio <= 0.66 && c.bossPhase < 2) {
     c.bossPhase = 2;
@@ -751,70 +904,88 @@ function updateKiteKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     c.airborne = true;
     c.highAltitude = true;
     c.bossTimer = 0;
+    spawnArenaCrystals(game, bc.x, bc.z, true);
     if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
     soundEngine.play('bossEnrage');
     game.cameraShake = 0.5;
-    game.callbacks.onBanner('🦅 第2形態！大トンビ王が高空旋回！『👅 真・舌フック(Lv.2)』で落とせ！');
-    game.emitFloatingText('🌪️ 高空飛翔！', c.x, 4.8, c.z, '#facc15', true);
+    game.callbacks.onBanner('🦅 第2形態！『☀️ 真・ビーム(Lv.2)』で呪い水晶を砕き『👅 真・舌フック(Lv.2)』で落とせ！');
+    game.emitFloatingText('🌪️ 高空飛翔＆呪い水晶！', c.x, 4.8, c.z, '#facc15', true);
   }
 
-  // 第1形態：鉄羽ガード（真・突進タックルで砕く）
+  // 第1形態：鉄羽ガード（真・突進タックルLv.2 OR 石柱激突で砕く）＋ハヤブサ召喚
   if (c.bossPhase === 1) {
-    c.bossTimer += dt;
-    if (!c.armorActive && c.bossTimer >= 9.0) {
-      c.armorActive = true;
-      c.requiresLv2Tackle = true;
-      c.bossTimer = 0;
-      game.emitFloatingText('🛡 鉄羽ガード！真タックル！', c.x, 4.2, c.z, '#fde047', true);
+    if (!c.armorActive) {
+      c.bossTimer += dt;
+      if (c.bossTimer >= 4.5) {
+        c.armorActive = true;
+        c.requiresLv2Tackle = true;
+        c.bossTimer = 0;
+        game.emitFloatingText('🛡 鉄羽ガード再生！真タックルか石柱激突！', c.x, 4.2, c.z, '#fde047', true);
+      }
+    }
+    c.summonCd = (c.summonCd ?? 10.0) - dt;
+    const guards = game.creatures.filter((m) => m.spec.kind === 'falconGuard' && Math.hypot(m.x - bc.x, m.z - bc.z) < 16).length;
+    if (c.summonCd <= 0 && guards < 1 && c.summonCount < 4) {
+      c.summonCd = 13.0;
+      c.summonCount++;
+      game.spawnCreature('falconGuard', bc.x + 4.0, bc.z + 2.0, 1.0);
+      game.emitFloatingText('🦅 親衛隊を呼んだ！', c.x, 4.0, c.z, '#38bdf8', false);
     }
     c.rig.setAlertState(c.armorActive ? 'barrier' : null);
   }
 
-  // 第2形態：高空旋回（真・舌フックで引きずり下ろす）＋落雷＆羽嵐
+  // 第2形態：高空旋回＋呪い水晶（自動着地なし！呪い水晶破壊→真・舌フックで落とす）
   if (c.bossPhase === 2) {
     c.bossTimer += dt;
     if (c.airborne) {
-      c.rig.setAlertState('hookTarget');
+      const crystalCount = game.bossCrystals?.length || 0;
+      c.rig.setAlertState(crystalCount > 0 ? 'barrier' : 'hookTarget');
       const orbitA = game.animClock * 0.85;
-      const bc = game.overworld.bossArenaCenter;
       c.x = bc.x + Math.cos(orbitA) * 5.0;
       c.z = bc.z + Math.sin(orbitA) * 5.0;
+      if (crystalCount > 0) {
+        c.crystalZapCd = (c.crystalZapCd ?? 3.2) - dt;
+        if (c.crystalZapCd <= 0) {
+          c.crystalZapCd = 3.8;
+          game.spawnHazard(tx, tz, 2.4, 0.95, c.effectiveAttack * 0.82, 0xfacc15);
+          soundEngine.play('thunder');
+        }
+      }
       if (c.attackCd <= 0) {
         c.attackCd = 1.75;
         spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.85, 4, 0xf97316);
         soundEngine.play('thunder');
       }
-      if (c.bossTimer > 12.5) {
-        c.bossTimer = 0;
-        c.airborne = false;
-        c.highAltitude = false;
-      }
       return;
     }
-    if (c.bossTimer > 7.8) {
+    if (c.bossTimer > 5.0) {
       c.airborne = true;
       c.highAltitude = true;
       c.bossTimer = 0;
-      game.callbacks.onBanner('🦅 大トンビ王が再び高空へ！『👅 真・舌フック(Lv.2)』だ！');
+      spawnArenaCrystals(game, bc.x, bc.z, true);
+      game.callbacks.onBanner('🦅 大トンビ王が再び高空へ！『☀️ 真・ビーム』→『👅 真・舌フック』だ！');
       return;
     }
+    c.rig.setAlertState(null);
   }
 
-  // 第3形態：嵐の障壁再生（真・太陽ビーム）＋必殺・大竜巻（真・脱皮ステルス）
+  // 第3形態：嵐の障壁(Lv.2ビーム)＋鉄羽鎧(Lv.2タックル)＋必殺・大竜巻(Lv.2脱皮＋爆発抜け殻)
   if (c.bossPhase === 3) {
-    c.rig.setAlertState(c.darkBarrier ? 'barrier' : null);
-    if (!c.darkBarrier && c.darkBarrierTimer > 0) {
-      c.darkBarrierTimer -= dt;
-      if (c.darkBarrierTimer <= 0) {
+    c.rig.setAlertState(c.darkBarrier || c.armorActive ? 'barrier' : null);
+    if (!c.darkBarrier && !c.armorActive) {
+      c.bossTimer += dt;
+      if (c.bossTimer >= 6.0) {
         c.darkBarrier = true;
         c.requiresLv2Beam = true;
-        game.emitFloatingText('🛡 嵐障壁再生！真ビーム！', c.x, 4.4, c.z, '#fde047', true);
+        c.armorActive = true;
+        c.requiresLv2Tackle = true;
+        c.bossTimer = 0;
+        game.emitFloatingText('🛡 嵐障壁＆鉄羽再生！真ビーム→真タックル！', c.x, 4.4, c.z, '#fde047', true);
       }
     }
     c.novaCd -= dt;
     if (c.novaCd <= 0) {
-      c.novaCd = 11.5;
-      const bc = game.overworld.bossArenaCenter;
+      c.novaCd = 11.2;
       game.spawnHazard(bc.x, bc.z, 10.2, 2.2, c.effectiveAttack * 1.45, 0xf97316, { isDarkNova: true, requiresLv2Stealth: true });
       soundEngine.play('windGust');
       game.callbacks.onBanner('🌪️ 必殺・大竜巻！『🌑 真・脱皮ステルス(Lv.2)』ですり抜けろ！');

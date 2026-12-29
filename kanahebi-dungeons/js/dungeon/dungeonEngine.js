@@ -641,12 +641,13 @@ export function handleTackleImpact(game) {
   }
 
   for (const rb of ctx.rollingBoulders) {
-    if (Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 2.0 && rb.knockedCd <= 0) {
-      rb.dir = -rb.dir;
-      rb.knockedCd = 0.8;
+    if (Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 2.2 && rb.knockedCd <= 0) {
+      rb.dir = game.tackleDir && Math.abs(game.tackleDir.x) > 0.2 ? Math.sign(game.tackleDir.x) : -rb.dir;
+      rb.knockedCd = 0.7;
+      rb.launchedTimer = 3.2;
       soundEngine.play('shatter');
       game.spawnVoxelBurst(rb.curX, rb.curZ, 0xfacc15, 10);
-      game.emitFloatingText('💥 押し返した！', rb.curX, 2.0, rb.curZ, '#facc15', true);
+      game.emitFloatingText('💥 岩をぶっ飛ばした！', rb.curX, 2.0, rb.curZ, '#facc15', true);
     }
   }
 }
@@ -1013,15 +1014,44 @@ export function updateDungeonRoom(game, dt) {
     }
   }
 
-  // 4) 転がる岩
+  // 4) 転がる岩（タックルでぶっ飛ばすとボスに直撃して甲殻粉砕＆大ダウン！）
   for (const rb of ctx.rollingBoulders) {
     rb.knockedCd = Math.max(0, rb.knockedCd - dt);
-    rb.curX += rb.dir * rb.speed * dt;
-    if (rb.curX > rb.maxX) { rb.curX = rb.maxX; rb.dir = -1; }
-    if (rb.curX < rb.minX) { rb.curX = rb.minX; rb.dir = 1; }
+    rb.launchedTimer = Math.max(0, (rb.launchedTimer || 0) - dt);
+    const spd = rb.speed * (rb.launchedTimer > 0 ? 1.85 : 1.0);
+    rb.curX += rb.dir * spd * dt;
+    if (rb.curX > rb.maxX) { rb.curX = rb.maxX; rb.dir = -1; rb.launchedTimer = 0; }
+    if (rb.curX < rb.minX) { rb.curX = rb.minX; rb.dir = 1; rb.launchedTimer = 0; }
     rb.mesh.position.x = rb.curX;
-    rb.mesh.rotation.z -= rb.dir * rb.speed * dt * 0.9;
-    if (ctx.boulderCd <= 0 && game.timers.tackleActive <= 0 && Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 1.38) {
+    rb.mesh.rotation.z -= rb.dir * spd * dt * 0.9;
+
+    if (rb.launchedTimer > 0) {
+      for (let i = game.creatures.length - 1; i >= 0; i--) {
+        const c = game.creatures[i];
+        if (!c.spec.isBoss || c.airborne || c.burrowed) continue;
+        if (Math.hypot(c.x - rb.curX, c.z - rb.curZ) < c.spec.radius + 1.35) {
+          rb.launchedTimer = 0;
+          rb.dir = -rb.dir;
+          c.armorActive = false;
+          c.gimmickShield = false;
+          c.stunTimer = Math.max(c.stunTimer, 6.0);
+          c.bossTimer = 0;
+          soundEngine.play('shatter');
+          game.cameraShake = Math.max(game.cameraShake, 0.5);
+          game.spawnSlashEffect(4.6, 0xfacc15, c.x, c.z);
+          game.spawnVoxelBurst(c.x, c.z, 0xf97316, 16);
+          game.emitFloatingText('💥 岩が直撃！甲殻粉砕＆大ダウン！', c.x, 3.2, c.z, '#fde047', true);
+          const res = game.applyDamageToCreature(c, Math.max(140, game.effectiveAttack * 2.4), 10, { isTackle: true, tackleLv: 2, ignoreBackstab: true });
+          if (res.defeated) {
+            game.creatures.splice(i, 1);
+            game.handleCreatureDefeated(c);
+          }
+          break;
+        }
+      }
+    }
+
+    if (ctx.boulderCd <= 0 && rb.launchedTimer <= 0 && game.timers.tackleActive <= 0 && Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 1.38) {
       ctx.boulderCd = 1.0;
       game.damagePlayer(34 * game.currentDifficulty.enemyAtkMult, rb.curX, rb.curZ);
     }

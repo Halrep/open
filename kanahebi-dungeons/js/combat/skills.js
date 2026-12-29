@@ -8,9 +8,26 @@ function getSkillLv(game, skillId) {
   return game.state.unlockedSkills?.includes(skillId) ? 1 : 0;
 }
 
-export function triggerSpecialSkill(game) {
-  const skillId = game.state.activeSkill;
-  if (!skillId || !SPECIAL_SKILLS[skillId] || game.timers.specialCd > 0 || game.grappleState) return;
+function getSkillCd(game, skillId) {
+  if (game.timers.specialCds && typeof game.timers.specialCds[skillId] === 'number') {
+    return game.timers.specialCds[skillId];
+  }
+  return game.timers.specialCd || 0;
+}
+
+function setSkillCd(game, skillId, val) {
+  if (game.timers.specialCds) {
+    game.timers.specialCds[skillId] = val;
+  }
+  game.timers.specialCd = val;
+}
+
+export function triggerSpecialSkill(game, skillIdArg = null) {
+  const skillId = skillIdArg || game.state.activeSkill;
+  if (!skillId || !SPECIAL_SKILLS[skillId] || game.grappleState) return;
+  if (game.state.unlockedSkills && !game.state.unlockedSkills.includes(skillId)) return;
+  if (getSkillCd(game, skillId) > 0) return;
+  game.state.activeSkill = skillId;
   const spec = SPECIAL_SKILLS[skillId];
   const cf = game.cooldownFactor;
   const lv = getSkillLv(game, skillId);
@@ -29,7 +46,7 @@ export function triggerSpecialSkill(game) {
 function activateTackle(game, spec, cf, lv = 1) {
   if (game.state.isMoltStealth) game.endMoltStealth();
   game.timers.hiddenBreak = GAME_CONFIG.hiddenBreakDuration;
-  game.timers.specialCd = spec.cooldown * cf;
+  setSkillCd(game, 'tackle', spec.cooldown * cf);
   game.timers.tackleActive = GAME_CONFIG.tackleDuration;
   game.timers.invuln = Math.max(game.timers.invuln, lv >= 2 ? 0.36 : 0.30);
   game.tackleHitSet = new Set();
@@ -63,7 +80,7 @@ function triggerTackleShockwave(game) {
     const c = game.creatures[i];
     if (c.burrowed || c.airborne) continue;
     if (Math.hypot(c.x - game.playerPos.x, c.z - game.playerPos.z) <= rad + c.spec.radius) {
-      if (!c.spec.isBoss) c.stunTimer = Math.max(c.stunTimer, 1.5);
+      if (!c.spec.isBoss) c.stunTimer = Math.max(c.stunTimer, 1.8);
       const res = game.applyDamageToCreature(c, game.effectiveAttack * 1.45, 14.0, {
         isTackle: true,
         tackleLv: 2,
@@ -130,7 +147,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     if (!c.airborne && !c.burrowed) evalCandidate('creature', c, c.x, c.z, 0, false);
   }
 
-  game.timers.specialCd = spec.cooldown * cf;
+  setSkillCd(game, 'tongueHook', spec.cooldown * cf);
   soundEngine.play('tongueHook');
 
   if (!bestTarget) {
@@ -140,7 +157,6 @@ function activateTongueHook(game, spec, cf, lv = 1) {
       soundEngine.play('switchFail');
       return;
     }
-    // 空振り：正面へ舌を伸ばす
     const reach = lv >= 2 ? 10.5 : 7.5;
     const ex = game.playerPos.x + fwdX * reach;
     const ez = game.playerPos.z + fwdZ * reach;
@@ -149,18 +165,39 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     return;
   }
 
-  // ターゲット方向を向いて舌ビーム描画
   game.playerFacing = Math.atan2(-(bestTarget.x - game.playerPos.x), -(bestTarget.z - game.playerPos.z));
   game.spawnBeamEffect(game.playerPos.x, game.playerPos.z, bestTarget.x, bestTarget.z, lv >= 2 ? 0xf43f5e : 0xec4899, lv >= 2 ? 0.34 : 0.28, 0.30);
 
   if (bestTarget.kind === 'airBoss') {
     const boss = bestTarget.obj;
+    // 最終ボスの第2形態は先にアリーナのクリスタルを太陽ビームで破壊する必要あり
+    if (boss.spec.isFinalBoss && game.bossCrystals && game.bossCrystals.length > 0) {
+      soundEngine.play('switchFail');
+      const isKite = boss.spec.kind === 'bossKiteKing';
+      game.callbacks.onBanner(isKite
+        ? '🛡 呪い雷水晶が守っている！先に『☀️真・太陽ビーム(Lv.2)』で水晶を壊せ！'
+        : '🛡 闇クリスタルが守っている！先に『☀️太陽ビーム』で水晶を壊せ！');
+      game.emitFloatingText('🛡 水晶を先に壊せ！', boss.x, 4.2, boss.z, '#fde047', true);
+      return;
+    }
+
     boss.airborne = false;
     boss.highAltitude = false;
-    boss.stunTimer = lv >= 2 ? 5.6 : 5.2;
+    boss.gimmickShield = false;
+    boss.stunTimer = lv >= 2 ? 6.0 : 5.5;
     boss.bossTimer = 0;
     boss.attackCd = 2.0;
     if (boss.rig.hookRingMesh) boss.rig.hookRingMesh.visible = false;
+    // 双子カラスの場合、連携バリアも解除
+    if (boss.spec.kind === 'bossTwinCrow') {
+      for (const other of game.creatures) {
+        if (other.spec.kind === 'bossTwinCrow') {
+          other.gimmickShield = false;
+          if (other !== boss) other.stunTimer = Math.max(other.stunTimer, 4.0);
+        }
+      }
+      game.callbacks.onBanner('💥 双子の連携を崩した！今が攻撃のチャンス！');
+    }
     game.applyDamageToCreature(boss, game.effectiveAttack * (lv >= 2 ? 1.85 : 1.4), 2.0, { allowAirborne: true, ignoreBackstab: true });
     if (boss.hp <= 0) {
       const idx = game.creatures.indexOf(boss);
@@ -171,8 +208,8 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     }
     soundEngine.play('shatter');
     game.cameraShake = Math.max(game.cameraShake, 0.45);
-    game.spawnSlashEffect(4.2, 0xec4899, boss.x, boss.z);
-    game.emitFloatingText('👅 引きずり下ろした！チャンス！', boss.x, 3.0, boss.z, '#f472b6', true);
+    game.spawnSlashEffect(4.4, 0xec4899, boss.x, boss.z);
+    game.emitFloatingText('👅 引きずり下ろしてブレイク！', boss.x, 3.0, boss.z, '#f472b6', true);
     return;
   }
 
@@ -227,7 +264,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
 function activateSunBeam(game, spec, cf, lv = 1) {
   if (game.state.isMoltStealth) game.endMoltStealth();
   game.timers.hiddenBreak = GAME_CONFIG.hiddenBreakDuration;
-  game.timers.specialCd = spec.cooldown * cf;
+  setSkillCd(game, 'sunBeam', spec.cooldown * cf);
 
   const isSuper = game.state.onSunSlab || game.state.onSunTile || game.state.isSunBasking;
   const baseRange = lv >= 2 ? GAME_CONFIG.sunBeamLv2Range : GAME_CONFIG.sunBeamRange;
@@ -239,8 +276,11 @@ function activateSunBeam(game, spec, cf, lv = 1) {
   let dirX = -Math.sin(game.playerFacing);
   let dirZ = -Math.cos(game.playerFacing);
   const aimTargets = [];
+  for (const bc of game.bossCrystals || []) {
+    aimTargets.push({ x: bc.x, z: bc.z, prio: -7 });
+  }
   for (const c of game.creatures) {
-    if (c.darkBarrier || c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') {
+    if (c.darkBarrier || c.gimmickShield || c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') {
       aimTargets.push({ x: c.x, z: c.z, prio: -5 });
     }
   }
@@ -309,6 +349,42 @@ function activateSunBeam(game, spec, cf, lv = 1) {
     const segLen = Math.hypot(segEndX - ox, segEndZ - oz) || 1;
     const sx = (segEndX - ox) / segLen;
     const sz = (segEndZ - oz) / segLen;
+
+    // ボス戦の闇水晶／呪い水晶をビームで破壊
+    for (let ci = (game.bossCrystals || []).length - 1; ci >= 0; ci--) {
+      const cr = game.bossCrystals[ci];
+      const cx = cr.x - ox;
+      const cz = cr.z - oz;
+      const proj = cx * sx + cz * sz;
+      if (proj < -0.5 || proj > segLen + 0.8) continue;
+      const perp = Math.abs(cx * -sz + cz * sx);
+      if (perp <= (cr.radius || 0.9) + (lv >= 2 ? 1.25 : 0.95)) {
+        if (cr.cursed && lv < 2) {
+          soundEngine.play('switchFail');
+          game.callbacks.onBanner('☀️ 呪い水晶は硬い！『真・太陽ビーム(Lv.2)』が必要！');
+          game.emitFloatingText('🛡 Lv.2ビームが必要', cr.x, 2.6, cr.z, '#fde047', false);
+        } else {
+          game.dynamicRoot.remove(cr.root);
+          disposeObject(cr.root);
+          game.bossCrystals.splice(ci, 1);
+          soundEngine.play('shatter');
+          game.spawnSlashEffect(3.4, 0xfacc15, cr.x, cr.z);
+          game.spawnVoxelBurst(cr.x, cr.z, cr.cursed ? 0xf43f5e : 0xc084fc, 14);
+          game.emitFloatingText('💥 水晶を破壊！', cr.x, 2.6, cr.z, '#fde047', true);
+          if (game.bossCrystals.length === 0) {
+            const boss = game.creatures.find((b) => b.spec.isBoss);
+            if (boss?.airborne) {
+              game.callbacks.onBanner(boss.highAltitude
+                ? '✨ 呪い水晶を全て砕いた！今だ『👅 真・舌フック(Lv.2)』で引きずり下ろせ！'
+                : '✨ 闇の水晶を全て砕いた！今だ『👅 舌フック』で引きずり下ろせ！');
+            } else if (boss?.darkBarrier) {
+              game.callbacks.onBanner('✨ 呪い水晶を全て砕いた！今だ『☀️ 真・太陽ビーム(Lv.2)』で障壁を焼き切れ！');
+            }
+          }
+        }
+      }
+    }
+
     for (const c of game.creatures) {
       if (hitCreatures.has(c)) continue;
       const cx = c.x - ox;
@@ -318,37 +394,59 @@ function activateSunBeam(game, spec, cf, lv = 1) {
       const perp = Math.abs(cx * -sz + cz * sx);
       if (perp <= c.spec.radius + (lv >= 2 ? 1.35 : (isSuper ? 1.15 : 0.78))) {
         hitCreatures.add(c);
+        let brokeShield = false;
         if (c.darkBarrier) {
-          if (c.requiresLv2Beam && lv < 2) {
+          if (c.spec.kind === 'bossGoldenSnake' && (game.bossCrystals?.length || 0) > 0) {
+            soundEngine.play('switchFail');
+            game.callbacks.onBanner('⚡ 部屋の呪い水晶が障壁を守っている！先に水晶を焼き切れ！');
+            game.emitFloatingText('🛡 水晶を先に破壊！', c.x, 3.6, c.z, '#fde047', false);
+          } else if (c.requiresLv2Beam && lv < 2) {
             soundEngine.play('switchFail');
             game.callbacks.onBanner('☀️ バリアが厚い！『真・太陽ビーム(Lv.2)』が必要！');
             game.emitFloatingText('🛡 Lv.2ビームが必要', c.x, 3.6, c.z, '#fde047', false);
           } else {
             c.darkBarrier = false;
+            c.gimmickShield = false;
             c.darkBarrierTimer = 11.5;
+            c.bossTimer = 0;
+            brokeShield = true;
             if (c.rig.darkBarrierMesh) c.rig.darkBarrierMesh.visible = false;
             soundEngine.play('shatter');
             game.spawnSlashEffect(5.4, 0xfacc15, c.x, c.z);
-            game.callbacks.onBanner(c.requiresLv2Beam
-              ? '💥 障壁を焼き切った！『真・突進タックル』でひるませて攻撃だ！'
-              : '💥 闇のバリアを砕いた！『突進タックル』でひるませて攻撃だ！');
-            game.emitFloatingText('☀️ バリア破壊！', c.x, 3.6, c.z, '#fde047', true);
+            if (c.spec.isFinalBoss && c.armorActive) {
+              c.stunTimer = Math.max(c.stunTimer, 1.0);
+              game.callbacks.onBanner(c.requiresLv2Tackle
+                ? '💥 嵐の障壁を焼き切った！続けて『💥 真・突進タックル(Lv.2)』で鎧を砕け！'
+                : '💥 闇のバリアを砕いた！続けて『💥 突進タックル』で鎧を砕きブレイクしろ！');
+              game.emitFloatingText('☀️ バリア破壊！次はタックル！', c.x, 3.6, c.z, '#fde047', true);
+            } else {
+              c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 6.0 : 5.5);
+              game.callbacks.onBanner('💥 障壁を焼き切りブレイク！今が総攻撃のチャンス！');
+              game.emitFloatingText('☀️ 障壁破壊＆ブレイク！', c.x, 3.6, c.z, '#fde047', true);
+            }
           }
         }
-        if ((c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') && (c.burrowed || c.stunTimer <= 0)) {
+        if ((c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') && !c.darkBarrier && (c.burrowed || c.gimmickShield || c.stunTimer <= 0)) {
           c.burrowed = false;
+          c.gimmickShield = false;
+          c.bossTimer = 0;
+          brokeShield = true;
           if (c.rig.moundMesh) c.rig.moundMesh.visible = false;
           c.rig.body.visible = true;
-          c.stunTimer = lv >= 2 ? 4.0 : 3.5;
-          game.emitFloatingText('☀️ 太陽でひるんだ！', c.x, 2.8, c.z, '#fde047', true);
+          c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 6.0 : 5.5);
+          soundEngine.play('shatter');
+          game.emitFloatingText('☀️ 光でウロコ融解＆ブレイク！', c.x, 2.9, c.z, '#fde047', true);
         }
-        game.applyDamageToCreature(c, game.effectiveAttack * dmgMult, 5.5, {
-          isSunBeam: true,
-          sunBeamLv: lv,
-          allowBurrowed: true,
-          allowAirborne: true,
-          ignoreBackstab: true,
-        });
+        if (!(brokeShield && c.spec.isFinalBoss && c.armorActive)) {
+          game.applyDamageToCreature(c, game.effectiveAttack * dmgMult, 5.5, {
+            isSunBeam: true,
+            sunBeamLv: lv,
+            breakGimmick: brokeShield,
+            allowBurrowed: true,
+            allowAirborne: true,
+            ignoreBackstab: true,
+          });
+        }
       }
     }
 
@@ -379,7 +477,7 @@ function activateSunBeam(game, spec, cf, lv = 1) {
 
 function activateMoltStealth(game, spec, cf, lv = 1) {
   const dur = lv >= 2 ? GAME_CONFIG.moltStealthLv2Duration : GAME_CONFIG.moltStealthDuration;
-  game.timers.specialCd = spec.cooldown * cf;
+  setSkillCd(game, 'moltStealth', spec.cooldown * cf);
   game.timers.moltStealth = dur;
   game.state.isMoltStealth = true;
   game.playerRig.setOpacity(0.26, lv >= 2 ? 0xf59e0b : 0xa855f7);
@@ -439,23 +537,37 @@ export function updateActiveSkills(game, dt) {
     const dist = Math.hypot(c.x - game.playerPos.x, c.z - game.playerPos.z);
     if (dist <= c.spec.radius + (lv >= 2 ? 1.65 : 1.45)) {
       game.tackleHitSet.add(c);
-      if (c.armorActive) {
+      let brokeArmor = false;
+      if (c.darkBarrier) {
+        soundEngine.play('switchFail');
+        game.callbacks.onBanner(c.requiresLv2Beam
+          ? '🛡 嵐の障壁が邪魔だ！先に『☀️ 真・太陽ビーム(Lv.2)』で焼き切れ！'
+          : '🛡 闇のバリアが邪魔だ！先に『☀️ 太陽ビーム』で焼き切れ！');
+        game.emitFloatingText('🛡 先に太陽ビーム！', c.x, 3.2, c.z, '#d8b4fe', false);
+      } else if (c.armorActive) {
         if (c.requiresLv2Tackle && lv < 2) {
           soundEngine.play('switchFail');
           game.callbacks.onBanner('💥 甲羅が硬い！『真・突進タックル(Lv.2)』が必要！');
           game.emitFloatingText('🛡 Lv.2タックルが必要', c.x, 2.8, c.z, '#fde047', false);
         } else {
           c.armorActive = false;
-          c.stunTimer = lv >= 2 ? 4.5 : 3.8;
+          c.gimmickShield = false;
+          c.bossTimer = 0;
+          c.stunTimer = lv >= 2 ? 6.0 : 5.5;
+          brokeArmor = true;
           soundEngine.play('shatter');
-          game.spawnSlashEffect(4.4, 0xf59e0b, c.x, c.z);
-          game.emitFloatingText(c.requiresLv2Tackle ? '💥 鉄甲を粉砕！' : '💥 甲殻を粉砕！', c.x, 3.0, c.z, '#facc15', true);
+          game.spawnSlashEffect(4.6, 0xf59e0b, c.x, c.z);
+          game.emitFloatingText(c.requiresLv2Tackle ? '💥 鉄甲粉砕＆ブレイク！' : '💥 甲殻粉砕＆ブレイク！', c.x, 3.2, c.z, '#facc15', true);
+          if (c.spec.isBoss) {
+            game.callbacks.onBanner('💥 鎧を粉砕してブレイク！今だ総攻撃を叩き込め！');
+          }
         }
       } else if (c.spec.isFinalBoss && c.bossPhase === 3 && !c.darkBarrier) {
-        c.stunTimer = 4.2;
+        c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 6.0 : 5.5);
+        brokeArmor = true;
         soundEngine.play('shatter');
         game.spawnSlashEffect(4.8, 0xf97316, c.x, c.z);
-        game.emitFloatingText('💥 ひるませた！総攻撃！', c.x, 3.6, c.z, '#fde047', true);
+        game.emitFloatingText('💥 ブレイク！総攻撃！', c.x, 3.6, c.z, '#fde047', true);
       } else if (!c.spec.isBoss) {
         c.stunTimer = lv >= 2 ? 1.8 : 1.4;
       }
@@ -463,6 +575,7 @@ export function updateActiveSkills(game, dt) {
       const res = game.applyDamageToCreature(c, game.effectiveAttack * dmgMult, lv >= 2 ? 22.0 : 18.0, {
         isTackle: true,
         tackleLv: lv,
+        breakGimmick: brokeArmor,
         ignoreBackstab: true,
       });
       if (res.defeated) {
