@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../../vendor/three.module.js';
 import { BIOMES, CREST_ORDER, CRESTS, GAME_CONFIG } from '../config.js';
 import {
   getMaterial,

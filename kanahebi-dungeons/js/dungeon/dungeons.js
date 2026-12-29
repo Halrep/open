@@ -29,7 +29,7 @@ export const DUNGEONS = {
         gridX: 0, gridY: 0,
         hint: 'ブロックを押して光る床に乗せよう',
         banner: '① アリの地下迷宮 — 小石ブロックをスイッチへ押そう！',
-        exitPortal: { x: 0, z: 7.3 },
+        exitPortal: { x: 0, z: 7.8 },
         doors: { N: { to: 1, lockedBy: 'puzzle' } },
         pushBlocks: [{ id: 'b0', x: -3.0, z: 1.5 }],
         pressurePlates: [{ id: 'p0', x: 3.0, z: 1.5 }],
@@ -139,7 +139,7 @@ export const DUNGEONS = {
         gridX: 0, gridY: 0,
         hint: '光る苔スイッチを 1 → 2 → 3 の順で踏もう',
         banner: '② 朽ち木の洞窟 — 苔スイッチを番号順に踏め！',
-        exitPortal: { x: 0, z: 7.3 },
+        exitPortal: { x: 0, z: 7.8 },
         doors: { N: { to: 1, lockedBy: 'puzzle' } },
         mossSwitches: [
           { order: 1, x: -4.8, z: 1.5 },
@@ -261,7 +261,7 @@ export const DUNGEONS = {
         gridX: 0, gridY: 0,
         hint: '攻撃(Space)で鏡を回し、光を右上の水晶へ当てよう！',
         banner: '③ 日だまりの溶岩窟 — 鏡を攻撃して光線を水晶へ導け！',
-        exitPortal: { x: 0, z: 7.3 },
+        exitPortal: { x: 0, z: 7.8 },
         doors: { N: { to: 1, lockedBy: 'puzzle' } },
         lightEmitters: [{ x: -8, z: 4, dir: 'E' }],
         mirrors: [
@@ -387,7 +387,7 @@ export const DUNGEONS = {
         gridX: 0, gridY: 0,
         hint: '岩のすき間に隠れて見張りを避け、北の床スイッチを踏もう',
         banner: '④ カラスの塔 — 隠れ場所で見張りの光をかわして進め！',
-        exitPortal: { x: 0, z: 7.3 },
+        exitPortal: { x: 0, z: 7.8 },
         doors: { N: { to: 1, lockedBy: 'puzzle' } },
         watchers: [
           { x: -4.2, z: 1.0, range: 5.8, angle: 0.65, baseYaw: -Math.PI / 2, sweepAmp: 0.85, sweepSpeed: 1.15 },
@@ -433,7 +433,7 @@ export const DUNGEONS = {
         doors: { S: { to: 1 }, N: { to: 3 } },
         skillAltar: { skillId: 'moltStealth', x: 0, z: 1.8 },
         lightBarriers: [
-          { id: 'lb_c2_n', x: 0, z: -6.5, w: 22, d: 0.55, requiredHint: '⚡ 光の柵！『🌑脱皮ステルス』ですり抜けろ！' },
+          { id: 'lb_c2_n', x: 0, z: -3.6, w: 22, d: 0.55, requiredHint: '⚡ 光の柵！『🌑脱皮ステルス』ですり抜けろ！' },
         ],
         hintSigns: [{ x: 4.8, z: -4.0, text: '🌑脱皮(F)ですり抜け!' }],
       },

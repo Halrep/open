@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../../vendor/three.module.js';
 import {
   GAME_CONFIG,
   DIFFICULTIES,
@@ -736,7 +736,7 @@ export class KanahebiGame {
     if (this.callbacks.onFade) this.callbacks.onFade(true);
     soundEngine.play('doorOpen');
     setTimeout(() => {
-      this.enterDungeonRoomImmediate(dungeonId, 0, 0, 6.2);
+      this.enterDungeonRoomImmediate(dungeonId, 0, 0, 5.0);
       this.saveAuto();
       if (this.callbacks.onFade) this.callbacks.onFade(false);
     }, 180);
@@ -2812,6 +2812,28 @@ export class KanahebiGame {
       if (opts.ignoreChasm && b.kind === 'chasm') continue;
       if ((opts.ignoreLightBarrier || this.state.isMoltStealth) && b.kind === 'lightBarrier') continue;
 
+      // 薄い光の柵や壁をすり抜けないよう開始側(sx, sz)基準で押し戻す
+      if (nx + radius > b.minX && nx - radius < b.maxX) {
+        if (sz >= b.maxZ && nz - radius < b.maxZ) {
+          nz = b.maxZ + radius;
+          continue;
+        }
+        if (sz <= b.minZ && nz + radius > b.minZ) {
+          nz = b.minZ - radius;
+          continue;
+        }
+      }
+      if (nz + radius > b.minZ && nz - radius < b.maxZ) {
+        if (sx >= b.maxX && nx - radius < b.maxX) {
+          nx = b.maxX + radius;
+          continue;
+        }
+        if (sx <= b.minX && nx + radius > b.minX) {
+          nx = b.minX - radius;
+          continue;
+        }
+      }
+
       const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
       const ox = nx - closestX;
@@ -2823,11 +2845,11 @@ export class KanahebiGame {
           nx = closestX + (ox / dist) * radius;
           nz = closestZ + (oz / dist) * radius;
         } else {
-          // 矩形内部にいる場合は最も近い辺へ押し出す
-          const dl = Math.abs(nx - b.minX);
-          const dr = Math.abs(b.maxX - nx);
-          const dt = Math.abs(nz - b.minZ);
-          const db = Math.abs(b.maxZ - nz);
+          // 矩形内部にいる場合は開始側へ押し出す
+          const dl = Math.abs(sx - b.minX);
+          const dr = Math.abs(b.maxX - sx);
+          const dt = Math.abs(sz - b.minZ);
+          const db = Math.abs(b.maxZ - sz);
           const m = Math.min(dl, dr, dt, db);
           if (m === dl) nx = b.minX - radius;
           else if (m === dr) nx = b.maxX + radius;

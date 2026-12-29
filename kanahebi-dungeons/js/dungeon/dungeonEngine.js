@@ -1,5 +1,5 @@
 // データ駆動ダンジョンエンジン（部屋構築・パズル判定・扉・見張り・光線反射・ミニマップ）
-import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../../vendor/three.module.js';
 import { GAME_CONFIG, SPECIAL_SKILLS } from '../config.js';
 import { soundEngine } from '../sound.js';
 import {
@@ -362,7 +362,7 @@ export function buildRoom(game, dungeonId, roomIndex) {
     const mesh = buildExitPortal(0x38bdf8);
     mesh.position.set(pos.x, 0, pos.z);
     root.add(mesh);
-    ctx.exitPortal = { x: pos.x, z: pos.z, radius: 1.75, mesh };
+    ctx.exitPortal = { x: pos.x, z: pos.z, radius: room.exitPortal ? 1.35 : 1.9, mesh };
   }
 
   // ヒント看板
@@ -688,7 +688,8 @@ export function updateDungeonRoom(game, dt) {
       const dx = pb.x - game.playerPos.x;
       const dz = pb.z - game.playerPos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 1.52 && Math.hypot(game.moveInput.x, game.moveInput.z) > 0.2) {
+      const pushingInto = dx * game.moveInput.x + dz * game.moveInput.z > 0.1;
+      if (dist < 1.68 && pushingInto && Math.hypot(game.moveInput.x, game.moveInput.z) > 0.2) {
         const pushSpeed = 3.2 * dt;
         const axisX = Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0;
         const axisZ = axisX === 0 ? Math.sign(dz) : 0;
