@@ -141,8 +141,8 @@ export const WORLD1_DUNGEONS = {
         index: 0,
         name: '光る苔の玄関',
         gridX: 0, gridY: 0,
-        hint: '光る苔スイッチを 1 → 2 → 3 の順で踏もう',
-        banner: '② 朽ち木の洞窟 — 苔スイッチを番号順に踏め！',
+        hint: '隠された順番を探して3つの苔スイッチをすべて光らせよう（ハズレは赤！）',
+        banner: '② 朽ち木の洞窟 — 正しい順番を探して苔スイッチを踏め！',
         exitPortal: { x: 0, z: 7.8 },
         doors: { N: { to: 1, lockedBy: 'puzzle' } },
         mossSwitches: [
@@ -157,7 +157,7 @@ export const WORLD1_DUNGEONS = {
         index: 1,
         name: '苔むす迷い部屋',
         gridX: 0, gridY: 1,
-        hint: '苔スイッチを 1 → 2 → 3 → 4 の順で踏もう',
+        hint: '隠された順番を探して4つの苔スイッチをすべて光らせよう（ハズレは赤！）',
         doors: { S: { to: 0 }, N: { to: 2, lockedBy: 'puzzle' } },
         mossSwitches: [
           { order: 1, x: -6.5, z: -4.2 },

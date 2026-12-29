@@ -112,7 +112,6 @@ export function buildRoom(game, dungeonId, roomIndex) {
     boulderCd: 0,
     laserCd: 0,
     lightningTimer: room.roomLightning ? room.roomLightning.interval * 0.65 : 0,
-    memoryRevealTimer: room.memoryFade && !prog.solvedRooms.includes(roomIndex) ? 3.8 : 0,
     puzzleSolved: prog.solvedRooms.includes(roomIndex),
   };
 
@@ -249,12 +248,26 @@ export function buildRoom(game, dungeonId, roomIndex) {
     ctx.rollingBoulders.push({ ...rb, curX: rb.x, curZ: rb.z, dir: rb.dirX || 1, mesh, knockedCd: 0 });
   }
 
-  // 光る苔スイッチ（番号順・memoryFade対応）
+  // 光る苔スイッチ（順番は非表示・試行錯誤型：間違いで赤く発光）
   for (const ms of room.mossSwitches || []) {
     const built = buildMossSwitch(ms.order);
     built.root.position.set(ms.x, 0, ms.z);
+    if (ctx.puzzleSolved) {
+      built.glowMat.color.setHex(0xa3e635);
+      built.glowMat.emissive.setHex(0x65a30d);
+      built.glowMat.emissiveIntensity = 1.1;
+      if (built.label) built.label.visible = true;
+    } else if (built.label) {
+      built.label.visible = false;
+    }
     root.add(built.root);
-    ctx.mossSwitches.push({ ...ms, lit: ctx.puzzleSolved, ...built });
+    ctx.mossSwitches.push({
+      ...ms,
+      lit: ctx.puzzleSolved,
+      failFlashTimer: 0,
+      wasInside: false,
+      ...built,
+    });
   }
 
   // フック柱＆遠隔レバー（Lv.2金フック柱対応）
@@ -804,15 +817,7 @@ export function updateDungeonRoom(game, dt) {
       pb.aabb.minZ = pb.z - 0.8;
       pb.aabb.maxZ = pb.z + 0.8;
     }
-    if (ctx.room.memoryFade && !ctx.puzzleSolved) {
-      ctx.memoryRevealTimer = 3.6;
-      for (const ms of ctx.mossSwitches) {
-        if (ms.label) ms.label.visible = true;
-      }
-      game.emitFloatingText('👀 番号を再表示！', ctx.resetPad.x, 1.9, ctx.resetPad.z, '#7dd3fc', false);
-    } else {
-      game.emitFloatingText('🔄 ブロックを戻した', ctx.resetPad.x, 1.8, ctx.resetPad.z, '#7dd3fc', false);
-    }
+    game.emitFloatingText('🔄 ブロックを戻した', ctx.resetPad.x, 1.8, ctx.resetPad.z, '#7dd3fc', false);
     soundEngine.play('uiClick');
   }
 
@@ -848,54 +853,72 @@ export function updateDungeonRoom(game, dt) {
     }
   }
 
-  // 3) 光る苔スイッチ（番号順＆記憶フェード対応）
-  if (ctx.mossSwitches.length > 0 && !ctx.puzzleSolved) {
-    if (ctx.room.memoryFade) {
-      if (ctx.memoryRevealTimer > 0) {
-        ctx.memoryRevealTimer = Math.max(0, ctx.memoryRevealTimer - dt);
-        for (const ms of ctx.mossSwitches) {
-          if (ms.label) ms.label.visible = true;
-        }
-        if (ctx.memoryRevealTimer === 0) {
-          game.emitFloatingText('👀 順番を思い出せ！', game.playerPos.x, 2.0, game.playerPos.z, '#bef264', false);
-        }
-      } else {
-        for (const ms of ctx.mossSwitches) {
-          if (ms.label) ms.label.visible = ms.lit;
+  // 3) 光る苔スイッチ（順番非表示・試行錯誤型：ハズレで赤発光）
+  if (ctx.mossSwitches.length > 0) {
+    // 失敗時の赤点滅タイマーを常に更新
+    for (const ms of ctx.mossSwitches) {
+      if (ms.failFlashTimer > 0) {
+        ms.failFlashTimer = Math.max(0, ms.failFlashTimer - dt);
+        if (!ms.lit) {
+          if (ms.failFlashTimer > 0) {
+            ms.glowMat.color.setHex(0xef4444);
+            ms.glowMat.emissive.setHex(0xdc2626);
+            ms.glowMat.emissiveIntensity = 1.2 + Math.sin(game.animClock * 24) * 0.35;
+          } else {
+            ms.glowMat.color.setHex(0x4d7c0f);
+            ms.glowMat.emissive.setHex(0x1a2e05);
+            ms.glowMat.emissiveIntensity = 0.5;
+          }
         }
       }
     }
 
-    for (const ms of ctx.mossSwitches) {
-      if (ms.lit) continue;
-      if (Math.hypot(game.playerPos.x - ms.x, game.playerPos.z - ms.z) < 1.1) {
-        if (ms.order === ctx.mossNextOrder) {
-          ms.lit = true;
-          ms.glowMat.color.setHex(0xa3e635);
-          ms.glowMat.emissive.setHex(0x65a30d);
-          ms.glowMat.emissiveIntensity = 1.1;
-          if (ms.label) ms.label.visible = true;
-          ctx.mossNextOrder += 1;
-          soundEngine.play('switchPress');
-          game.emitFloatingText(`✨ ${ms.order}!`, ms.x, 1.8, ms.z, '#bef264', false);
-          checkRoomPuzzle(game, ctx);
-        } else {
-          ctx.mossNextOrder = 1;
-          for (const other of ctx.mossSwitches) {
-            other.lit = false;
-            other.glowMat.color.setHex(0x4d7c0f);
-            other.glowMat.emissive.setHex(0x1a2e05);
-          }
-          if (ctx.room.memoryFade) {
-            ctx.memoryRevealTimer = 3.2;
-            for (const other of ctx.mossSwitches) {
-              if (other.label) other.label.visible = true;
-            }
-          }
-          soundEngine.play('switchFail');
-          game.emitFloatingText('番号順じゃない！やり直し', game.playerPos.x, 1.9, game.playerPos.z, '#fb7185', false);
+    if (!ctx.puzzleSolved) {
+      for (const ms of ctx.mossSwitches) {
+        if (Math.hypot(game.playerPos.x - ms.x, game.playerPos.z - ms.z) > 1.32) {
+          ms.wasInside = false;
         }
-        break;
+      }
+      for (const ms of ctx.mossSwitches) {
+        const dist = Math.hypot(game.playerPos.x - ms.x, game.playerPos.z - ms.z);
+        if (dist < 1.08 && !ms.wasInside) {
+          ms.wasInside = true;
+          if (ms.lit) continue;
+          if (ms.order === ctx.mossNextOrder) {
+            ms.lit = true;
+            ms.failFlashTimer = 0;
+            ms.glowMat.color.setHex(0xa3e635);
+            ms.glowMat.emissive.setHex(0x65a30d);
+            ms.glowMat.emissiveIntensity = 1.1;
+            if (ms.label) ms.label.visible = true;
+            ctx.mossNextOrder += 1;
+            soundEngine.play('switchPress');
+            game.spawnVoxelBurst(ms.x, ms.z, 0xa3e635, 8);
+            game.emitFloatingText(`✨ ${ms.order}番 正解！`, ms.x, 1.85, ms.z, '#bef264', false);
+            checkRoomPuzzle(game, ctx);
+          } else {
+            ctx.mossNextOrder = 1;
+            for (const other of ctx.mossSwitches) {
+              other.lit = false;
+              if (other.label) other.label.visible = false;
+              if (other !== ms) {
+                other.failFlashTimer = 0;
+                other.glowMat.color.setHex(0x4d7c0f);
+                other.glowMat.emissive.setHex(0x1a2e05);
+                other.glowMat.emissiveIntensity = 0.5;
+              }
+            }
+            ms.failFlashTimer = 0.9;
+            ms.glowMat.color.setHex(0xef4444);
+            ms.glowMat.emissive.setHex(0xdc2626);
+            ms.glowMat.emissiveIntensity = 1.5;
+            soundEngine.play('switchFail');
+            game.spawnVoxelBurst(ms.x, ms.z, 0xef4444, 12);
+            game.spawnSlashEffect(1.9, 0xef4444, ms.x, ms.z);
+            game.emitFloatingText('❌ 順番がちがう！やり直し', ms.x, 1.95, ms.z, '#fb7185', true);
+          }
+          break;
+        }
       }
     }
   }
