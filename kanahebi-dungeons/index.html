@@ -85,71 +85,67 @@
       </div>
     </div>
 
-    <!-- 右下：アクションボタン群（通常スキル＋「かみつく」の周囲に弧を描く特別技） -->
+    <!-- 右下：人間工学に基づく同心円・二層親指アーク操作パッド -->
     <div class="action-pad">
-      <div class="basic-cluster">
-        <div class="basic-top-row">
-          <button id="btn-taildrop" class="skill-btn sk-drop" type="button">
-            <div class="cd-curtain" id="cd-taildrop"></div>
-            <span class="cd-text hidden" id="cd-text-taildrop"></span>
-            <span class="key-hint">3</span>
-            <span class="btn-icon">✂️</span>
-            <span class="btn-label" id="label-taildrop">しっぽ</span>
-          </button>
-          <button id="btn-sunbask" class="skill-btn sk-sun" type="button">
-            <div class="cd-curtain" id="cd-sunbask"></div>
-            <span class="cd-text hidden" id="cd-text-sunbask"></span>
-            <span class="key-hint">2</span>
-            <span class="btn-icon">☀️</span>
-            <span class="btn-label">ひなた</span>
-          </button>
-          <button id="btn-tailwhip" class="skill-btn sk-whip" type="button">
-            <div class="cd-curtain" id="cd-tailwhip"></div>
-            <span class="cd-text hidden" id="cd-text-tailwhip"></span>
-            <span class="key-hint">1</span>
-            <span class="btn-icon">🌀</span>
-            <span class="btn-label">ムチ</span>
-          </button>
-        </div>
-        <div class="basic-bottom-row">
-          <button id="btn-potion" class="skill-btn sk-potion" type="button">
-            <span class="key-hint">Q</span>
-            <span class="btn-icon">🧪</span>
-            <span class="btn-label" id="label-potion">回復×1</span>
-          </button>
-          <button id="btn-dodge" class="skill-btn sk-dodge" type="button">
-            <div class="cd-curtain" id="cd-dodge"></div>
-            <span class="cd-text hidden" id="cd-text-dodge"></span>
-            <span class="key-hint">Shift</span>
-            <span class="btn-icon">💨</span>
-            <span class="btn-label">かいひ</span>
-          </button>
-        </div>
-      </div>
-
       <div class="attack-arc-cluster">
-        <button id="btn-sp-tackle" class="skill-btn sp-arc-btn sp-pos-0 hidden" type="button" title="突進タックル（4 / F）">
+        <!-- 内側アーク：基本戦闘アクション（使用頻度・即応性順に親指の軌道へ配置） -->
+        <button id="btn-dodge" class="skill-btn arc-btn basic-arc-btn sk-dodge pos-dodge" type="button" title="かいひ（Shift / X）">
+          <div class="cd-curtain" id="cd-dodge"></div>
+          <span class="cd-text hidden" id="cd-text-dodge"></span>
+          <span class="key-hint">Shift</span>
+          <span class="btn-icon">💨</span>
+          <span class="btn-label">かいひ</span>
+        </button>
+        <button id="btn-tailwhip" class="skill-btn arc-btn basic-arc-btn sk-whip pos-whip" type="button" title="しっぽムチ（1 / J）">
+          <div class="cd-curtain" id="cd-tailwhip"></div>
+          <span class="cd-text hidden" id="cd-text-tailwhip"></span>
+          <span class="key-hint">1</span>
+          <span class="btn-icon">🌀</span>
+          <span class="btn-label">ムチ</span>
+        </button>
+        <button id="btn-sunbask" class="skill-btn arc-btn basic-arc-btn sk-sun pos-sun" type="button" title="ひなたぼっこ（2 / K）">
+          <div class="cd-curtain" id="cd-sunbask"></div>
+          <span class="cd-text hidden" id="cd-text-sunbask"></span>
+          <span class="key-hint">2</span>
+          <span class="btn-icon">☀️</span>
+          <span class="btn-label">ひなた</span>
+        </button>
+        <button id="btn-taildrop" class="skill-btn arc-btn basic-arc-btn sk-drop pos-drop" type="button" title="しっぽ切り（3 / L）">
+          <div class="cd-curtain" id="cd-taildrop"></div>
+          <span class="cd-text hidden" id="cd-text-taildrop"></span>
+          <span class="key-hint">3</span>
+          <span class="btn-icon">✂️</span>
+          <span class="btn-label" id="label-taildrop">しっぽ</span>
+        </button>
+
+        <!-- 外側アーク：誤爆しにくい緊急回復＋解放済み特別技4種 -->
+        <button id="btn-potion" class="skill-btn arc-btn outer-arc-btn sk-potion pos-potion" type="button" title="回復ポーション（Q / R）">
+          <span class="key-hint">Q</span>
+          <span class="btn-icon">🧪</span>
+          <span class="btn-label" id="label-potion">回復×1</span>
+        </button>
+        <button id="btn-sp-tackle" class="skill-btn arc-btn outer-arc-btn sp-arc-btn sp-pos-0 hidden" type="button" title="突進タックル（4 / F）">
           <div class="cd-curtain" id="cd-sp-tackle"></div>
           <span class="cd-text hidden" id="cd-text-sp-tackle"></span>
           <span class="key-hint">4</span>
           <span class="btn-icon" id="icon-sp-tackle">💥</span>
           <span class="btn-label" id="label-sp-tackle">タックル</span>
         </button>
-        <button id="btn-sp-tongueHook" class="skill-btn sp-arc-btn sp-pos-1 hidden" type="button" title="舌フック（5 / G）">
+        <button id="btn-sp-tongueHook" class="skill-btn arc-btn outer-arc-btn sp-arc-btn sp-pos-1 hidden" type="button" title="舌フック（5 / G）">
           <div class="cd-curtain" id="cd-sp-tongueHook"></div>
           <span class="cd-text hidden" id="cd-text-sp-tongueHook"></span>
           <span class="key-hint">5</span>
           <span class="btn-icon" id="icon-sp-tongueHook">👅</span>
           <span class="btn-label" id="label-sp-tongueHook">舌フック</span>
         </button>
-        <button id="btn-sp-sunBeam" class="skill-btn sp-arc-btn sp-pos-2 hidden" type="button" title="太陽ビーム（6 / C）">
+        <button id="btn-sp-sunBeam" class="skill-btn arc-btn outer-arc-btn sp-arc-btn sp-pos-2 hidden" type="button" title="太陽ビーム（6 / C）">
           <div class="cd-curtain" id="cd-sp-sunBeam"></div>
           <span class="cd-text hidden" id="cd-text-sp-sunBeam"></span>
           <span class="key-hint">6</span>
           <span class="btn-icon" id="icon-sp-sunBeam">☀️</span>
           <span class="btn-label" id="label-sp-sunBeam">ビーム</span>
         </button>
-        <button id="btn-sp-moltStealth" class="skill-btn sp-arc-btn sp-pos-3 hidden" type="button" title="脱皮ステルス（7 / V）">
+        <button id="btn-sp-moltStealth" class="skill-btn arc-btn outer-arc-btn sp-arc-btn sp-pos-3 hidden" type="button" title="脱皮ステルス（7 / V）">
           <div class="cd-curtain" id="cd-sp-moltStealth"></div>
           <span class="cd-text hidden" id="cd-text-sp-moltStealth"></span>
           <span class="key-hint">7</span>
@@ -157,6 +153,7 @@
           <span class="btn-label" id="label-sp-moltStealth">脱皮</span>
         </button>
 
+        <!-- 親指ホームポジション：メイン攻撃 -->
         <button id="btn-attack" class="attack-btn" type="button">
           <span class="key-hint atk-key">Space</span>
           <span class="atk-icon" id="icon-attack">⚡</span>
