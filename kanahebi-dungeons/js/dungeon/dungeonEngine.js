@@ -787,7 +787,7 @@ export function updateDungeonRoom(game, dt) {
     rb.mesh.rotation.z -= rb.dir * rb.speed * dt * 0.9;
     if (ctx.boulderCd <= 0 && game.timers.tackleActive <= 0 && Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 1.38) {
       ctx.boulderCd = 1.0;
-      game.damagePlayer(18 * game.currentDifficulty.enemyAtkMult, rb.curX, rb.curZ);
+      game.damagePlayer(34 * game.currentDifficulty.enemyAtkMult, rb.curX, rb.curZ);
     }
   }
 
@@ -808,7 +808,7 @@ export function updateDungeonRoom(game, dt) {
           w.coneMat.color.setHex(0xfef08a);
           soundEngine.play('alert');
           game.callbacks.onBanner('🚨 見張りに見つかった！岩陰か『🌑脱皮ステルス』で隠れよう');
-          game.damagePlayer(20 * game.currentDifficulty.enemyAtkMult, w.x, w.z);
+          game.damagePlayer(38 * game.currentDifficulty.enemyAtkMult, w.x, w.z);
           setTimeout(() => { w.coneMat.color.setHex(0xef4444); }, 350);
         }
       }

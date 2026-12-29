@@ -57,6 +57,7 @@ export function alertNearbyPack(creatures, source, tx, tz) {
       ally.lastKnownX = tx;
       ally.lastKnownZ = tz;
       ally.searchTimer = 3.2;
+      ally.attackCd = Math.min(ally.attackCd, 0.35 + Math.random() * 0.45);
       ally.rig.setAlertState('chase');
     }
   }
@@ -159,7 +160,7 @@ export function updateStealthEnemyAI(game, c, dt) {
         c.telegraphLeft = 0.85;
         game.spawnEnemyTelegraph(c, tx, tz, 2.35, 0xef4444);
       } else {
-        c.attackCd = 1.38;
+        c.attackCd = 0.95 + Math.random() * 0.25;
         const lunge = game.resolveMovement(c.x, c.z, nx * 0.65, nz * 0.65, c.spec.radius);
         c.x = lunge.x;
         c.z = lunge.z;

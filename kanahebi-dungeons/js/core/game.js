@@ -2246,10 +2246,24 @@ export class KanahebiGame {
   damagePlayer(rawDamage, fromX, fromZ, opts = {}) {
     if (this.timers.victoryDelay > 0) return;
     if (!opts.ignoreDodge && this.timers.invuln > 0) return;
-    const damage = Math.max(3, Math.round(rawDamage - this.effectiveDefense));
+
+    // 周囲の敵に囲まれているほど被ダメージが増加（2体以上で+25%/体、最大+75%）
+    let nearbyThreats = 0;
+    const sRad = GAME_CONFIG.surroundRadius;
+    for (const c of this.creatures) {
+      if (c.spec.isPrey || c.burrowed) continue;
+      if (Math.hypot(c.x - this.playerPos.x, c.z - this.playerPos.z) <= sRad) {
+        nearbyThreats += 1;
+      }
+    }
+    const surroundMult = nearbyThreats >= 2
+      ? 1 + Math.min(3, nearbyThreats - 1) * GAME_CONFIG.surroundBonusPerExtraEnemy
+      : 1.0;
+
+    const damage = Math.max(5, Math.round(rawDamage * surroundMult - this.effectiveDefense));
     this.state.hp = Math.max(0, this.state.hp - damage);
-    this.timers.invuln = 0.65;
-    this.cameraShake = Math.max(this.cameraShake, 0.32);
+    this.timers.invuln = GAME_CONFIG.hitInvulnDuration;
+    this.cameraShake = Math.max(this.cameraShake, surroundMult > 1 ? 0.42 : 0.32);
 
     const dx = this.playerPos.x - fromX;
     const dz = this.playerPos.z - fromZ;
@@ -2258,7 +2272,11 @@ export class KanahebiGame {
     this.playerPos.x = kb.x;
     this.playerPos.z = kb.z;
 
-    this.emitFloatingText(`-${damage}`, this.playerPos.x, 1.7, this.playerPos.z, '#fb7185', true);
+    if (surroundMult > 1) {
+      this.emitFloatingText(`⚠️ 囲まれた! -${damage}`, this.playerPos.x, 1.85, this.playerPos.z, '#ff2e63', true);
+    } else {
+      this.emitFloatingText(`-${damage}`, this.playerPos.x, 1.7, this.playerPos.z, '#fb7185', true);
+    }
     if (this.callbacks.onDamageFlash) this.callbacks.onDamageFlash();
     soundEngine.play('hurt');
 
