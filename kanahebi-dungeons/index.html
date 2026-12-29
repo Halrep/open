@@ -7,31 +7,27 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="カナヘビダンジョンズ" />
   <meta name="theme-color" content="#0f172a" />
-  <title>カナヘビ・ダンジョンズ 〜庭の大冒険〜</title>
+  <title>カナヘビ・ダンジョンズ 〜4つの迷宮と庭の大冒険〜</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
-  <!-- 3Dゲームキャンバス -->
   <canvas id="game-canvas"></canvas>
-
-  <!-- 被弾時の赤い画面エッジフラッシュ -->
   <div id="damage-flash" aria-hidden="true"></div>
-
-  <!-- 3Dから投影されるダメージ・回復ポップアップ層 -->
+  <div id="fade-overlay" aria-hidden="true"></div>
   <div id="floating-layer" aria-hidden="true"></div>
 
   <!-- プレイ中HUD -->
   <div id="hud" class="hidden">
     <div class="hud-top">
-      <!-- 左上：ステータス＆クエスト -->
       <div class="hud-left">
         <div class="status-card">
           <div class="status-header">
             <span id="hud-level" class="lv-badge">Lv.1</span>
             <span id="hud-evo" class="evo-title">あかちゃんカナヘビ</span>
+            <span id="hud-hide-badge" class="buff-badge hidden">🌿 かくれ中</span>
             <span id="hud-sun-badge" class="buff-badge buff-sun hidden">☀️強化中</span>
             <span id="hud-slab-badge" class="buff-badge buff-slab hidden">🪨岩回復</span>
             <span id="hud-water-badge" class="buff-badge buff-water hidden">💧みずあび</span>
@@ -44,10 +40,11 @@
             <div id="hud-xp-fill" class="bar-fill xp-fill" style="width:0%"></div>
           </div>
           <div class="counters">
+            <span class="c-crests" id="hud-crests" aria-label="紋章">◇◇◇◇</span>
             <span class="c-bug">🐜 <b id="hud-bugs">0</b></span>
             <span class="c-enemy">🔥 <b id="hud-enemies">0</b></span>
-            <button id="btn-scale-upgrade" class="scale-btn" type="button" title="ウロコを集めて覚醒強化（Eキー）">
-              💎 <b id="hud-scales">0</b>/<span id="hud-scale-cost">5</span>
+            <button id="btn-scale-upgrade" class="scale-btn" type="button" title="ウロコ覚醒強化（Eキー）">
+              💎 <b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
               <span class="scale-ready-tag hidden" id="hud-scale-ready">覚醒!</span>
             </button>
           </div>
@@ -56,17 +53,16 @@
         <div class="quest-card">
           <span class="quest-flag">🚩</span>
           <div>
-            <div id="hud-quest-text" class="quest-text">まずは虫を5匹食べて成長しよう！</div>
-            <div id="hud-quest-prog" class="quest-prog">目標: 0 / 5</div>
+            <div id="hud-quest-text" class="quest-text">虫を食べて成長しよう！</div>
+            <div id="hud-quest-prog" class="quest-prog">紋章 0/4</div>
           </div>
         </div>
       </div>
 
-      <!-- 右上：エリア名・コントロールボタン・ミニマップ -->
       <div class="hud-right">
         <div class="top-controls">
           <span id="hud-area-badge" class="area-badge">はじまりの草むら</span>
-          <button id="btn-pause" class="icon-btn" type="button" aria-label="ポーズ・ステータス">⏸️</button>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="ポーズ・セーブ">⏸️</button>
           <button id="btn-bgm" class="icon-btn" type="button" aria-label="BGM切替">🎵</button>
           <button id="btn-sound" class="icon-btn" type="button" aria-label="サウンド切替">🔊</button>
         </div>
@@ -74,18 +70,16 @@
       </div>
     </div>
 
-    <!-- ボス巨大HPバー -->
     <div id="boss-bar" class="boss-bar hidden">
-      <div id="boss-name" class="boss-name">👑 ボス・大カラス</div>
+      <div id="boss-name" class="boss-name">👑 大カラス王</div>
       <div class="boss-track">
         <div id="boss-hp-fill" class="boss-fill" style="width:100%"></div>
       </div>
     </div>
 
-    <!-- エリア・進化バナー -->
     <div id="banner" class="banner hidden"></div>
 
-    <!-- 左下：バーチャルジョイスティック -->
+    <!-- 左下：ジョイスティック -->
     <div id="joystick-zone" class="joystick-zone">
       <div id="joystick-base" class="joystick-base">
         <div class="joy-dot d-n"></div>
@@ -96,8 +90,9 @@
       </div>
     </div>
 
-    <!-- 右下：マイクラダンジョンズ風アクションボタン群 -->
+    <!-- 右下：アクションボタン群（スペシャル技切替＋4技＋回避＋回復＋かみつく） -->
     <div class="action-pad">
+      <div id="special-selector" class="special-selector hidden"></div>
       <div class="skill-row">
         <button id="btn-tailwhip" class="skill-btn sk-whip" type="button">
           <div class="cd-curtain" id="cd-tailwhip"></div>
@@ -119,6 +114,13 @@
           <span class="key-hint">3</span>
           <span class="btn-icon">✂️</span>
           <span class="btn-label" id="label-taildrop">しっぽ切り</span>
+        </button>
+        <button id="btn-special" class="skill-btn sk-special locked" type="button">
+          <div class="cd-curtain" id="cd-special"></div>
+          <span class="cd-text hidden" id="cd-text-special"></span>
+          <span class="key-hint">F</span>
+          <span class="btn-icon" id="icon-special">🔒</span>
+          <span class="btn-label" id="label-special">スペシャル</span>
         </button>
       </div>
 
@@ -144,7 +146,7 @@
     </div>
   </div>
 
-  <!-- レベルアップ / ウロコ覚醒 3択モーダル -->
+  <!-- レベルアップ / ウロコ覚醒 -->
   <div id="levelup-modal" class="overlay hidden">
     <div class="modal-inner">
       <h2 id="levelup-title" class="levelup-title">✨ レベルアップ！ ✨</h2>
@@ -153,10 +155,21 @@
     </div>
   </div>
 
-  <!-- ポーズ＆ビルド確認モーダル -->
+  <!-- ポーズ＆セーブモーダル -->
   <div id="pause-modal" class="overlay hidden">
     <div class="modal-inner pause-box">
-      <h2 class="pause-title">⏸️ いちじていし</h2>
+      <div class="pause-head">
+        <h2 class="pause-title">⏸️ いちじていし</h2>
+        <span id="pause-diff-badge" class="diff-badge">⚔️ ふつう</span>
+      </div>
+      <div class="build-section">
+        <div class="section-label">🏅 あつめた紋章</div>
+        <div id="pause-crests" class="enchant-pills"></div>
+      </div>
+      <div class="build-section">
+        <div class="section-label">🌟 スペシャル技</div>
+        <div id="pause-skills" class="enchant-pills"></div>
+      </div>
       <div class="stats-grid" id="pause-stats"></div>
       <div class="build-section">
         <div class="section-label">✨ おぼえたパワーアップ</div>
@@ -164,8 +177,10 @@
       </div>
       <div class="btn-row">
         <button id="btn-pause-resume" class="primary-btn small" type="button">▶ 冒険にもどる</button>
-        <button id="btn-pause-book" class="secondary-btn" type="button">📖 生き物図鑑</button>
-        <button id="btn-pause-restart" class="danger-btn small" type="button">🔄 最初から</button>
+        <button id="btn-pause-save" class="secondary-btn" type="button">💾 セーブする</button>
+        <button id="btn-pause-exit-dungeon" class="secondary-btn hidden" type="button">🚪 ダンジョンを出る</button>
+        <button id="btn-pause-book" class="secondary-btn" type="button">📖 図鑑</button>
+        <button id="btn-pause-title" class="danger-btn small" type="button">🏠 タイトルへ</button>
       </div>
     </div>
   </div>
@@ -173,7 +188,7 @@
   <!-- 生き物図鑑モーダル -->
   <div id="encyclopedia-modal" class="overlay hidden">
     <div class="modal-inner book-box">
-      <h2 class="book-title">📖 庭の生き物図鑑 <span id="book-progress" class="book-prog">0 / 8</span></h2>
+      <h2 class="book-title">📖 庭と迷宮の生き物図鑑 <span id="book-progress" class="book-prog">0 / 18</span></h2>
       <p class="modal-sub">食べたり たおしたりした生き物が 記録されるぞ！</p>
       <div id="book-grid" class="book-grid"></div>
       <button id="btn-book-close" class="primary-btn small" type="button">とじる</button>
@@ -182,33 +197,34 @@
 
   <!-- タイトル画面 -->
   <div id="title-overlay" class="overlay title-bg">
-    <div class="modal-inner">
-      <div class="tag-pill">🦎 3D ボクセル・アクションRPG 🦎</div>
+    <div class="modal-inner title-inner">
+      <div class="tag-pill">🦎 3D ボクセル・ステルス＆ダンジョンRPG 🦎</div>
       <h1 class="game-title">カナヘビ・ダンジョンズ</h1>
-      <p class="game-subtitle">〜 庭の大冒険！虫を食べて大カラスをたおせ 〜</p>
+      <p class="game-subtitle">〜 4つの迷宮を制覇し、大カラス王をたおせ 〜</p>
 
       <div id="title-record" class="record-pill hidden"></div>
 
-      <div class="guide-row">
-        <div class="guide-badge"><span>🐜</span><span>虫を食べて<br>HP回復＆成長</span></div>
-        <div class="guide-badge"><span>💎</span><span>ウロコを集めて<br>覚醒パワーアップ！</span></div>
-        <div class="guide-badge"><span>🪨</span><span>日向岩で回復＆<br>池でスピードUP</span></div>
+      <div id="difficulty-selector" class="difficulty-row" aria-label="難易度選択"></div>
+
+      <div class="continue-row">
+        <button id="btn-continue-auto" class="continue-btn hidden" type="button"></button>
+        <button id="btn-continue-manual" class="continue-btn manual hidden" type="button"></button>
       </div>
 
       <div class="btn-row">
-        <button id="btn-start" class="primary-btn" type="button">▶ ぼうけんをはじめる！</button>
+        <button id="btn-start" class="primary-btn" type="button">🆕 はじめから</button>
         <button id="btn-title-book" class="secondary-btn" type="button">📖 生き物図鑑</button>
       </div>
-      <p class="tip-line">📱 スマホは横向き＋ホーム画面追加で快適 / 💻 PCはWASD・Space・1〜3・E・Pキー対応</p>
+      <p class="tip-line">🌿 隠れ場所で敵の目をかわし、4つの技を揃えて大カラス王へ！ / 💻 PC: WASD・Space・1-3・F・Tab・Q・E・P</p>
     </div>
   </div>
 
   <!-- クリア画面 -->
   <div id="victory-overlay" class="overlay hidden">
     <div class="modal-inner">
-      <div id="victory-new-record" class="new-record-badge hidden">🎉 NEW RECORD! 最速記録こうしん！ 🎉</div>
-      <h2 class="victory-title">👑 大カラスをたおした！ 👑</h2>
-      <p class="modal-sub">きみは 庭のさいきょうカナヘビだ！</p>
+      <div id="victory-new-record" class="new-record-badge hidden">🎉 NEW RECORD! 最速クリアこうしん！ 🎉</div>
+      <h2 class="victory-title">👑 大カラス王をたおした！ 👑</h2>
+      <p class="modal-sub">4つの迷宮と技を極めた、しんわの王者カナヘビだ！</p>
       <div class="stats-grid" id="victory-stats"></div>
       <div class="btn-row">
         <button id="btn-endless" class="secondary-btn" type="button">もっと探索をつづける</button>
@@ -217,16 +233,19 @@
     </div>
   </div>
 
-  <!-- ゲームオーバー画面 -->
+  <!-- 祠から復活画面 -->
   <div id="gameover-overlay" class="overlay hidden">
     <div class="modal-inner">
-      <h2 class="gameover-title">😵 やられてしまった…</h2>
-      <p class="modal-sub">草むらで虫を食べたり、💎ウロコ覚醒や日向岩の回復を活用しよう！</p>
+      <h2 class="gameover-title">💫 たおれてしまった…</h2>
+      <p id="respawn-sub" class="modal-sub">最後のセーブの祠から復活します</p>
       <div class="stats-grid" id="gameover-stats"></div>
-      <button id="btn-gameover-restart" class="danger-btn" type="button">もういちどチャレンジ！</button>
+      <div class="btn-row">
+        <button id="btn-respawn" class="primary-btn" type="button">🪨 最後の祠から復活する</button>
+        <button id="btn-gameover-title" class="secondary-btn" type="button">🏠 タイトルへ</button>
+      </div>
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=3"></script>
+  <script type="module" src="./js/ui.js?v=5"></script>
 </body>
 </html>

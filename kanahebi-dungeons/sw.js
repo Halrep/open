@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanahebi-dungeons-v3';
+const CACHE_NAME = 'kanahebi-dungeons-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -9,9 +9,18 @@ const ASSETS = [
   './js/config.js',
   './js/sound.js',
   './js/voxels.js',
-  './js/world.js',
-  './js/game.js',
   './js/ui.js',
+  './js/core/save.js',
+  './js/core/game.js',
+  './js/world/hiding.js',
+  './js/world/overworld.js',
+  './js/combat/stealthAI.js',
+  './js/combat/skills.js',
+  './js/combat/bosses.js',
+  './js/dungeon/dungeons.js',
+  './js/dungeon/dungeonEngine.js',
+  './js/ui/minimap.js',
+  './js/ui/menus.js',
 ];
 
 self.addEventListener('install', (event) => {

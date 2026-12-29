@@ -1,0 +1,910 @@
+// データ駆動ダンジョンエンジン（部屋構築・パズル判定・扉・見張り・光線反射・ミニマップ）
+import * as THREE from '../../vendor/three.module.js';
+import { GAME_CONFIG, SPECIAL_SKILLS } from '../config.js';
+import { soundEngine } from '../sound.js';
+import {
+  getMaterial,
+  makeBox,
+  disposeObject,
+  buildTallGrassHide,
+  buildHollowLogHide,
+  buildRockCreviceHide,
+  buildSaveShrine,
+  buildPushBlock,
+  buildPressurePlate,
+  buildCrackedWall,
+  buildRollingBoulder,
+  buildMossSwitch,
+  buildGrapplePost,
+  buildRemoteLever,
+  buildMirror,
+  buildLightEmitter,
+  buildSunCrystal,
+  buildIcePillar,
+  buildSunTile,
+  buildWatcher,
+  buildLightBarrier,
+  buildSkillAltar,
+  buildResetPad,
+  buildDoorFrame,
+  buildExitPortal,
+  buildHintSign,
+} from '../voxels.js';
+import { DUNGEONS } from './dungeons.js';
+
+const DIR_VECS = {
+  E: { x: 1, z: 0 },
+  W: { x: -1, z: 0 },
+  N: { x: 0, z: -1 },
+  S: { x: 0, z: 1 },
+};
+
+export function reflectBeamDirection(mirrorDir, rx, rz) {
+  // 'slash' (/): (1,0)->(0,-1), (0,-1)->(1,0), (-1,0)->(0,1), (0,1)->(-1,0)
+  if (mirrorDir === 'slash') {
+    return { x: -rz, z: -rx };
+  }
+  // 'backslash' (\): (1,0)->(0,1), (0,1)->(1,0), (-1,0)->(0,-1), (0,-1)->(-1,0)
+  if (mirrorDir === 'backslash') {
+    return { x: rz, z: rx };
+  }
+  return null;
+}
+
+function mirrorRotationY(dir) {
+  return dir === 'slash' ? Math.PI / 4 : -Math.PI / 4;
+}
+
+function doorPos(dir, hw, hd) {
+  if (dir === 'N') return { x: 0, z: -hd + 0.35 };
+  if (dir === 'S') return { x: 0, z: hd - 0.35 };
+  if (dir === 'E') return { x: hw - 0.35, z: 0 };
+  return { x: -hw + 0.35, z: 0 };
+}
+
+export function buildRoom(game, dungeonId, roomIndex) {
+  const dungeon = DUNGEONS[dungeonId];
+  const room = dungeon.rooms[roomIndex];
+  const prog = game.state.dungeonProgress[dungeonId];
+  const hw = GAME_CONFIG.dungeonRoomHalfW;
+  const hd = GAME_CONFIG.dungeonRoomHalfD;
+  const root = new THREE.Group();
+
+  const ctx = {
+    dungeon,
+    room,
+    root,
+    obstacles: [],
+    aabbObstacles: [],
+    hidingSpots: [],
+    saveShrines: [],
+    sunTiles: [],
+    doors: {},
+    pushBlocks: [],
+    pressurePlates: [],
+    floorSwitches: [],
+    resetPad: null,
+    crackedWalls: [],
+    rollingBoulders: [],
+    mossSwitches: [],
+    mossNextOrder: 1,
+    grapplePosts: [],
+    remoteLevers: [],
+    lightEmitters: [],
+    mirrors: [],
+    sunCrystals: [],
+    icePillars: [],
+    watchers: [],
+    lightBarriers: [],
+    beamMeshes: [],
+    skillAltar: null,
+    exitPortal: null,
+    hintCd: 0,
+    watcherCd: 0,
+    barrierCd: 0,
+    boulderCd: 0,
+    puzzleSolved: prog.solvedRooms.includes(roomIndex),
+  };
+
+  // 床タイル（チェッカー）
+  const tileSize = 2;
+  const tileGeo = new THREE.BoxGeometry(tileSize, 0.2, tileSize);
+  const matA = getMaterial(dungeon.floorA);
+  const matB = getMaterial(dungeon.floorB);
+  for (let gx = -hw; gx < hw; gx += tileSize) {
+    for (let gz = -hd; gz < hd; gz += tileSize) {
+      const alt = (Math.floor(gx / tileSize) + Math.floor(gz / tileSize)) % 2 === 0;
+      const t = new THREE.Mesh(tileGeo, alt ? matA : matB);
+      t.position.set(gx + tileSize / 2, -0.1, gz + tileSize / 2);
+      t.receiveShadow = true;
+      root.add(t);
+    }
+  }
+
+  // 外壁（北・東・西＋南の低い縁で見通し確保）
+  const wMat = dungeon.wallHex;
+  const northWall = makeBox(hw * 2 + 1.2, 2.5, 0.9, wMat);
+  northWall.position.set(0, 1.25, -hd - 0.35);
+  const westWall = makeBox(0.9, 2.2, hd * 2 + 1.2, wMat);
+  westWall.position.set(-hw - 0.35, 1.1, 0);
+  const eastWall = makeBox(0.9, 2.2, hd * 2 + 1.2, wMat);
+  eastWall.position.set(hw + 0.35, 1.1, 0);
+  const southLip = makeBox(hw * 2 + 1.2, 0.45, 0.6, wMat);
+  southLip.position.set(0, 0.22, hd + 0.25);
+  root.add(northWall, westWall, eastWall, southLip);
+
+  // 扉
+  for (const [dir, def] of Object.entries(room.doors || {})) {
+    const pos = doorPos(dir, hw, hd);
+    const locked = isDoorLocked(game, ctx, def);
+    const frame = buildDoorFrame(dir, locked, 0x94a3b8);
+    frame.root.position.set(pos.x, 0, pos.z);
+    root.add(frame.root);
+    ctx.doors[dir] = { ...def, dir, x: pos.x, z: pos.z, locked, ...frame };
+  }
+
+  // 穴・溶岩の割れ目
+  for (const ch of room.chasms || []) {
+    const cw = ch.maxX - ch.minX;
+    const cd = ch.maxZ - ch.minZ;
+    const color = ch.kind === 'lava' ? 0xea580c : 0x09090b;
+    const emit = ch.kind === 'lava' ? 0xc2410c : 0x000000;
+    const mesh = makeBox(cw, 0.14, cd, color, { emissive: emit, emissiveIntensity: ch.kind === 'lava' ? 1.1 : 0, castShadow: false });
+    mesh.position.set((ch.minX + ch.maxX) * 0.5, -0.02, (ch.minZ + ch.maxZ) * 0.5);
+    root.add(mesh);
+    ctx.aabbObstacles.push({ kind: 'chasm', minX: ch.minX, maxX: ch.maxX, minZ: ch.minZ, maxZ: ch.maxZ, active: true });
+  }
+
+  // 固定壁（扉の両脇など）
+  for (const sw of room.solidWalls || []) {
+    const ww = sw.maxX - sw.minX;
+    const wd = sw.maxZ - sw.minZ;
+    const mesh = makeBox(ww, 2.35, wd, dungeon.wallHex);
+    mesh.position.set((sw.minX + sw.maxX) * 0.5, 1.18, (sw.minZ + sw.maxZ) * 0.5);
+    root.add(mesh);
+    ctx.aabbObstacles.push({ kind: 'wall', minX: sw.minX, maxX: sw.maxX, minZ: sw.minZ, maxZ: sw.maxZ, active: true });
+  }
+
+  // 隠れ場所
+  for (const h of room.hidingSpots || []) {
+    const mesh = h.type === 'tallGrass'
+      ? buildTallGrassHide()
+      : (h.type === 'hollowLog' ? buildHollowLogHide() : buildRockCreviceHide());
+    mesh.position.set(h.x, 0, h.z);
+    root.add(mesh);
+    ctx.hidingSpots.push({ ...h, mesh });
+  }
+
+  // 太陽タイル
+  for (const st of room.sunTiles || []) {
+    const mesh = buildSunTile();
+    mesh.position.set(st.x, 0, st.z);
+    root.add(mesh);
+    ctx.sunTiles.push({ ...st, mesh });
+  }
+
+  // 押しブロック＆スイッチ＆やり直し床
+  for (const pb of room.pushBlocks || []) {
+    const mesh = buildPushBlock();
+    mesh.position.set(pb.x, 0, pb.z);
+    root.add(mesh);
+    const aabb = { kind: 'pushBlock', minX: pb.x - 0.8, maxX: pb.x + 0.8, minZ: pb.z - 0.8, maxZ: pb.z + 0.8, active: true };
+    ctx.aabbObstacles.push(aabb);
+    ctx.pushBlocks.push({ ...pb, initX: pb.x, initZ: pb.z, mesh, aabb });
+  }
+  for (const pp of room.pressurePlates || []) {
+    const built = buildPressurePlate(ctx.puzzleSolved);
+    built.root.position.set(pp.x, 0, pp.z);
+    root.add(built.root);
+    ctx.pressurePlates.push({ ...pp, active: ctx.puzzleSolved, ...built });
+  }
+  for (const fs of room.floorSwitches || []) {
+    const built = buildPressurePlate(ctx.puzzleSolved);
+    built.root.position.set(fs.x, 0, fs.z);
+    root.add(built.root);
+    ctx.floorSwitches.push({ ...fs, active: ctx.puzzleSolved, ...built });
+  }
+  if (room.resetPad) {
+    const mesh = buildResetPad();
+    mesh.position.set(room.resetPad.x, 0, room.resetPad.z);
+    root.add(mesh);
+    ctx.resetPad = { ...room.resetPad, mesh, cd: 0 };
+  }
+
+  // もろい土壁（突進タックルで破壊）
+  for (const cw of room.crackedWalls || []) {
+    if (prog.brokenWalls.includes(cw.id)) continue;
+    const mesh = buildCrackedWall(cw.w, cw.h, cw.d);
+    mesh.position.set(cw.x, 0, cw.z);
+    root.add(mesh);
+    const aabb = {
+      kind: 'crackedWall',
+      minX: cw.x - cw.w * 0.5,
+      maxX: cw.x + cw.w * 0.5,
+      minZ: cw.z - cw.d * 0.5,
+      maxZ: cw.z + cw.d * 0.5,
+      active: true,
+    };
+    ctx.aabbObstacles.push(aabb);
+    ctx.crackedWalls.push({ ...cw, broken: false, mesh, aabb });
+  }
+
+  // 転がる岩
+  for (const rb of room.rollingBoulders || []) {
+    const mesh = buildRollingBoulder();
+    mesh.position.set(rb.x, 0.92, rb.z);
+    root.add(mesh);
+    ctx.rollingBoulders.push({ ...rb, curX: rb.x, curZ: rb.z, dir: rb.dirX || 1, mesh, knockedCd: 0 });
+  }
+
+  // 光る苔スイッチ（番号順）
+  for (const ms of room.mossSwitches || []) {
+    const built = buildMossSwitch(ms.order);
+    built.root.position.set(ms.x, 0, ms.z);
+    root.add(built.root);
+    ctx.mossSwitches.push({ ...ms, lit: ctx.puzzleSolved, ...built });
+  }
+
+  // フック柱＆遠隔レバー
+  for (const gp of room.grapplePosts || []) {
+    const mesh = buildGrapplePost();
+    mesh.position.set(gp.x, 0, gp.z);
+    root.add(mesh);
+    ctx.grapplePosts.push({ ...gp, mesh });
+  }
+  for (const lv of room.remoteLevers || []) {
+    const flipped = prog.flippedLevers.includes(lv.id);
+    const built = buildRemoteLever();
+    built.root.position.set(lv.x, 0, lv.z);
+    if (flipped) {
+      built.pivot.rotation.z = -0.45;
+      built.knobMat.color.setHex(0x4ade80);
+      built.knobMat.emissive.setHex(0x22c55e);
+    }
+    root.add(built.root);
+    ctx.remoteLevers.push({ ...lv, flipped, ...built });
+  }
+
+  // 光源・鏡・水晶・氷柱
+  for (const em of room.lightEmitters || []) {
+    const mesh = buildLightEmitter();
+    mesh.position.set(em.x, 0, em.z);
+    root.add(mesh);
+    ctx.obstacles.push({ x: em.x, z: em.z, radius: 0.72 });
+    ctx.lightEmitters.push({ ...em, mesh });
+  }
+  for (const mr of room.mirrors || []) {
+    const built = buildMirror();
+    built.root.position.set(mr.x, 0, mr.z);
+    built.stand.rotation.y = mirrorRotationY(mr.dir);
+    root.add(built.root);
+    ctx.obstacles.push({ x: mr.x, z: mr.z, radius: 0.75 });
+    ctx.mirrors.push({ ...mr, ...built });
+  }
+  for (const cr of room.sunCrystals || []) {
+    const built = buildSunCrystal();
+    built.root.position.set(cr.x, 0, cr.z);
+    if (ctx.puzzleSolved) {
+      built.mat.color.setHex(0xfde047);
+      built.mat.emissive.setHex(0xfacc15);
+    }
+    root.add(built.root);
+    ctx.obstacles.push({ x: cr.x, z: cr.z, radius: 0.72 });
+    ctx.sunCrystals.push({ ...cr, lit: ctx.puzzleSolved, ...built });
+  }
+  for (const ice of room.icePillars || []) {
+    if (prog.meltedIce.includes(ice.id)) continue;
+    const mesh = buildIcePillar();
+    mesh.position.set(ice.x, 0, ice.z);
+    root.add(mesh);
+    const aabb = {
+      kind: 'icePillar',
+      minX: ice.x - ice.w * 0.5,
+      maxX: ice.x + ice.w * 0.5,
+      minZ: ice.z - ice.d * 0.5,
+      maxZ: ice.z + ice.d * 0.5,
+      active: true,
+    };
+    ctx.aabbObstacles.push(aabb);
+    ctx.icePillars.push({ ...ice, melted: false, mesh, aabb });
+  }
+
+  // 見張りカメラ（ステルス回避 or 脱皮ステルス）
+  for (const w of room.watchers || []) {
+    const built = buildWatcher(w.range, w.angle);
+    built.root.position.set(w.x, 0, w.z);
+    built.head.rotation.y = w.baseYaw;
+    root.add(built.root);
+    ctx.obstacles.push({ x: w.x, z: w.z, radius: 0.5 });
+    ctx.watchers.push({ ...w, currentYaw: w.baseYaw, ...built });
+  }
+
+  // 光の柵（脱皮ステルスですり抜け）
+  for (const lb of room.lightBarriers || []) {
+    const mesh = buildLightBarrier(lb.w, lb.d);
+    mesh.position.set(lb.x, 0, lb.z);
+    root.add(mesh);
+    const aabb = {
+      kind: 'lightBarrier',
+      minX: lb.x - lb.w * 0.5,
+      maxX: lb.x + lb.w * 0.5,
+      minZ: lb.z - lb.d * 0.5,
+      maxZ: lb.z + lb.d * 0.5,
+      active: true,
+    };
+    ctx.aabbObstacles.push(aabb);
+    ctx.lightBarriers.push({ ...lb, mesh, aabb });
+  }
+
+  // スペシャル技の祭壇
+  if (room.skillAltar && !game.state.unlockedSkills.includes(room.skillAltar.skillId)) {
+    const sk = SPECIAL_SKILLS[room.skillAltar.skillId];
+    const colHex = parseInt(sk.color.replace('#', ''), 16);
+    const mesh = buildSkillAltar(colHex);
+    mesh.position.set(room.skillAltar.x, 0, room.skillAltar.z);
+    root.add(mesh);
+    ctx.skillAltar = { ...room.skillAltar, mesh, claimed: false, orb: mesh.getObjectByName('altarOrb') };
+  }
+
+  // セーブの祠
+  if (room.saveShrine) {
+    const s = room.saveShrine;
+    const mesh = buildSaveShrine();
+    mesh.position.set(s.x, 0, s.z);
+    root.add(mesh);
+    ctx.obstacles.push({ x: s.x, z: s.z, radius: 0.92 });
+    ctx.saveShrines.push({ ...s, radius: 2.2, mesh, crystal: mesh.getObjectByName('shrineCrystal') });
+  }
+
+  // 外への出口ポータル（Entrance or ボス撃破済み部屋）
+  if (room.exitPortal || (room.bosses && prog.bossDefeated)) {
+    const pos = room.exitPortal || { x: 0, z: 4.5 };
+    const mesh = buildExitPortal(0x38bdf8);
+    mesh.position.set(pos.x, 0, pos.z);
+    root.add(mesh);
+    ctx.exitPortal = { x: pos.x, z: pos.z, radius: room.exitPortal ? 1.35 : 1.9, mesh };
+  }
+
+  // ヒント看板
+  for (const hs of room.hintSigns || []) {
+    const mesh = buildHintSign(hs.text);
+    mesh.position.set(hs.x, 0, hs.z);
+    root.add(mesh);
+  }
+
+  // 通常敵・中ボス・ボスをスポーン
+  for (const en of room.enemies || []) {
+    game.spawnCreature(en.kind, en.x, en.z, 0);
+  }
+  if (room.midBosses && !prog.midBossDefeated) {
+    for (const mb of room.midBosses) {
+      game.spawnCreature(mb.kind, mb.x, mb.z, 0, mb);
+    }
+  }
+  if (room.bosses && !prog.bossDefeated) {
+    for (const bs of room.bosses) {
+      game.spawnCreature(bs.kind, bs.x, bs.z, 0, bs);
+    }
+  }
+
+  // 初期光線トレース
+  recomputeLightBeams(game, ctx);
+  updateDoorVisuals(game, ctx);
+
+  return ctx;
+}
+
+function isDoorLocked(game, ctx, def) {
+  if (!def.lockedBy) return false;
+  const prog = game.state.dungeonProgress[ctx.dungeon.id];
+  if (def.lockedBy === 'puzzle') return !ctx.puzzleSolved;
+  if (def.lockedBy === 'midboss') return !prog.midBossDefeated;
+  if (def.lockedBy === 'boss') return !prog.bossDefeated && game.creatures.some((c) => c.spec.isBoss);
+  return false;
+}
+
+function updateDoorVisuals(game, ctx) {
+  for (const door of Object.values(ctx.doors)) {
+    const locked = isDoorLocked(game, ctx, door);
+    door.locked = locked;
+    door.gate.visible = locked;
+    door.gateMat.color.setHex(locked ? 0xef4444 : 0x4ade80);
+    door.gateMat.emissive.setHex(locked ? 0x991b1b : 0x16a34a);
+    door.gateMat.opacity = locked ? 0.82 : 0.2;
+  }
+}
+
+export function onBossDefeated(game) {
+  const ctx = game.dungeonCtx;
+  if (!ctx) return;
+  if (!ctx.exitPortal) {
+    const mesh = buildExitPortal(0xfacc15);
+    mesh.position.set(0, 0, 2.5);
+    ctx.root.add(mesh);
+    ctx.exitPortal = { x: 0, z: 2.5, radius: 1.9, mesh };
+  }
+  updateDoorVisuals(game, ctx);
+}
+
+export function rotateMirrorNearPlayer(game) {
+  const ctx = game.dungeonCtx;
+  if (!ctx || !ctx.mirrors.length) return false;
+  for (const m of ctx.mirrors) {
+    if (Math.hypot(game.playerPos.x - m.x, game.playerPos.z - m.z) <= 2.6) {
+      m.dir = m.dir === 'slash' ? 'backslash' : 'slash';
+      m.stand.rotation.y = mirrorRotationY(m.dir);
+      soundEngine.play('switchPress');
+      game.emitFloatingText('🪞 向きを変えた！', m.x, 2.2, m.z, '#7dd3fc', false);
+      recomputeLightBeams(game, ctx);
+      checkRoomPuzzle(game, ctx);
+      return true;
+    }
+  }
+  return false;
+}
+
+export function flipRemoteLever(game, lever) {
+  const ctx = game.dungeonCtx;
+  if (!ctx || lever.flipped) return;
+  lever.flipped = true;
+  lever.pivot.rotation.z = -0.45;
+  lever.knobMat.color.setHex(0x4ade80);
+  lever.knobMat.emissive.setHex(0x22c55e);
+  const prog = game.state.dungeonProgress[ctx.dungeon.id];
+  if (!prog.flippedLevers.includes(lever.id)) prog.flippedLevers.push(lever.id);
+  soundEngine.play('puzzleSolve');
+  game.emitFloatingText('⚙️ レバー作動！報酬ポーション+1', lever.x, 2.2, lever.z, '#4ade80', true);
+  game.state.potionCharge = Math.min(game.state.potionMaxCharge, game.state.potionCharge + 1);
+  game.saveAuto();
+}
+
+export function handleTackleImpact(game) {
+  const ctx = game.dungeonCtx;
+  if (!ctx) return;
+  const prog = game.state.dungeonProgress[ctx.dungeon.id];
+
+  for (const cw of ctx.crackedWalls) {
+    if (cw.broken) continue;
+    if (
+      game.playerPos.x + 1.15 > cw.aabb.minX &&
+      game.playerPos.x - 1.15 < cw.aabb.maxX &&
+      game.playerPos.z + 1.15 > cw.aabb.minZ &&
+      game.playerPos.z - 1.15 < cw.aabb.maxZ
+    ) {
+      cw.broken = true;
+      cw.aabb.active = false;
+      ctx.root.remove(cw.mesh);
+      disposeObject(cw.mesh);
+      if (!prog.brokenWalls.includes(cw.id)) prog.brokenWalls.push(cw.id);
+      soundEngine.play('shatter');
+      game.cameraShake = 0.42;
+      game.spawnVoxelBurst(cw.x, cw.z, 0xb45309, 16);
+      game.emitFloatingText('💥 土壁を破壊！', cw.x, 2.2, cw.z, '#fb923c', true);
+      if (cw.bonusBug) {
+        game.spawnCreature(cw.bonusBug, cw.x, cw.z, 0);
+      }
+      game.saveAuto();
+    }
+  }
+
+  for (const rb of ctx.rollingBoulders) {
+    if (Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 2.0 && rb.knockedCd <= 0) {
+      rb.dir = -rb.dir;
+      rb.knockedCd = 0.8;
+      soundEngine.play('shatter');
+      game.spawnVoxelBurst(rb.curX, rb.curZ, 0xfacc15, 10);
+      game.emitFloatingText('💥 押し返した！', rb.curX, 2.0, rb.curZ, '#facc15', true);
+    }
+  }
+}
+
+export function handleSunBeamSegment(game, x1, z1, x2, z2) {
+  const ctx = game.dungeonCtx;
+  if (!ctx) return;
+  const prog = game.state.dungeonProgress[ctx.dungeon.id];
+  const segDx = x2 - x1;
+  const segDz = z2 - z1;
+  const segLen = Math.hypot(segDx, segDz) || 1;
+  const sx = segDx / segLen;
+  const sz = segDz / segLen;
+
+  const hitsPoint = (px, pz, pad) => {
+    const cx = px - x1;
+    const cz = pz - z1;
+    const proj = cx * sx + cz * sz;
+    if (proj < -0.5 || proj > segLen + 0.7) return false;
+    const perp = Math.abs(cx * -sz + cz * sx);
+    return perp <= pad;
+  };
+
+  for (const cr of ctx.sunCrystals) {
+    if (cr.lit) continue;
+    if (hitsPoint(cr.x, cr.z, 1.35)) {
+      cr.lit = true;
+      cr.mat.color.setHex(0xfde047);
+      cr.mat.emissive.setHex(0xfacc15);
+      soundEngine.play('switchPress');
+      game.emitFloatingText('☀️ 水晶が光った！', cr.x, 2.2, cr.z, '#fde047', true);
+      checkRoomPuzzle(game, ctx);
+    }
+  }
+
+  for (const ice of ctx.icePillars) {
+    if (ice.melted) continue;
+    if (hitsPoint(ice.x, ice.z, Math.max(ice.w, ice.d) * 0.65 + 0.45)) {
+      ice.melted = true;
+      ice.aabb.active = false;
+      ctx.root.remove(ice.mesh);
+      disposeObject(ice.mesh);
+      if (!prog.meltedIce.includes(ice.id)) prog.meltedIce.push(ice.id);
+      soundEngine.play('splash');
+      game.spawnVoxelBurst(ice.x, ice.z, 0x7dd3fc, 16);
+      game.emitFloatingText('☀️ 氷が溶けた！', ice.x, 2.2, ice.z, '#7dd3fc', true);
+      game.saveAuto();
+    }
+  }
+}
+
+export function traceLightBeam(emitter, mirrors, crystals, maxBounces = 6) {
+  let ox = emitter.x;
+  let oz = emitter.z;
+  let dir = DIR_VECS[emitter.dir] || DIR_VECS.E;
+  const segments = [];
+  const hitCrystalIds = new Set();
+  const usedMirrors = new Set();
+
+  for (let b = 0; b < maxBounces; b++) {
+    let bestT = 24;
+    let hitType = null;
+    let hitObj = null;
+
+    for (const m of mirrors) {
+      if (usedMirrors.has(m.id)) continue;
+      const dx = m.x - ox;
+      const dz = m.z - oz;
+      const proj = dx * dir.x + dz * dir.z;
+      if (proj < 0.5 || proj >= bestT) continue;
+      const perp = Math.abs(dx * -dir.z + dz * dir.x);
+      if (perp < 0.6) {
+        bestT = proj;
+        hitType = 'mirror';
+        hitObj = m;
+      }
+    }
+
+    for (const c of crystals) {
+      const dx = c.x - ox;
+      const dz = c.z - oz;
+      const proj = dx * dir.x + dz * dir.z;
+      if (proj < 0.5 || proj >= bestT) continue;
+      const perp = Math.abs(dx * -dir.z + dz * dir.x);
+      if (perp < 0.7) {
+        bestT = proj;
+        hitType = 'crystal';
+        hitObj = c;
+      }
+    }
+
+    const ex = ox + dir.x * bestT;
+    const ez = oz + dir.z * bestT;
+    segments.push({ x1: ox, z1: oz, x2: ex, z2: ez });
+
+    if (hitType === 'crystal') {
+      hitCrystalIds.add(hitObj.id);
+      break;
+    } else if (hitType === 'mirror') {
+      usedMirrors.add(hitObj.id);
+      dir = reflectBeamDirection(hitObj.dir, dir.x, dir.z);
+      if (!dir) break;
+      ox = hitObj.x;
+      oz = hitObj.z;
+    } else {
+      break;
+    }
+  }
+  return { segments, hitCrystalIds };
+}
+
+function recomputeLightBeams(game, ctx) {
+  for (const m of ctx.beamMeshes) {
+    ctx.root.remove(m);
+    disposeObject(m);
+  }
+  ctx.beamMeshes = [];
+  if (!ctx.lightEmitters.length) return;
+
+  const litByBeam = new Set();
+  for (const em of ctx.lightEmitters) {
+    const res = traceLightBeam(em, ctx.mirrors, ctx.sunCrystals);
+    for (const s of res.segments) {
+      const dx = s.x2 - s.x1;
+      const dz = s.z2 - s.z1;
+      const len = Math.max(0.2, Math.hypot(dx, dz));
+      const beam = makeBox(0.22, 0.16, len, 0xfef08a, {
+        emissive: 0xfacc15,
+        emissiveIntensity: 1.4,
+        opacity: 0.88,
+        castShadow: false,
+        unique: true,
+      });
+      beam.position.set((s.x1 + s.x2) * 0.5, 1.18, (s.z1 + s.z2) * 0.5);
+      beam.rotation.y = Math.atan2(dx, dz);
+      ctx.root.add(beam);
+      ctx.beamMeshes.push(beam);
+    }
+    res.hitCrystalIds.forEach((id) => litByBeam.add(id));
+  }
+
+  for (const cr of ctx.sunCrystals) {
+    if (litByBeam.has(cr.id) && !cr.lit) {
+      cr.lit = true;
+      cr.mat.color.setHex(0xfde047);
+      cr.mat.emissive.setHex(0xfacc15);
+      soundEngine.play('switchPress');
+    }
+  }
+}
+
+function checkRoomPuzzle(game, ctx) {
+  if (ctx.puzzleSolved) {
+    updateDoorVisuals(game, ctx);
+    return;
+  }
+  const hasPlates = ctx.pressurePlates.length > 0;
+  const hasSwitches = ctx.floorSwitches.length > 0;
+  const hasMoss = ctx.mossSwitches.length > 0;
+  const hasCrystals = ctx.sunCrystals.length > 0;
+
+  const platesOk = !hasPlates || ctx.pressurePlates.every((p) => p.active);
+  const switchesOk = !hasSwitches || ctx.floorSwitches.every((s) => s.active);
+  const mossOk = !hasMoss || ctx.mossSwitches.every((m) => m.lit);
+  const crystalsOk = !hasCrystals || ctx.sunCrystals.every((c) => c.lit);
+
+  if ((hasPlates || hasSwitches || hasMoss || hasCrystals) && platesOk && switchesOk && mossOk && crystalsOk) {
+    ctx.puzzleSolved = true;
+    const prog = game.state.dungeonProgress[ctx.dungeon.id];
+    if (!prog.solvedRooms.includes(ctx.room.index)) {
+      prog.solvedRooms.push(ctx.room.index);
+    }
+    soundEngine.play('puzzleSolve');
+    game.callbacks.onBanner('🔓 謎が解けた！扉が開いたぞ！');
+    updateDoorVisuals(game, ctx);
+    game.saveAuto();
+  }
+}
+
+export function updateDungeonRoom(game, dt) {
+  const ctx = game.dungeonCtx;
+  if (!ctx) return;
+  ctx.hintCd = Math.max(0, ctx.hintCd - dt);
+  ctx.watcherCd = Math.max(0, ctx.watcherCd - dt);
+  ctx.barrierCd = Math.max(0, ctx.barrierCd - dt);
+  ctx.boulderCd = Math.max(0, ctx.boulderCd - dt);
+  if (ctx.resetPad) ctx.resetPad.cd = Math.max(0, ctx.resetPad.cd - dt);
+
+  // 1) 押しブロックの押下＆やり直し床
+  if (ctx.pushBlocks.length > 0) {
+    for (const pb of ctx.pushBlocks) {
+      const dx = pb.x - game.playerPos.x;
+      const dz = pb.z - game.playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      const pushingInto = dx * game.moveInput.x + dz * game.moveInput.z > 0.1;
+      if (dist < 1.68 && pushingInto && Math.hypot(game.moveInput.x, game.moveInput.z) > 0.2) {
+        const pushSpeed = 3.2 * dt;
+        const axisX = Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0;
+        const axisZ = axisX === 0 ? Math.sign(dz) : 0;
+        const nx = Math.max(-GAME_CONFIG.dungeonRoomHalfW + 1.2, Math.min(GAME_CONFIG.dungeonRoomHalfW - 1.2, pb.x + axisX * pushSpeed));
+        const nz = Math.max(-GAME_CONFIG.dungeonRoomHalfD + 1.2, Math.min(GAME_CONFIG.dungeonRoomHalfD - 1.2, pb.z + axisZ * pushSpeed));
+        const blocked = ctx.pushBlocks.some((o) => o !== pb && Math.hypot(o.x - nx, o.z - nz) < 1.55);
+        if (!blocked) {
+          pb.x = nx;
+          pb.z = nz;
+          pb.mesh.position.set(nx, 0, nz);
+          pb.aabb.minX = nx - 0.8;
+          pb.aabb.maxX = nx + 0.8;
+          pb.aabb.minZ = nz - 0.8;
+          pb.aabb.maxZ = nz + 0.8;
+        }
+      }
+    }
+
+    for (const pp of ctx.pressurePlates) {
+      const pressed = ctx.pushBlocks.some((pb) => Math.hypot(pb.x - pp.x, pb.z - pp.z) < 1.05);
+      if (pressed !== pp.active) {
+        pp.active = pressed;
+        pp.plate.position.y = pressed ? 0.08 : 0.13;
+        pp.plateMat.color.setHex(pressed ? 0x4ade80 : 0x64748b);
+        pp.plateMat.emissive.setHex(pressed ? 0x22c55e : 0x000000);
+        if (pressed) soundEngine.play('switchPress');
+        checkRoomPuzzle(game, ctx);
+      }
+    }
+
+    if (ctx.resetPad && ctx.resetPad.cd <= 0 && Math.hypot(game.playerPos.x - ctx.resetPad.x, game.playerPos.z - ctx.resetPad.z) < 1.05) {
+      ctx.resetPad.cd = 1.5;
+      for (const pb of ctx.pushBlocks) {
+        pb.x = pb.initX;
+        pb.z = pb.initZ;
+        pb.mesh.position.set(pb.x, 0, pb.z);
+        pb.aabb.minX = pb.x - 0.8;
+        pb.aabb.maxX = pb.x + 0.8;
+        pb.aabb.minZ = pb.z - 0.8;
+        pb.aabb.maxZ = pb.z + 0.8;
+      }
+      soundEngine.play('uiClick');
+      game.emitFloatingText('🔄 ブロックを戻した', ctx.resetPad.x, 1.8, ctx.resetPad.z, '#7dd3fc', false);
+    }
+  }
+
+  // 2) 踏みスイッチ（カラスの塔入口）
+  for (const fs of ctx.floorSwitches) {
+    if (!fs.active && Math.hypot(game.playerPos.x - fs.x, game.playerPos.z - fs.z) < 1.15) {
+      fs.active = true;
+      fs.plate.position.y = 0.08;
+      fs.plateMat.color.setHex(0x4ade80);
+      fs.plateMat.emissive.setHex(0x22c55e);
+      soundEngine.play('switchPress');
+      checkRoomPuzzle(game, ctx);
+    }
+  }
+
+  // 3) 光る苔スイッチ（番号順）
+  if (ctx.mossSwitches.length > 0 && !ctx.puzzleSolved) {
+    for (const ms of ctx.mossSwitches) {
+      if (ms.lit) continue;
+      if (Math.hypot(game.playerPos.x - ms.x, game.playerPos.z - ms.z) < 1.1) {
+        if (ms.order === ctx.mossNextOrder) {
+          ms.lit = true;
+          ms.glowMat.color.setHex(0xa3e635);
+          ms.glowMat.emissive.setHex(0x65a30d);
+          ms.glowMat.emissiveIntensity = 1.1;
+          ctx.mossNextOrder += 1;
+          soundEngine.play('switchPress');
+          game.emitFloatingText(`✨ ${ms.order}!`, ms.x, 1.8, ms.z, '#bef264', false);
+          checkRoomPuzzle(game, ctx);
+        } else {
+          ctx.mossNextOrder = 1;
+          for (const other of ctx.mossSwitches) {
+            other.lit = false;
+            other.glowMat.color.setHex(0x4d7c0f);
+            other.glowMat.emissive.setHex(0x1a2e05);
+          }
+          soundEngine.play('switchFail');
+          game.emitFloatingText('番号順じゃない！やり直し', game.playerPos.x, 1.9, game.playerPos.z, '#fb7185', false);
+        }
+        break;
+      }
+    }
+  }
+
+  // 4) 転がる岩
+  for (const rb of ctx.rollingBoulders) {
+    rb.knockedCd = Math.max(0, rb.knockedCd - dt);
+    rb.curX += rb.dir * rb.speed * dt;
+    if (rb.curX > rb.maxX) { rb.curX = rb.maxX; rb.dir = -1; }
+    if (rb.curX < rb.minX) { rb.curX = rb.minX; rb.dir = 1; }
+    rb.mesh.position.x = rb.curX;
+    rb.mesh.rotation.z -= rb.dir * rb.speed * dt * 0.9;
+    if (ctx.boulderCd <= 0 && game.timers.tackleActive <= 0 && Math.hypot(game.playerPos.x - rb.curX, game.playerPos.z - rb.curZ) < 1.38) {
+      ctx.boulderCd = 1.0;
+      game.damagePlayer(18 * game.currentDifficulty.enemyAtkMult, rb.curX, rb.curZ);
+    }
+  }
+
+  // 5) 見張りカメラ（隠れ場所＆脱皮ステルスで無効）
+  for (const w of ctx.watchers) {
+    w.currentYaw = w.baseYaw + Math.sin(game.animClock * w.sweepSpeed) * w.sweepAmp;
+    w.head.rotation.y = w.currentYaw;
+    if (!game.state.isHidden && !game.state.isMoltStealth && ctx.watcherCd <= 0) {
+      const dx = game.playerPos.x - w.x;
+      const dz = game.playerPos.z - w.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= w.range) {
+        const fx = -Math.sin(w.currentYaw);
+        const fz = -Math.cos(w.currentYaw);
+        const dot = (fx * dx + fz * dz) / (dist || 1);
+        if (dot >= Math.cos(w.angle * 0.5)) {
+          ctx.watcherCd = 1.6;
+          w.coneMat.color.setHex(0xfef08a);
+          soundEngine.play('alert');
+          game.callbacks.onBanner('🚨 見張りに見つかった！岩陰か『🌑脱皮ステルス』で隠れよう');
+          game.damagePlayer(20 * game.currentDifficulty.enemyAtkMult, w.x, w.z);
+          setTimeout(() => { w.coneMat.color.setHex(0xef4444); }, 350);
+        }
+      }
+    }
+  }
+
+  // 6) ひび割れた壁・氷・光の柵のヒント表示
+  if (ctx.hintCd <= 0) {
+    for (const cw of ctx.crackedWalls) {
+      if (!cw.broken && Math.hypot(game.playerPos.x - cw.x, game.playerPos.z - cw.z) < 2.8) {
+        ctx.hintCd = 3.0;
+        game.callbacks.onBanner(cw.requiredHint);
+      }
+    }
+    for (const ice of ctx.icePillars) {
+      if (!ice.melted && Math.hypot(game.playerPos.x - ice.x, game.playerPos.z - ice.z) < 2.8) {
+        ctx.hintCd = 3.0;
+        game.callbacks.onBanner(ice.requiredHint);
+      }
+    }
+    for (const lb of ctx.lightBarriers) {
+      if (!game.state.isMoltStealth && Math.abs(game.playerPos.x - lb.x) < lb.w * 0.5 + 0.6 && Math.abs(game.playerPos.z - lb.z) < 1.35) {
+        ctx.hintCd = 2.8;
+        game.callbacks.onBanner(lb.requiredHint);
+      }
+    }
+  }
+
+  // 7) 祭壇のスペシャル技習得
+  if (ctx.skillAltar && !ctx.skillAltar.claimed) {
+    if (ctx.skillAltar.orb) {
+      ctx.skillAltar.orb.rotation.y += dt * 2.2;
+      ctx.skillAltar.orb.position.y = 2.05 + Math.sin(game.animClock * 3.5) * 0.16;
+    }
+    if (Math.hypot(game.playerPos.x - ctx.skillAltar.x, game.playerPos.z - ctx.skillAltar.z) < 2.0) {
+      ctx.skillAltar.claimed = true;
+      if (ctx.skillAltar.orb) ctx.skillAltar.orb.visible = false;
+      game.state.dungeonProgress[ctx.dungeon.id].altarClaimed = true;
+      game.unlockSpecialSkill(ctx.skillAltar.skillId);
+    }
+  }
+
+  // 8) 外への出口ポータル
+  if (ctx.exitPortal && game.timers.portalCooldown <= 0) {
+    if (Math.hypot(game.playerPos.x - ctx.exitPortal.x, game.playerPos.z - ctx.exitPortal.z) < ctx.exitPortal.radius) {
+      game.exitDungeon();
+      return;
+    }
+  }
+
+  // 9) 扉の通過判定
+  updateDoorVisuals(game, ctx);
+  if (game.timers.portalCooldown <= 0 && game.timers.transitionLock <= 0) {
+    const opp = { N: 'S', S: 'N', E: 'W', W: 'E' };
+    for (const door of Object.values(ctx.doors)) {
+      if (Math.hypot(game.playerPos.x - door.x, game.playerPos.z - door.z) < 1.55) {
+        if (door.locked) {
+          if (ctx.hintCd <= 0) {
+            ctx.hintCd = 2.5;
+            soundEngine.play('switchFail');
+            const msg = door.lockedBy === 'midboss'
+              ? '🔒 中ボスをたおすと開くぞ！'
+              : (door.lockedBy === 'boss' ? '🔒 ボスをたおそう！' : '🔒 この部屋の謎を解くと開くぞ！');
+            game.callbacks.onBanner(msg);
+          }
+        } else {
+          game.enterDungeonRoom(door.to, opp[door.dir]);
+          return;
+        }
+      }
+    }
+  }
+}
+
+export function buildDungeonMinimap(game) {
+  const ctx = game.dungeonCtx;
+  if (!ctx) return null;
+  const prog = game.state.dungeonProgress[ctx.dungeon.id];
+  const rooms = ctx.dungeon.rooms.map((r) => ({
+    index: r.index,
+    gridX: r.gridX,
+    gridY: r.gridY,
+    visited: prog.visitedRooms.includes(r.index),
+    current: r.index === ctx.room.index,
+    hasAltar: !!r.skillAltar && !game.state.unlockedSkills.includes(r.skillAltar.skillId),
+    hasShrine: !!r.saveShrine,
+    isBoss: !!r.bosses,
+    isMidBoss: !!r.midBosses && !prog.midBossDefeated,
+  }));
+  return {
+    mode: 'dungeon',
+    dungeonName: ctx.dungeon.name,
+    badgeColor: ctx.dungeon.badgeColor,
+    rooms,
+    playerRoomX: game.playerPos.x / GAME_CONFIG.dungeonRoomHalfW,
+    playerRoomZ: game.playerPos.z / GAME_CONFIG.dungeonRoomHalfD,
+    playerFacing: game.playerFacing,
+  };
+}
