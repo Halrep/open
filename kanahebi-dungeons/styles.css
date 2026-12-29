@@ -52,6 +52,19 @@ button {
   transition: opacity 0.04s ease-in;
 }
 
+#fade-overlay {
+  position: fixed;
+  inset: 0;
+  background: #020617;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+#fade-overlay.active {
+  opacity: 1;
+}
+
 #floating-layer {
   position: fixed;
   inset: 0;
@@ -144,6 +157,8 @@ button {
 .buff-sun { background: #facc15; color: #422006; }
 .buff-slab { background: #fbbf24; color: #451a03; }
 .buff-water { background: #38bdf8; color: #082f49; }
+.buff-hide { background: #166534; color: #bbf7d0; border: 1px solid #4ade80; }
+.buff-molt { background: #581c87; color: #f3e8ff; border: 1px solid #c084fc; }
 
 .bar-wrap {
   position: relative;

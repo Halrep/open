@@ -1,11 +1,21 @@
-import { CREATURE_SPECS, ENCHANTMENTS } from './config.js';
-import { KanahebiGame } from './game.js';
+import { CREATURE_SPECS, CRESTS, CREST_ORDER, SPECIAL_SKILLS, SPECIAL_SKILL_ORDER } from './config.js';
+import { KanahebiGame } from './core/game.js';
 import { soundEngine } from './sound.js';
+import { drawMinimap } from './ui/minimap.js';
+import {
+  formatPlayTime,
+  renderDifficultySelector,
+  renderContinueButtons,
+  renderStats,
+  renderPauseModal,
+  renderEncyclopedia,
+  renderRespawnModal,
+} from './ui/menus.js';
 
-// DOM参照
 const $ = (id) => document.getElementById(id);
 const canvas = $('game-canvas');
 const damageFlashEl = $('damage-flash');
+const fadeOverlayEl = $('fade-overlay');
 const floatingLayer = $('floating-layer');
 const hud = $('hud');
 const titleOverlay = $('title-overlay');
@@ -28,7 +38,7 @@ function showBanner(msg) {
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
     bannerEl.classList.add('hidden');
-  }, 2800);
+  }, 3200);
 }
 
 function triggerDamageFlash() {
@@ -39,6 +49,11 @@ function triggerDamageFlash() {
   }, 140);
 }
 
+function setFade(active) {
+  if (!fadeOverlayEl) return;
+  fadeOverlayEl.classList.toggle('active', !!active);
+}
+
 function addFloatingText({ text, x, y, color, isLarge }) {
   const el = document.createElement('div');
   el.className = 'float-text';
@@ -46,189 +61,16 @@ function addFloatingText({ text, x, y, color, isLarge }) {
   el.style.left = `${Math.max(32, Math.min(window.innerWidth - 32, x))}px`;
   el.style.top = `${Math.max(40, Math.min(window.innerHeight - 60, y))}px`;
   el.style.color = color;
-  el.style.fontSize = isLarge ? '22px' : '16px';
+  el.style.fontSize = isLarge ? '21px' : '15px';
   floatingLayer.appendChild(el);
   setTimeout(() => el.remove(), 860);
 }
 
-function drawMinimap(mm) {
-  if (!mm) return;
-  const ctx = minimapCtx;
-  const w = minimapCanvas.width;
-  const h = minimapCanvas.height;
-  const half = w / 2;
-  const mapRadius = half - 8;
-  const toX = (nx) => half + nx * mapRadius;
-  const toZ = (nz) => half + nz * mapRadius;
-
-  // 正確なバイオーム境界（x = 4, z = -4）で4エリア色分け
-  const splitPxX = toX(mm.splitX ?? 0);
-  const splitPxZ = toZ(mm.splitZ ?? 0);
-
-  ctx.fillStyle = '#2e7d32'; ctx.fillRect(0, 0, splitPxX, splitPxZ);                     // 北西：切り株の森
-  ctx.fillStyle = '#4b4453'; ctx.fillRect(splitPxX, 0, w - splitPxX, splitPxZ);          // 北東：カラスのなわばり
-  ctx.fillStyle = '#5dbb47'; ctx.fillRect(0, splitPxZ, splitPxX, h - splitPxZ);          // 南西：はじまりの草むら
-  ctx.fillStyle = '#b89f74'; ctx.fillRect(splitPxX, splitPxZ, w - splitPxX, h - splitPxZ); // 南東：日向ぼっこ岩場
-
-  // 十字の道
-  ctx.fillStyle = 'rgba(196, 164, 124, 0.85)';
-  ctx.fillRect(splitPxX - 4, 0, 8, h);
-  ctx.fillRect(0, splitPxZ - 4, w, 8);
-
-  // 池（水色）
-  if (mm.pond) {
-    const pw = mm.pond.w * mapRadius;
-    const ph = mm.pond.h * mapRadius;
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(toX(mm.pond.x) - pw / 2, toZ(mm.pond.z) - ph / 2, pw, ph);
-  }
-
-  // 日向ぼっこ岩（暖かい金色）
-  if (mm.sunSlabs) {
-    ctx.fillStyle = '#fde047';
-    for (const s of mm.sunSlabs) {
-      ctx.beginPath();
-      ctx.arc(toX(s.x), toZ(s.z), 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // ボスアリーナリング
-  if (mm.bossArena) {
-    ctx.beginPath();
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.arc(toX(mm.bossArena.x), toZ(mm.bossArena.z), 20, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // 生き物ドット
-  for (const d of mm.dots) {
-    const px = toX(d.x);
-    const pz = toZ(d.z);
-    ctx.beginPath();
-    if (d.kind === 'boss') {
-      ctx.fillStyle = '#c084fc';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.arc(px, pz, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      continue;
-    } else if (d.kind === 'enemy') {
-      ctx.fillStyle = '#ef4444';
-      ctx.arc(px, pz, 4.5, 0, Math.PI * 2);
-    } else if (d.kind === 'decoy') {
-      ctx.fillStyle = '#facc15';
-      ctx.arc(px, pz, 5.2, 0, Math.PI * 2);
-    } else {
-      ctx.fillStyle = '#bef264';
-      ctx.arc(px, pz, 3.6, 0, Math.PI * 2);
-    }
-    ctx.fill();
-  }
-
-  // プレイヤー位置＆向いている方向の三角矢印
-  const ux = toX(mm.playerX);
-  const uz = toZ(mm.playerZ);
-  const facing = mm.playerFacing || 0;
-  const fx = -Math.sin(facing);
-  const fz = -Math.cos(facing);
-  const rx = -fz;
-  const rz = fx;
-
-  ctx.beginPath();
-  ctx.moveTo(ux + fx * 11, uz + fz * 11);
-  ctx.lineTo(ux - fx * 6 + rx * 7, uz - fz * 6 + rz * 7);
-  ctx.lineTo(ux - fx * 6 - rx * 7, uz - fz * 6 - rz * 7);
-  ctx.closePath();
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#15803d';
-  ctx.lineWidth = 3;
-  ctx.fill();
-  ctx.stroke();
-}
-
-function renderStats(targetEl, state, includeBest = false) {
-  const bestHtml = includeBest && state.records?.bestClearSeconds != null
-    ? `<div class="stat-cell"><small>最速クリア</small><b>${state.records.bestClearSeconds} 秒</b></div>`
-    : '';
-  targetEl.innerHTML = `
-    <div class="stat-cell"><small>到達レベル</small><b>Lv.${state.level}</b></div>
-    <div class="stat-cell"><small>食べた虫</small><b>${state.eatenBugs} 匹</b></div>
-    <div class="stat-cell"><small>たおした天敵</small><b>${state.defeatedEnemies} 匹</b></div>
-    <div class="stat-cell"><small>ぼうけん時間</small><b>${state.playSeconds} 秒</b></div>
-    ${bestHtml}
-  `;
-}
-
-function renderPauseModal(state) {
-  $('pause-stats').innerHTML = `
-    <div class="stat-cell"><small>こうげき</small><b>${state.stats.attack}</b></div>
-    <div class="stat-cell"><small>ぼうぎょ</small><b>${state.stats.defense}</b></div>
-    <div class="stat-cell"><small>スピード</small><b>${state.stats.speed}</b></div>
-    <div class="stat-cell"><small>会心率</small><b>${state.stats.critPct}%</b></div>
-  `;
-
-  const pills = $('pause-enchants');
-  pills.innerHTML = '';
-  const entries = Object.entries(state.enchantRanks || {}).filter(([, rank]) => rank > 0);
-  if (entries.length === 0) {
-    pills.innerHTML = '<span class="enc-empty">まだパワーアップを覚えていません</span>';
-    return;
-  }
-  for (const [id, rank] of entries) {
-    const enc = ENCHANTMENTS.find((e) => e.id === id);
-    if (!enc) continue;
-    const span = document.createElement('span');
-    span.className = 'enc-pill';
-    span.style.borderColor = enc.accent;
-    span.textContent = `${enc.icon} ${enc.title} Lv.${rank}`;
-    pills.appendChild(span);
-  }
-}
-
-function renderEncyclopedia(records) {
-  const encData = records?.encyclopedia || {};
-  const specs = Object.values(CREATURE_SPECS);
-  const discoveredCount = specs.filter((s) => (encData[s.kind]?.count || 0) > 0).length;
-  $('book-progress').textContent = `${discoveredCount} / ${specs.length}`;
-
-  const grid = $('book-grid');
-  grid.innerHTML = '';
-  for (const spec of specs) {
-    const count = encData[spec.kind]?.count || 0;
-    const discovered = count > 0;
-    const card = document.createElement('div');
-    const roleClass = spec.isBoss ? 'boss' : (spec.isPrey ? 'prey' : 'enemy');
-    card.className = `book-card ${discovered ? roleClass : 'locked'}`;
-    if (discovered) {
-      const verb = spec.isPrey ? '食べた' : 'たおした';
-      card.innerHTML = `
-        <div class="book-card-head">
-          <span class="book-icon">${spec.icon}</span>
-          <span class="book-count">${verb} ${count}</span>
-        </div>
-        <div class="book-name">${spec.name}</div>
-        <div class="book-trivia">${spec.trivia}</div>
-      `;
-    } else {
-      card.innerHTML = `
-        <div class="book-card-head">
-          <span class="book-icon">❓</span>
-          <span class="book-count">未発見</span>
-        </div>
-        <div class="book-name">？？？</div>
-        <div class="book-trivia">庭のどこかに生息しているらしい…</div>
-      `;
-    }
-    grid.appendChild(card);
-  }
-}
-
 function updateCooldownButton(curtainId, textId, ratio, secondsLeft) {
-  $(curtainId).style.height = `${ratio * 100}%`;
+  const curtain = $(curtainId);
   const textEl = $(textId);
+  if (curtain) curtain.style.height = `${ratio * 100}%`;
+  if (!textEl) return;
   if (secondsLeft > 0) {
     textEl.textContent = `${secondsLeft}`;
     textEl.classList.remove('hidden');
@@ -238,6 +80,49 @@ function updateCooldownButton(curtainId, textId, ratio, secondsLeft) {
 }
 
 let lastPhase = 'title';
+let lastSkillsSig = '';
+
+function syncSpecialSkillUI(state) {
+  const unlocked = state.unlockedSkills || [];
+  const activeId = state.activeSkill;
+  const specBtn = $('btn-special');
+  const selector = $('special-selector');
+
+  if (unlocked.length === 0) {
+    specBtn.classList.add('locked');
+    specBtn.style.background = '';
+    $('icon-special').textContent = '🔒';
+    $('label-special').textContent = 'スペシャル';
+    selector.classList.add('hidden');
+  } else {
+    specBtn.classList.remove('locked');
+    const sk = SPECIAL_SKILLS[activeId] || SPECIAL_SKILLS[unlocked[0]];
+    specBtn.style.background = `linear-gradient(180deg, ${sk.color}, #1e293b)`;
+    $('icon-special').textContent = sk.icon;
+    $('label-special').textContent = sk.shortName;
+
+    const sig = `${unlocked.join(',')}|${activeId}`;
+    if (sig !== lastSkillsSig) {
+      lastSkillsSig = sig;
+      selector.innerHTML = '';
+      for (const sid of SPECIAL_SKILL_ORDER) {
+        if (!unlocked.includes(sid)) continue;
+        const s = SPECIAL_SKILLS[sid];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `sp-chip ${sid === activeId ? 'active' : ''}`;
+        b.style.borderColor = sid === activeId ? '#fef08a' : s.color;
+        b.textContent = s.icon;
+        b.title = `${s.name}（${s.desc}）`;
+        b.addEventListener('touchstart', (e) => { e.preventDefault(); game.selectSpecialSkill(sid); }, { passive: false });
+        b.addEventListener('mousedown', (e) => { e.preventDefault(); game.selectSpecialSkill(sid); });
+        selector.appendChild(b);
+      }
+    }
+    selector.classList.toggle('hidden', unlocked.length <= 1);
+  }
+  updateCooldownButton('cd-special', 'cd-text-special', state.specialCdRatio || 0, state.specialCdLeft || 0);
+}
 
 function syncUI(state) {
   currentState = state;
@@ -250,13 +135,12 @@ function syncUI(state) {
   victoryOverlay.classList.toggle('hidden', state.phase !== 'victory');
   gameOverOverlay.classList.toggle('hidden', state.phase !== 'gameOver');
 
-  // タイトルのベスト記録バッジ更新
   if (state.phase === 'title') {
     const rec = state.records;
     const totalSpecies = Object.keys(CREATURE_SPECS).length;
     const found = Object.values(rec?.encyclopedia || {}).filter((e) => e.count > 0).length;
     const parts = [];
-    if (rec?.bestClearSeconds != null) parts.push(`🏆 最速クリア ${rec.bestClearSeconds}秒`);
+    if (rec?.bestClearSeconds != null) parts.push(`🏆 最速クリア ${formatPlayTime(rec.bestClearSeconds)}`);
     if (rec?.totalWins > 0) parts.push(`👑 討伐 ${rec.totalWins}回`);
     if (found > 0) parts.push(`📖 図鑑 ${found}/${totalSpecies}`);
     const recEl = $('title-record');
@@ -266,6 +150,8 @@ function syncUI(state) {
     } else {
       recEl.classList.add('hidden');
     }
+    renderDifficultySelector(state.difficulty, (diffId) => game.setDifficulty(diffId));
+    renderContinueButtons(state.saveSummaries, (slot) => game.loadFromSlot(slot));
   }
 
   if (state.phase === 'levelUpSelection' && lastPhase !== 'levelUpSelection') {
@@ -296,16 +182,15 @@ function syncUI(state) {
     });
   }
 
-  if (state.phase === 'paused' && lastPhase !== 'paused') {
+  if (state.phase === 'paused') {
     renderPauseModal(state);
   }
-
   if (state.phase === 'victory' && lastPhase !== 'victory') {
     $('victory-new-record').classList.toggle('hidden', !state.isNewRecord);
     renderStats($('victory-stats'), state, true);
   }
   if (state.phase === 'gameOver' && lastPhase !== 'gameOver') {
-    renderStats($('gameover-stats'), state, true);
+    renderRespawnModal(state);
   }
   lastPhase = state.phase;
 
@@ -313,8 +198,19 @@ function syncUI(state) {
   $('hud-level').textContent = `Lv.${state.level}`;
   $('hud-evo').textContent = state.evolution.title;
   $('hud-sun-badge').classList.toggle('hidden', !state.isSunBasking);
-  $('hud-slab-badge').classList.toggle('hidden', !state.onSunSlab);
+  $('hud-slab-badge').classList.toggle('hidden', !(state.onSunSlab || state.onSunTile));
   $('hud-water-badge').classList.toggle('hidden', !state.isWaterBoosted);
+
+  const hideBadge = $('hud-hide-badge');
+  if (state.isMoltStealth) {
+    hideBadge.textContent = '🌑 とうめい';
+    hideBadge.className = 'buff-badge buff-molt';
+  } else if (state.isHidden) {
+    hideBadge.textContent = '🌿 かくれ中';
+    hideBadge.className = 'buff-badge buff-hide';
+  } else {
+    hideBadge.className = 'buff-badge hidden';
+  }
 
   const hpRatio = Math.max(0, Math.min(1, state.hp / Math.max(1, state.maxHP)));
   const hpFill = $('hud-hp-fill');
@@ -325,6 +221,15 @@ function syncUI(state) {
   const xpRatio = Math.max(0, Math.min(1, state.xp / Math.max(1, state.xpToNext)));
   $('hud-xp-fill').style.width = `${xpRatio * 100}%`;
 
+  // 4つの紋章ミニトラッカー
+  const crestEl = $('hud-crests');
+  if (crestEl) {
+    crestEl.innerHTML = CREST_ORDER.map((cid) => {
+      const has = state.crests?.includes(cid);
+      return `<span class="crest-dot ${has ? 'got' : ''}" title="${CRESTS[cid].name}">${has ? CRESTS[cid].icon : '◇'}</span>`;
+    }).join('');
+  }
+
   $('hud-bugs').textContent = state.eatenBugs;
   $('hud-enemies').textContent = state.defeatedEnemies;
   $('hud-scales').textContent = state.scales;
@@ -333,20 +238,19 @@ function syncUI(state) {
   $('hud-scale-ready').classList.toggle('hidden', !state.canScaleUpgrade);
 
   $('hud-quest-text').textContent = state.questText;
-  $('hud-quest-prog').textContent = `目標: ${state.questProgress}`;
+  $('hud-quest-prog').textContent = state.questProgress;
 
   const areaBadge = $('hud-area-badge');
   areaBadge.textContent = state.currentArea.name;
   areaBadge.style.background = state.currentArea.badgeColor;
 
-  // ボスバー
+  // ボスHPバー
   const bossBar = $('boss-bar');
   bossBar.classList.toggle('hidden', !state.bossVisible);
   bossBar.classList.toggle('enraged', !!state.bossEnraged);
   if (state.bossVisible) {
-    $('boss-name').textContent = state.bossEnraged
-      ? `🔥 怒りの${state.bossName}`
-      : `👑 ${state.bossName}`;
+    const phaseTag = state.bossPhase >= 2 ? `（第${state.bossPhase}形態）` : '';
+    $('boss-name').textContent = `👑 ${state.bossName}${phaseTag}`;
     const bRatio = Math.max(0, Math.min(1, state.bossHP / Math.max(1, state.bossMaxHP)));
     $('boss-hp-fill').style.width = `${bRatio * 100}%`;
   }
@@ -356,6 +260,7 @@ function syncUI(state) {
   updateCooldownButton('cd-tailwhip', 'cd-text-tailwhip', state.tailWhipCdRatio, state.tailWhipCdLeft);
   updateCooldownButton('cd-sunbask', 'cd-text-sunbask', state.sunBaskCdRatio, state.sunBaskCdLeft);
   updateCooldownButton('cd-taildrop', 'cd-text-taildrop', state.tailDropCdRatio, state.tailDropCdLeft);
+  syncSpecialSkillUI(state);
 
   $('btn-sunbask').classList.toggle('highlighted', state.isSunBasking);
   $('btn-taildrop').classList.toggle('highlighted', state.isTailDropped);
@@ -370,7 +275,7 @@ function syncUI(state) {
   $('icon-attack').textContent = state.comboStep === 3 ? '🔥' : '⚡';
   $('label-attack').textContent = state.comboStep === 3 ? 'フィニッシュ!' : 'かみつく';
 
-  drawMinimap(state.minimap);
+  drawMinimap(minimapCanvas, minimapCtx, state.minimap);
 }
 
 // ゲーム初期化
@@ -379,36 +284,29 @@ const game = new KanahebiGame(canvas, {
   onBanner: showBanner,
   onFloatingText: addFloatingText,
   onDamageFlash: triggerDamageFlash,
+  onFade: setFade,
 });
 
 // ============================================================
-// iOS Safari ダブルタップズーム・ピンチズーム完全ブロック
+// iOS Safari ズームブロック
 // ============================================================
 let lastTouchEndTime = 0;
-
 for (const evt of ['gesturestart', 'gesturechange', 'gestureend']) {
   document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
 }
-
-document.addEventListener('dblclick', (e) => {
-  e.preventDefault();
-}, { passive: false });
-
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 document.addEventListener('touchend', (e) => {
   const now = Date.now();
-  if (now - lastTouchEndTime <= 350) {
-    if (!e.target.closest('.overlay button')) {
-      e.preventDefault();
-    }
+  if (now - lastTouchEndTime <= 350 && !e.target.closest('.overlay button')) {
+    e.preventDefault();
   }
   lastTouchEndTime = now;
 }, { passive: false });
-
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
 // ============================================================
-// マルチタッチ対応バーチャルジョイスティック（Touch + Mouse両対応）
+// マルチタッチ対応バーチャルジョイスティック
 // ============================================================
 const joyZone = $('joystick-zone');
 const joyBase = $('joystick-base');
@@ -421,7 +319,6 @@ function updateJoystick(clientX, clientY) {
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
   const maxDist = rect.width * 0.42;
-
   const dx = clientX - cx;
   const dy = clientY - cy;
   const dist = Math.hypot(dx, dy);
@@ -429,7 +326,6 @@ function updateJoystick(clientX, clientY) {
   const angle = Math.atan2(dy, dx);
   const nx = Math.cos(angle) * clamped;
   const ny = Math.sin(angle) * clamped;
-
   joyKnob.style.transform = `translate(${nx}px, ${ny}px)`;
   game.setMoveInput(nx / maxDist, ny / maxDist);
 }
@@ -484,42 +380,28 @@ joyZone.addEventListener('mousedown', (e) => {
   joyBase.classList.add('active');
   updateJoystick(e.clientX, e.clientY);
 });
-
 window.addEventListener('mousemove', (e) => {
-  if (!mouseJoyActive) return;
-  updateJoystick(e.clientX, e.clientY);
+  if (mouseJoyActive) updateJoystick(e.clientX, e.clientY);
 });
-
 window.addEventListener('mouseup', () => {
   if (mouseJoyActive) resetJoystick();
 });
 
 // ============================================================
-// アクションボタン（iOS Safariで超連打してもズームせず遅延ゼロ反応！）
+// アクションボタン
 // ============================================================
 function bindInstantTap(id, handler) {
   const el = $(id);
+  if (!el) return;
   el.addEventListener('touchstart', (e) => {
     e.preventDefault();
     soundEngine.unlock();
     el.classList.add('pressed');
     handler();
   }, { passive: false });
-
-  el.addEventListener('touchend', (e) => {
-    e.preventDefault();
-    el.classList.remove('pressed');
-  }, { passive: false });
-
-  el.addEventListener('touchcancel', () => {
-    el.classList.remove('pressed');
-  });
-
-  el.addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    soundEngine.unlock();
-    handler();
-  });
+  el.addEventListener('touchend', (e) => { e.preventDefault(); el.classList.remove('pressed'); }, { passive: false });
+  el.addEventListener('touchcancel', () => el.classList.remove('pressed'));
+  el.addEventListener('mousedown', (e) => { e.preventDefault(); soundEngine.unlock(); handler(); });
 }
 
 bindInstantTap('btn-attack', () => game.triggerBasicAttack());
@@ -527,25 +409,23 @@ bindInstantTap('btn-dodge', () => game.triggerDodge());
 bindInstantTap('btn-tailwhip', () => game.triggerTailWhip());
 bindInstantTap('btn-sunbask', () => game.triggerSunBask());
 bindInstantTap('btn-taildrop', () => game.triggerTailDrop());
+bindInstantTap('btn-special', () => game.triggerSpecialSkill());
 bindInstantTap('btn-potion', () => game.triggerPotion());
 bindInstantTap('btn-scale-upgrade', () => game.triggerScaleUpgrade());
 bindInstantTap('btn-pause', () => game.togglePause());
 
 const soundBtn = $('btn-sound');
 const bgmBtn = $('btn-bgm');
-const toggleSound = () => {
+bindInstantTap('btn-sound', () => {
   soundEngine.setEnabled(!soundEngine.enabled);
   soundBtn.textContent = soundEngine.enabled ? '🔊' : '🔇';
   soundBtn.classList.toggle('muted', !soundEngine.enabled);
-};
-const toggleBgm = () => {
+});
+bindInstantTap('btn-bgm', () => {
   soundEngine.setBgmEnabled(!soundEngine.bgmEnabled);
   bgmBtn.classList.toggle('muted', !soundEngine.bgmEnabled);
-};
-bindInstantTap('btn-sound', toggleSound);
-bindInstantTap('btn-bgm', toggleBgm);
+});
 
-// 図鑑開閉
 function openEncyclopedia() {
   soundEngine.play('uiClick');
   renderEncyclopedia(currentState?.records);
@@ -559,15 +439,18 @@ function closeEncyclopedia() {
 $('btn-start').addEventListener('click', () => game.startNewGame());
 $('btn-title-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-resume').addEventListener('click', () => game.resumeGame());
+$('btn-pause-save').addEventListener('click', () => game.saveManual());
+$('btn-pause-exit-dungeon').addEventListener('click', () => game.exitDungeonFromPause());
 $('btn-pause-book').addEventListener('click', openEncyclopedia);
-$('btn-pause-restart').addEventListener('click', () => game.startNewGame());
+$('btn-pause-title').addEventListener('click', () => game.returnToTitle());
 $('btn-book-close').addEventListener('click', closeEncyclopedia);
 $('btn-endless').addEventListener('click', () => game.continueEndless());
 $('btn-victory-restart').addEventListener('click', () => game.startNewGame());
-$('btn-gameover-restart').addEventListener('click', () => game.startNewGame());
+$('btn-respawn').addEventListener('click', () => game.respawnAtLastShrine());
+$('btn-gameover-title').addEventListener('click', () => game.returnToTitle());
 
 // ============================================================
-// Mac / PC向けキーボード操作サポート
+// PC向けキーボード操作（WASD・Space・1-3・F/4・Tab/C・Q・E・P）
 // ============================================================
 const keys = new Set();
 
@@ -583,12 +466,9 @@ function syncKeyboardMove() {
 
 window.addEventListener('keydown', (e) => {
   if (!encyclopediaModal.classList.contains('hidden')) {
-    if (e.code === 'Escape') {
-      closeEncyclopedia();
-    }
+    if (e.code === 'Escape') closeEncyclopedia();
     return;
   }
-
   if (currentState?.phase === 'title') {
     if (!e.repeat && (e.code === 'Enter' || e.code === 'Space')) {
       e.preventDefault();
@@ -596,7 +476,6 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-
   if (currentState?.phase === 'levelUpSelection') {
     if (!e.repeat) {
       const pickIdx = e.code === 'Digit1' ? 0 : (e.code === 'Digit2' ? 1 : (e.code === 'Digit3' ? 2 : -1));
@@ -606,12 +485,10 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-
   if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) {
     game.togglePause();
     return;
   }
-
   if (currentState?.phase !== 'playing') return;
 
   keys.add(e.code);
@@ -622,6 +499,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit1' || e.code === 'KeyJ') game.triggerTailWhip();
   else if (e.code === 'Digit2' || e.code === 'KeyK') game.triggerSunBask();
   else if (e.code === 'Digit3' || e.code === 'KeyL') game.triggerTailDrop();
+  else if (e.code === 'KeyF' || e.code === 'Digit4') game.triggerSpecialSkill();
+  else if (e.code === 'Tab' || e.code === 'KeyC') { e.preventDefault(); game.cycleSpecialSkill(); }
   else if (e.code === 'KeyQ' || e.code === 'KeyR') game.triggerPotion();
   else if (e.code === 'KeyE') game.triggerScaleUpgrade();
 });
@@ -630,13 +509,11 @@ window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
   syncKeyboardMove();
 });
-
 window.addEventListener('blur', () => {
   keys.clear();
   resetJoystick();
 });
 
-// PWA Service Worker 登録
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
