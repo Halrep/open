@@ -161,14 +161,12 @@ export const WORLD2_DUNGEONS = {
     rooms: [
       {
         index: 0,
-        name: '記憶の苔の間',
+        name: '隠れ苔の間',
         gridX: 0, gridY: 0,
-        hint: '消える前に番号を覚えて 1→2→3→4 の順で踏もう！',
-        banner: '⑥ 滝裏の水洞窟 — 数字が消える前に記憶して踏め！',
+        hint: '隠された順番を探して4つの苔スイッチをすべて光らせよう（ハズレは赤！）',
+        banner: '⑥ 滝裏の水洞窟 — 正しい順番を探して苔スイッチを踏め！',
         exitPortal: { x: 0, z: 7.8 },
         doors: { N: { to: 1, lockedBy: 'puzzle' } },
-        memoryFade: true,
-        resetPad: { x: -7.8, z: 5.5 },
         mossSwitches: [
           { order: 1, x: -5.6, z: 1.6 },
           { order: 2, x: 5.6, z: -3.2 },
@@ -177,16 +175,14 @@ export const WORLD2_DUNGEONS = {
         ],
         hidingSpots: [{ type: 'rockCrevice', x: 0, z: -1.5, radius: 1.55 }],
         enemies: [{ kind: 'riverCrab', x: 0, z: -4.8 }],
-        hintSigns: [{ x: 4.5, z: 5.2, text: 'やり直し床で再表示!' }],
+        hintSigns: [{ x: 4.5, z: 5.2, text: '赤く光ったらハズレ!' }],
       },
       {
         index: 1,
         name: '二段渓流の橋',
         gridX: 0, gridY: 1,
-        hint: '2段の『舌フック』で川を越え、記憶スイッチを押そう',
+        hint: '2段の『舌フック』で川を越え、正しい順番を探して苔スイッチを踏もう',
         doors: { S: { to: 0 }, N: { to: 2, lockedBy: 'puzzle' } },
-        memoryFade: true,
-        resetPad: { x: -7.5, z: 5.5 },
         chasms: [
           { id: 'ch_wf1_s', minX: -11, maxX: 11, minZ: 1.4, maxZ: 3.8, kind: 'lava' },
           { id: 'ch_wf1_n', minX: -11, maxX: 11, minZ: -3.8, maxZ: -1.4, kind: 'lava' },
