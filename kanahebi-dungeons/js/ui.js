@@ -93,6 +93,10 @@ function syncSpecialSkillUI(state) {
   const unlocked = state.unlockedSkills || [];
   const levels = state.skillLevels || {};
   const cds = state.specialCds || {};
+  const arcCluster = document.querySelector('.attack-arc-cluster');
+  if (arcCluster) {
+    arcCluster.classList.toggle('has-skills', unlocked.length > 0);
+  }
 
   for (const sid of SPECIAL_SKILL_ORDER) {
     const btn = $(`btn-sp-${sid}`);
@@ -104,18 +108,16 @@ function syncSpecialSkillUI(state) {
     const labelEl = $(`label-sp-${sid}`);
 
     if (!has) {
-      btn.classList.add('locked');
+      btn.classList.add('hidden');
       btn.classList.remove('lv2');
       btn.style.background = '';
-      if (iconEl) iconEl.textContent = '🔒';
-      if (labelEl) labelEl.textContent = sk.shortName;
       updateCooldownButton(`cd-sp-${sid}`, `cd-text-sp-${sid}`, 0, 0);
     } else {
-      btn.classList.remove('locked');
+      btn.classList.remove('hidden', 'locked');
       btn.classList.toggle('lv2', lv >= 2);
       btn.style.background = lv >= 2
-        ? `linear-gradient(180deg, #facc15, ${sk.color})`
-        : `linear-gradient(180deg, ${sk.color}, #1e293b)`;
+        ? `linear-gradient(180deg, rgba(250, 204, 21, 0.92), ${sk.color})`
+        : `linear-gradient(180deg, ${sk.color}, rgba(15, 23, 42, 0.88))`;
       if (iconEl) iconEl.textContent = sk.icon;
       if (labelEl) labelEl.textContent = lv >= 2 ? sk.lv2ShortName : sk.shortName;
       const cd = cds[sid] || { ratio: 0, left: 0 };
@@ -208,19 +210,20 @@ function syncUI(state) {
   }
   lastPhase = state.phase;
 
-  // ステータスバー更新
+  // ステータスバー更新（すっきり表示）
   $('hud-level').textContent = `Lv.${state.level}`;
-  $('hud-evo').textContent = state.evolution.title;
+  const evoEl = $('hud-evo');
+  if (evoEl) evoEl.textContent = state.evolution.title;
   $('hud-sun-badge').classList.toggle('hidden', !state.isSunBasking);
   $('hud-slab-badge').classList.toggle('hidden', !(state.onSunSlab || state.onSunTile));
   $('hud-water-badge').classList.toggle('hidden', !state.isWaterBoosted);
 
   const hideBadge = $('hud-hide-badge');
   if (state.isMoltStealth) {
-    hideBadge.textContent = '🌑 とうめい';
+    hideBadge.textContent = '🌑とうめい';
     hideBadge.className = 'buff-badge buff-molt';
   } else if (state.isHidden) {
-    hideBadge.textContent = '🌿 かくれ中';
+    hideBadge.textContent = '🌿かくれ中';
     hideBadge.className = 'buff-badge buff-hide';
   } else {
     hideBadge.className = 'buff-badge hidden';
@@ -230,7 +233,7 @@ function syncUI(state) {
   const hpFill = $('hud-hp-fill');
   hpFill.style.width = `${hpRatio * 100}%`;
   hpFill.classList.toggle('low', hpRatio <= 0.35);
-  $('hud-hp-text').textContent = `HP ${state.hp} / ${state.maxHP}`;
+  $('hud-hp-text').textContent = `${state.hp} / ${state.maxHP}`;
 
   const xpRatio = Math.max(0, Math.min(1, state.xp / Math.max(1, state.xpToNext)));
   $('hud-xp-fill').style.width = `${xpRatio * 100}%`;
@@ -247,19 +250,24 @@ function syncUI(state) {
     }).join('');
   }
 
-  $('hud-bugs').textContent = state.eatenBugs;
-  $('hud-enemies').textContent = state.defeatedEnemies;
+  const bugsEl = $('hud-bugs');
+  if (bugsEl) bugsEl.textContent = state.eatenBugs;
+  const enemiesEl = $('hud-enemies');
+  if (enemiesEl) enemiesEl.textContent = state.defeatedEnemies;
   $('hud-scales').textContent = state.scales;
   $('hud-scale-cost').textContent = state.scaleUpgradeCost;
   $('btn-scale-upgrade').classList.toggle('ready', state.canScaleUpgrade);
   $('hud-scale-ready').classList.toggle('hidden', !state.canScaleUpgrade);
 
+  const questBar = $('hud-quest-bar');
+  if (questBar) questBar.classList.toggle('hidden', !!state.bossVisible);
   $('hud-quest-text').textContent = state.questText;
-  $('hud-quest-prog').textContent = state.questProgress;
+  const questProgEl = $('hud-quest-prog');
+  if (questProgEl) questProgEl.textContent = state.questProgress;
 
   const areaBadge = $('hud-area-badge');
   areaBadge.textContent = state.worldId === 'world2' ? `W2 ${state.currentArea.name}` : state.currentArea.name;
-  areaBadge.style.background = state.currentArea.badgeColor;
+  areaBadge.style.borderColor = state.currentArea.badgeColor;
 
   // ボスHPバー
   const bossBar = $('boss-bar');
@@ -281,7 +289,7 @@ function syncUI(state) {
 
   $('btn-sunbask').classList.toggle('highlighted', state.isSunBasking);
   $('btn-taildrop').classList.toggle('highlighted', state.isTailDropped);
-  $('label-taildrop').textContent = state.isTailDropped ? '再生まち' : 'しっぽ切り';
+  $('label-taildrop').textContent = state.isTailDropped ? '再生中' : 'しっぽ';
 
   const potionBtn = $('btn-potion');
   potionBtn.classList.toggle('empty', state.potionCharge <= 0);
@@ -290,7 +298,7 @@ function syncUI(state) {
   const atkBtn = $('btn-attack');
   atkBtn.classList.toggle('finisher', state.comboStep === 3);
   $('icon-attack').textContent = state.comboStep === 3 ? '🔥' : '⚡';
-  $('label-attack').textContent = state.comboStep === 3 ? 'フィニッシュ!' : 'かみつく';
+  $('label-attack').textContent = state.comboStep === 3 ? 'フィニッシュ' : 'かみつく';
 
   drawMinimap(minimapCanvas, minimapCtx, state.minimap);
 }

@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -19,54 +19,48 @@
   <div id="fade-overlay" aria-hidden="true"></div>
   <div id="floating-layer" aria-hidden="true"></div>
 
-  <!-- プレイ中HUD -->
+  <!-- プレイ中HUD（ミニマル＆クリア構成） -->
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="hud-left">
-        <div class="status-card">
-          <div class="status-header">
+        <div class="hud-vitals">
+          <div class="vitals-row">
             <span id="hud-level" class="lv-badge">Lv.1</span>
-            <span id="hud-evo" class="evo-title">あかちゃんカナヘビ</span>
-            <span id="hud-hide-badge" class="buff-badge hidden">🌿 かくれ中</span>
-            <span id="hud-sun-badge" class="buff-badge buff-sun hidden">☀️強化中</span>
-            <span id="hud-slab-badge" class="buff-badge buff-slab hidden">🪨岩回復</span>
-            <span id="hud-water-badge" class="buff-badge buff-water hidden">💧みずあび</span>
+            <div class="bars-stack">
+              <div class="bar-wrap hp-wrap">
+                <div id="hud-hp-fill" class="bar-fill hp-fill" style="width:100%"></div>
+                <span id="hud-hp-text" class="bar-label">100 / 100</span>
+              </div>
+              <div class="bar-wrap xp-wrap">
+                <div id="hud-xp-fill" class="bar-fill xp-fill" style="width:0%"></div>
+              </div>
+            </div>
           </div>
-          <div class="bar-wrap hp-wrap">
-            <div id="hud-hp-fill" class="bar-fill hp-fill" style="width:100%"></div>
-            <span id="hud-hp-text" class="bar-label">HP 100 / 100</span>
-          </div>
-          <div class="bar-wrap xp-wrap">
-            <div id="hud-xp-fill" class="bar-fill xp-fill" style="width:0%"></div>
-          </div>
-          <div class="counters">
+          <div class="meta-row">
             <span class="c-crests" id="hud-crests" aria-label="紋章">◇◇◇◇</span>
-            <span class="c-bug">🐜 <b id="hud-bugs">0</b></span>
-            <span class="c-enemy">🔥 <b id="hud-enemies">0</b></span>
             <button id="btn-scale-upgrade" class="scale-btn" type="button" title="ウロコ覚醒強化（Eキー）">
-              💎 <b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
+              💎<b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
               <span class="scale-ready-tag hidden" id="hud-scale-ready">覚醒!</span>
             </button>
+            <span id="hud-hide-badge" class="buff-badge hidden">🌿かくれ中</span>
+            <span id="hud-sun-badge" class="buff-badge buff-sun hidden">☀️強化</span>
+            <span id="hud-slab-badge" class="buff-badge buff-slab hidden">🪨回復</span>
+            <span id="hud-water-badge" class="buff-badge buff-water hidden">💧加速</span>
           </div>
         </div>
 
-        <div class="quest-card">
+        <div id="hud-quest-bar" class="quest-strip">
           <span class="quest-flag">🚩</span>
-          <div>
-            <div id="hud-quest-text" class="quest-text">虫を食べて成長しよう！</div>
-            <div id="hud-quest-prog" class="quest-prog">紋章 0/4</div>
-          </div>
+          <span id="hud-quest-text" class="quest-text">虫を食べて成長しよう！</span>
         </div>
       </div>
 
       <div class="hud-right">
-        <div class="top-controls">
-          <span id="hud-area-badge" class="area-badge">はじまりの草むら</span>
-          <button id="btn-pause" class="icon-btn" type="button" aria-label="ポーズ・セーブ">⏸️</button>
-          <button id="btn-bgm" class="icon-btn" type="button" aria-label="BGM切替">🎵</button>
-          <button id="btn-sound" class="icon-btn" type="button" aria-label="サウンド切替">🔊</button>
+        <div class="minimap-shell">
+          <canvas id="minimap" width="220" height="220"></canvas>
+          <span id="hud-area-badge" class="area-caption">はじまりの草むら</span>
         </div>
-        <canvas id="minimap" width="220" height="220"></canvas>
+        <button id="btn-pause" class="icon-btn pause-fab" type="button" aria-label="ポーズ・セーブ・設定">⏸️</button>
       </div>
     </div>
 
@@ -90,7 +84,7 @@
       </div>
     </div>
 
-    <!-- 右下：アクションボタン群（通常スキル＋「かみつく」の周囲に弧を描く4スペシャル技） -->
+    <!-- 右下：アクションボタン群（通常スキル＋「かみつく」の周囲に弧を描く特別技） -->
     <div class="action-pad">
       <div class="basic-cluster">
         <div class="basic-top-row">
@@ -99,21 +93,21 @@
             <span class="cd-text hidden" id="cd-text-taildrop"></span>
             <span class="key-hint">3</span>
             <span class="btn-icon">✂️</span>
-            <span class="btn-label" id="label-taildrop">しっぽ切り</span>
+            <span class="btn-label" id="label-taildrop">しっぽ</span>
           </button>
           <button id="btn-sunbask" class="skill-btn sk-sun" type="button">
             <div class="cd-curtain" id="cd-sunbask"></div>
             <span class="cd-text hidden" id="cd-text-sunbask"></span>
             <span class="key-hint">2</span>
             <span class="btn-icon">☀️</span>
-            <span class="btn-label">ひなたぼっこ</span>
+            <span class="btn-label">ひなた</span>
           </button>
           <button id="btn-tailwhip" class="skill-btn sk-whip" type="button">
             <div class="cd-curtain" id="cd-tailwhip"></div>
             <span class="cd-text hidden" id="cd-text-tailwhip"></span>
             <span class="key-hint">1</span>
             <span class="btn-icon">🌀</span>
-            <span class="btn-label">しっぽムチ</span>
+            <span class="btn-label">ムチ</span>
           </button>
         </div>
         <div class="basic-bottom-row">
@@ -133,32 +127,32 @@
       </div>
 
       <div class="attack-arc-cluster">
-        <button id="btn-sp-tackle" class="skill-btn sp-arc-btn sp-pos-0 locked" type="button" title="突進タックル（4 / F）">
+        <button id="btn-sp-tackle" class="skill-btn sp-arc-btn sp-pos-0 hidden" type="button" title="突進タックル（4 / F）">
           <div class="cd-curtain" id="cd-sp-tackle"></div>
           <span class="cd-text hidden" id="cd-text-sp-tackle"></span>
           <span class="key-hint">4</span>
-          <span class="btn-icon" id="icon-sp-tackle">🔒</span>
+          <span class="btn-icon" id="icon-sp-tackle">💥</span>
           <span class="btn-label" id="label-sp-tackle">タックル</span>
         </button>
-        <button id="btn-sp-tongueHook" class="skill-btn sp-arc-btn sp-pos-1 locked" type="button" title="舌フック（5 / G）">
+        <button id="btn-sp-tongueHook" class="skill-btn sp-arc-btn sp-pos-1 hidden" type="button" title="舌フック（5 / G）">
           <div class="cd-curtain" id="cd-sp-tongueHook"></div>
           <span class="cd-text hidden" id="cd-text-sp-tongueHook"></span>
           <span class="key-hint">5</span>
-          <span class="btn-icon" id="icon-sp-tongueHook">🔒</span>
+          <span class="btn-icon" id="icon-sp-tongueHook">👅</span>
           <span class="btn-label" id="label-sp-tongueHook">舌フック</span>
         </button>
-        <button id="btn-sp-sunBeam" class="skill-btn sp-arc-btn sp-pos-2 locked" type="button" title="太陽ビーム（6 / C）">
+        <button id="btn-sp-sunBeam" class="skill-btn sp-arc-btn sp-pos-2 hidden" type="button" title="太陽ビーム（6 / C）">
           <div class="cd-curtain" id="cd-sp-sunBeam"></div>
           <span class="cd-text hidden" id="cd-text-sp-sunBeam"></span>
           <span class="key-hint">6</span>
-          <span class="btn-icon" id="icon-sp-sunBeam">🔒</span>
+          <span class="btn-icon" id="icon-sp-sunBeam">☀️</span>
           <span class="btn-label" id="label-sp-sunBeam">ビーム</span>
         </button>
-        <button id="btn-sp-moltStealth" class="skill-btn sp-arc-btn sp-pos-3 locked" type="button" title="脱皮ステルス（7 / V）">
+        <button id="btn-sp-moltStealth" class="skill-btn sp-arc-btn sp-pos-3 hidden" type="button" title="脱皮ステルス（7 / V）">
           <div class="cd-curtain" id="cd-sp-moltStealth"></div>
           <span class="cd-text hidden" id="cd-text-sp-moltStealth"></span>
           <span class="key-hint">7</span>
-          <span class="btn-icon" id="icon-sp-moltStealth">🔒</span>
+          <span class="btn-icon" id="icon-sp-moltStealth">🌑</span>
           <span class="btn-label" id="label-sp-moltStealth">脱皮</span>
         </button>
 
@@ -187,6 +181,10 @@
         <h2 class="pause-title">⏸️ いちじていし</h2>
         <span id="pause-world-badge" class="world-badge">🏡 W1 はじまりの庭</span>
         <span id="pause-diff-badge" class="diff-badge">⚔️ ふつう</span>
+        <div class="pause-audio-btns">
+          <button id="btn-bgm" class="icon-btn" type="button" aria-label="BGM切替" title="BGMオン/オフ">🎵</button>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="サウンド切替" title="効果音オン/オフ">🔊</button>
+        </div>
       </div>
       <div class="build-section">
         <div class="section-label">🏅 あつめた紋章（ワールド1）</div>
@@ -278,6 +276,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=12"></script>
+  <script type="module" src="./js/ui.js?v=14"></script>
 </body>
 </html>

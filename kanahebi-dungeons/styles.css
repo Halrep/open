@@ -117,14 +117,48 @@ button {
   gap: 6px;
 }
 
-.status-card {
-  background: rgba(15, 23, 42, 0.82);
-  border: 2px solid rgba(255, 255, 255, 0.25);
+.hud-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.5);
   border-radius: 12px;
-  padding: 10px 13px;
-  min-width: 248px;
-  backdrop-filter: blur(4px);
+  padding: 6px 9px;
+  width: max-content;
 }
+.vitals-row { display: flex; align-items: center; gap: 7px; }
+.bars-stack { display: flex; flex-direction: column; gap: 3px; }
+.meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 0; }
+.meta-row:empty { display: none; }
+.c-crests { font-size: 13px; letter-spacing: 1px; color: #fde68a; }
+.quest-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 260px;
+  background: rgba(0, 0, 0, 0.42);
+  border-radius: 999px;
+  padding: 3px 11px 3px 8px;
+}
+.minimap-shell { position: relative; }
+.area-caption {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 2px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 0 0 9px 9px;
+  border: 0 solid transparent;
+  border-bottom-width: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pause-fab { pointer-events: auto; opacity: 0.8; }
+.pause-head { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.pause-audio-btns { display: inline-flex; gap: 6px; }
 
 .status-header {
   display: flex;
@@ -162,15 +196,16 @@ button {
 
 .bar-wrap {
   position: relative;
-  width: 226px;
+  width: 150px;
+  margin-bottom: 0;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.55);
   overflow: hidden;
   margin-bottom: 5px;
 }
 
-.hp-wrap { height: 22px; }
-.xp-wrap { height: 9px; margin-bottom: 6px; }
+.hp-wrap { height: 17px; }
+.xp-wrap { height: 5px; margin-bottom: 0; }
 
 .bar-fill {
   height: 100%;
@@ -186,8 +221,8 @@ button {
   inset: 0;
   display: flex;
   align-items: center;
-  padding-left: 8px;
-  font-size: 14px;
+  padding-left: 7px;
+  font-size: 12px;
   font-weight: 900;
   text-shadow: 0 1px 2px #000;
 }
@@ -303,8 +338,9 @@ button {
 }
 
 #minimap {
-  width: 104px;
-  height: 104px;
+  display: block;
+  width: 96px;
+  height: 96px;
   border-radius: 10px;
   border: 2px solid rgba(255, 255, 255, 0.75);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.48);
@@ -1105,21 +1141,15 @@ button:disabled {
     left: calc(env(safe-area-inset-left, 0px) + 14px);
     right: calc(env(safe-area-inset-right, 0px) + 14px);
   }
-  .status-card { min-width: 215px; padding: 6px 10px; }
-  .lv-badge { font-size: 14px; padding: 1px 6px; }
-  .evo-title { font-size: 13px; }
-  .buff-badge { font-size: 11px; }
-  .bar-wrap { width: 196px; }
-  .hp-wrap { height: 19px; }
-  .bar-label { font-size: 12.5px; }
-  .counters { font-size: 12.5px; gap: 8px; }
-  .scale-btn { font-size: 12px; padding: 2px 7px; }
-  .c-crests { font-size: 13px; }
-  .quest-card { padding: 5px 10px; max-width: 280px; }
-  .quest-text { font-size: 13px; }
-  .quest-prog { font-size: 12px; }
-  .area-badge { font-size: 13px; padding: 5px 10px; }
-  #minimap { width: 82px; height: 82px; }
+  .lv-badge { font-size: 13px; padding: 1px 6px; }
+  .bar-wrap { width: 132px; }
+  .hp-wrap { height: 15px; }
+  .bar-label { font-size: 11px; }
+  .scale-btn { font-size: 11.5px; padding: 1px 6px; }
+  .quest-strip { max-width: 230px; }
+  .quest-text { font-size: 12px; }
+  .area-caption { font-size: 9.5px; }
+  #minimap { width: 78px; height: 78px; }
   .joystick-zone {
     left: calc(env(safe-area-inset-left, 0px) + clamp(40px, 6.8vw, 84px));
     bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
@@ -1187,21 +1217,14 @@ button:disabled {
     right: calc(env(safe-area-inset-right, 0px) + 8px);
     gap: 6px;
   }
-  .status-card { min-width: 174px; padding: 6px 8px; }
-  .lv-badge { font-size: 13px; padding: 1px 6px; }
-  .evo-title { font-size: 12.5px; }
-  .bar-wrap { width: 158px; }
-  .bar-label { font-size: 12px; }
-  .quest-card { max-width: 196px; padding: 5px 8px; }
-  .quest-text { font-size: 12px; }
-  .quest-prog { font-size: 11.5px; }
-  .top-controls {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 176px;
-    gap: 4px;
-  }
-  .area-badge { font-size: 11.5px; padding: 4px 8px; white-space: nowrap; }
+  .lv-badge { font-size: 12px; padding: 1px 5px; }
+  .hud-vitals { padding: 5px 7px; }
+  .bar-wrap { width: 124px; }
+  .hp-wrap { height: 14px; }
+  .bar-label { font-size: 10.5px; }
+  .quest-strip { max-width: 190px; }
+  .quest-text { font-size: 11.5px; }
+  .area-caption { font-size: 9px; }
   .icon-btn { width: 32px; height: 32px; font-size: 15px; }
   #minimap { width: 78px; height: 78px; }
   .joystick-zone {
