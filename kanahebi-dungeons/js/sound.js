@@ -12,6 +12,19 @@ const FIELD_BASS = [
   146.83, 0, 196.0, 0, 130.81, 0, 196.0, 0,
 ];
 
+const DUNGEON_MELODY = [
+  293.66, 0, 349.23, 0, 329.63, 293.66, 261.63, 0,
+  220.0, 0, 261.63, 293.66, 329.63, 0, 0, 0,
+  349.23, 0, 440.0, 0, 392.0, 349.23, 329.63, 0,
+  293.66, 0, 261.63, 220.0, 246.94, 0, 220.0, 0,
+];
+const DUNGEON_BASS = [
+  110.0, 0, 0, 110.0, 116.54, 0, 0, 110.0,
+  98.0, 0, 0, 98.0, 110.0, 0, 82.41, 0,
+  116.54, 0, 0, 116.54, 130.81, 0, 0, 130.81,
+  98.0, 0, 87.31, 0, 82.41, 0, 110.0, 0,
+];
+
 const BOSS_MELODY = [
   329.63, 0, 349.23, 329.63, 293.66, 0, 329.63, 0,
   440.0, 0, 415.30, 392.0, 349.23, 329.63, 293.66, 0,
@@ -30,7 +43,7 @@ class SoundEffectEngine {
     this.ctx = null;
     this.enabled = true;
     this.bgmEnabled = true;
-    this.bgmMode = 'none'; // 'none' | 'field' | 'boss'
+    this.bgmMode = 'none'; // 'none' | 'field' | 'dungeon' | 'boss'
     this.bgmTimer = null;
     this.bgmStep = 0;
   }
@@ -78,22 +91,25 @@ class SoundEffectEngine {
 
   startBgmLoop() {
     if (this.bgmTimer || this.bgmMode === 'none') return;
-    const stepMs = this.bgmMode === 'boss' ? 145 : 195;
+    const stepMs = this.bgmMode === 'boss' ? 145 : (this.bgmMode === 'dungeon' ? 185 : 195);
     this.bgmStep = 0;
     this.bgmTimer = setInterval(() => {
       if (!this.enabled || !this.bgmEnabled || this.bgmMode === 'none') return;
       if (!this.ctx || this.ctx.state !== 'running') return;
-      const isBoss = this.bgmMode === 'boss';
-      const melody = isBoss ? BOSS_MELODY : FIELD_MELODY;
-      const bass = isBoss ? BOSS_BASS : FIELD_BASS;
+      const mode = this.bgmMode;
+      const melody = mode === 'boss' ? BOSS_MELODY : (mode === 'dungeon' ? DUNGEON_MELODY : FIELD_MELODY);
+      const bass = mode === 'boss' ? BOSS_BASS : (mode === 'dungeon' ? DUNGEON_BASS : FIELD_BASS);
       const idx = this.bgmStep % melody.length;
       const mFreq = melody[idx];
       const bFreq = bass[idx];
       if (mFreq > 0) {
-        this.tone(isBoss ? 0.12 : 0.16, mFreq, mFreq, isBoss ? 'square' : 'triangle', isBoss ? 0.032 : 0.038);
+        const wave = mode === 'boss' ? 'square' : (mode === 'dungeon' ? 'sine' : 'triangle');
+        const vol = mode === 'boss' ? 0.032 : (mode === 'dungeon' ? 0.034 : 0.038);
+        this.tone(mode === 'boss' ? 0.12 : 0.16, mFreq, mFreq, wave, vol);
       }
       if (bFreq > 0) {
-        this.tone(isBoss ? 0.11 : 0.15, bFreq, bFreq, 'triangle', isBoss ? 0.042 : 0.035);
+        const bVol = mode === 'boss' ? 0.042 : (mode === 'dungeon' ? 0.036 : 0.035);
+        this.tone(mode === 'boss' ? 0.11 : 0.16, bFreq, bFreq, 'triangle', bVol);
       }
       this.bgmStep++;
     }, stepMs);
@@ -124,6 +140,10 @@ class SoundEffectEngine {
       case 'critHit':
         this.tone(0.12, 740, 260, 'square', 0.16);
         this.arpeggio([660, 990], 0.045, 'triangle', 0.15);
+        break;
+      case 'backstab':
+        this.tone(0.10, 980, 320, 'square', 0.18);
+        this.arpeggio([784, 1175, 1568], 0.04, 'triangle', 0.16);
         break;
       case 'eatBug':
         this.arpeggio([523, 659, 784], 0.055, 'sine', 0.14);
@@ -164,6 +184,51 @@ class SoundEffectEngine {
       case 'bossEnrage':
         this.tone(0.32, 260, 95, 'sawtooth', 0.22);
         this.arpeggio([196, 185, 174, 146], 0.08, 'square', 0.14);
+        break;
+      case 'alert':
+        this.tone(0.14, 580, 1180, 'square', 0.14);
+        break;
+      case 'suspicious':
+        this.arpeggio([420, 520], 0.07, 'triangle', 0.10);
+        break;
+      case 'tackle':
+        this.tone(0.22, 190, 80, 'sawtooth', 0.22);
+        this.tone(0.16, 360, 140, 'square', 0.10);
+        break;
+      case 'shatter':
+        this.tone(0.24, 180, 52, 'sawtooth', 0.22);
+        this.arpeggio([260, 180, 120], 0.055, 'square', 0.12);
+        break;
+      case 'tongueHook':
+        this.tone(0.12, 340, 960, 'triangle', 0.15);
+        this.tone(0.10, 820, 420, 'sine', 0.12);
+        break;
+      case 'sunBeam':
+        this.arpeggio([880, 1175, 1568, 1976], 0.045, 'triangle', 0.14);
+        this.tone(0.32, 720, 1240, 'sine', 0.11);
+        break;
+      case 'moltStealth':
+        this.tone(0.28, 780, 260, 'sine', 0.13);
+        this.arpeggio([520, 392, 311], 0.06, 'sine', 0.09);
+        break;
+      case 'shrine':
+        this.arpeggio([392, 494, 587, 784], 0.09, 'sine', 0.15);
+        break;
+      case 'puzzleSolve':
+        this.arpeggio([523, 587, 659, 784, 1046], 0.085, 'triangle', 0.17);
+        break;
+      case 'switchPress':
+        this.tone(0.08, 660, 880, 'triangle', 0.13);
+        break;
+      case 'switchFail':
+        this.arpeggio([240, 180], 0.09, 'sawtooth', 0.14);
+        break;
+      case 'doorOpen':
+        this.tone(0.28, 140, 240, 'triangle', 0.18);
+        this.arpeggio([392, 523], 0.09, 'triangle', 0.12);
+        break;
+      case 'crestGet':
+        this.arpeggio([523, 659, 784, 988, 1046, 1318], 0.09, 'triangle', 0.20);
         break;
       case 'uiClick':
         this.tone(0.05, 620, 840, 'sine', 0.08);
