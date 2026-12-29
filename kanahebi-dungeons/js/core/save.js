@@ -186,6 +186,7 @@ export function saveGameSlot(slotType, snapshot, storageArg) {
           label: typeof snapshot.lastShrine.label === 'string' ? snapshot.lastShrine.label : '草むらの祠',
         }
       : { worldId: 'world1', mode: 'overworld', dungeonId: null, roomIndex: 0, x: -12, z: 22, label: '草むらの祠' },
+    healedShrines: Array.isArray(snapshot.healedShrines) ? [...snapshot.healedShrines] : [],
     finalBossDefeated: !!snapshot.finalBossDefeated,
   };
   try {
@@ -233,6 +234,7 @@ export function loadGameSlot(slotType, storageArg) {
             worldId: parsed.lastShrine.worldId === 'world2' ? 'world2' : 'world1',
           }
         : { worldId: 'world1', mode: 'overworld', dungeonId: null, roomIndex: 0, x: -12, z: 22, label: '草むらの祠' },
+      healedShrines: Array.isArray(parsed.healedShrines) ? [...parsed.healedShrines] : [],
     };
     return migrated;
   } catch {

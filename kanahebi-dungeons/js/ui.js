@@ -88,56 +88,40 @@ function updateCooldownButton(curtainId, textId, ratio, secondsLeft) {
 }
 
 let lastPhase = 'title';
-let lastSkillsSig = '';
 
 function syncSpecialSkillUI(state) {
   const unlocked = state.unlockedSkills || [];
   const levels = state.skillLevels || {};
-  const activeId = state.activeSkill;
-  const specBtn = $('btn-special');
-  const selector = $('special-selector');
+  const cds = state.specialCds || {};
 
-  if (unlocked.length === 0) {
-    specBtn.classList.add('locked');
-    specBtn.classList.remove('lv2');
-    specBtn.style.background = '';
-    $('icon-special').textContent = '🔒';
-    $('label-special').textContent = 'スペシャル';
-    selector.classList.add('hidden');
-  } else {
-    specBtn.classList.remove('locked');
-    const resolvedId = activeId || unlocked[0];
-    const sk = SPECIAL_SKILLS[resolvedId];
-    const lv = levels[resolvedId] || 1;
-    specBtn.classList.toggle('lv2', lv >= 2);
-    specBtn.style.background = lv >= 2
-      ? `linear-gradient(180deg, #facc15, ${sk.color})`
-      : `linear-gradient(180deg, ${sk.color}, #1e293b)`;
-    $('icon-special').textContent = sk.icon;
-    $('label-special').textContent = lv >= 2 ? sk.lv2ShortName : sk.shortName;
+  for (const sid of SPECIAL_SKILL_ORDER) {
+    const btn = $(`btn-sp-${sid}`);
+    if (!btn) continue;
+    const sk = SPECIAL_SKILLS[sid];
+    const has = unlocked.includes(sid);
+    const lv = levels[sid] || (has ? 1 : 0);
+    const iconEl = $(`icon-sp-${sid}`);
+    const labelEl = $(`label-sp-${sid}`);
 
-    const sig = `${unlocked.map((id) => `${id}:${levels[id] || 1}`).join(',')}|${resolvedId}`;
-    if (sig !== lastSkillsSig) {
-      lastSkillsSig = sig;
-      selector.innerHTML = '';
-      for (const sid of SPECIAL_SKILL_ORDER) {
-        if (!unlocked.includes(sid)) continue;
-        const s = SPECIAL_SKILLS[sid];
-        const sLv = levels[sid] || 1;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `sp-chip ${sid === resolvedId ? 'active' : ''} ${sLv >= 2 ? 'lv2' : ''}`;
-        b.style.borderColor = sid === resolvedId ? '#fef08a' : (sLv >= 2 ? '#facc15' : s.color);
-        b.textContent = sLv >= 2 ? `${s.icon}` : s.icon;
-        b.title = sLv >= 2 ? `★${s.lv2Name} Lv.2（${s.lv2Desc}）` : `${s.name} Lv.1（${s.desc}）`;
-        b.addEventListener('touchstart', (e) => { e.preventDefault(); game.selectSpecialSkill(sid); }, { passive: false });
-        b.addEventListener('mousedown', (e) => { e.preventDefault(); game.selectSpecialSkill(sid); });
-        selector.appendChild(b);
-      }
+    if (!has) {
+      btn.classList.add('locked');
+      btn.classList.remove('lv2');
+      btn.style.background = '';
+      if (iconEl) iconEl.textContent = '🔒';
+      if (labelEl) labelEl.textContent = sk.shortName;
+      updateCooldownButton(`cd-sp-${sid}`, `cd-text-sp-${sid}`, 0, 0);
+    } else {
+      btn.classList.remove('locked');
+      btn.classList.toggle('lv2', lv >= 2);
+      btn.style.background = lv >= 2
+        ? `linear-gradient(180deg, #facc15, ${sk.color})`
+        : `linear-gradient(180deg, ${sk.color}, #1e293b)`;
+      if (iconEl) iconEl.textContent = sk.icon;
+      if (labelEl) labelEl.textContent = lv >= 2 ? sk.lv2ShortName : sk.shortName;
+      const cd = cds[sid] || { ratio: 0, left: 0 };
+      updateCooldownButton(`cd-sp-${sid}`, `cd-text-sp-${sid}`, cd.ratio || 0, cd.left || 0);
     }
-    selector.classList.toggle('hidden', unlocked.length <= 1);
   }
-  updateCooldownButton('cd-special', 'cd-text-special', state.specialCdRatio || 0, state.specialCdLeft || 0);
 }
 
 function syncUI(state) {
@@ -442,7 +426,10 @@ bindInstantTap('btn-dodge', () => game.triggerDodge());
 bindInstantTap('btn-tailwhip', () => game.triggerTailWhip());
 bindInstantTap('btn-sunbask', () => game.triggerSunBask());
 bindInstantTap('btn-taildrop', () => game.triggerTailDrop());
-bindInstantTap('btn-special', () => game.triggerSpecialSkill());
+bindInstantTap('btn-sp-tackle', () => game.triggerSpecialSkill('tackle'));
+bindInstantTap('btn-sp-tongueHook', () => game.triggerSpecialSkill('tongueHook'));
+bindInstantTap('btn-sp-sunBeam', () => game.triggerSpecialSkill('sunBeam'));
+bindInstantTap('btn-sp-moltStealth', () => game.triggerSpecialSkill('moltStealth'));
 bindInstantTap('btn-potion', () => game.triggerPotion());
 bindInstantTap('btn-scale-upgrade', () => game.triggerScaleUpgrade());
 bindInstantTap('btn-pause', () => game.togglePause());
@@ -485,7 +472,7 @@ $('btn-respawn').addEventListener('click', () => game.respawnAtLastShrine());
 $('btn-gameover-title').addEventListener('click', () => game.returnToTitle());
 
 // ============================================================
-// PC向けキーボード操作（WASD・Space・1-3・F/4・Tab/C・Q・E・P）
+// PC向けキーボード操作（WASD・Space・1-3・4-7/F/G/C/V・Q・E・P）
 // ============================================================
 const keys = new Set();
 
@@ -534,8 +521,10 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit1' || e.code === 'KeyJ') game.triggerTailWhip();
   else if (e.code === 'Digit2' || e.code === 'KeyK') game.triggerSunBask();
   else if (e.code === 'Digit3' || e.code === 'KeyL') game.triggerTailDrop();
-  else if (e.code === 'KeyF' || e.code === 'Digit4') game.triggerSpecialSkill();
-  else if (e.code === 'Tab' || e.code === 'KeyC') { e.preventDefault(); game.cycleSpecialSkill(); }
+  else if (e.code === 'Digit4' || e.code === 'KeyF') game.triggerSpecialSkill('tackle');
+  else if (e.code === 'Digit5' || e.code === 'KeyG') game.triggerSpecialSkill('tongueHook');
+  else if (e.code === 'Digit6' || e.code === 'KeyC') game.triggerSpecialSkill('sunBeam');
+  else if (e.code === 'Digit7' || e.code === 'KeyV') game.triggerSpecialSkill('moltStealth');
   else if (e.code === 'KeyQ' || e.code === 'KeyR') game.triggerPotion();
   else if (e.code === 'KeyE') game.triggerScaleUpgrade();
 });

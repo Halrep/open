@@ -25,6 +25,8 @@ import {
   buildTargetRing,
   buildCompassArrow,
   buildAmbientMote,
+  buildSunCrystal,
+  buildCursedCrystal,
   disposeObject,
   makeBox,
 } from '../voxels.js';
@@ -184,6 +186,7 @@ export class KanahebiGame {
       tailDropCd: 0,
       tailRegrow: 0,
       specialCd: 0,
+      specialCds: { tackle: 0, tongueHook: 0, sunBeam: 0, moltStealth: 0 },
       tackleActive: 0,
       moltStealth: 0,
       hiddenBreak: 0,
@@ -212,6 +215,7 @@ export class KanahebiGame {
     this.drops = [];
     this.effects = [];
     this.hazards = [];
+    this.bossCrystals = [];
     this.activeDecoy = null;
     this.moltHusk = null;
     this.bossIntroShown = false;
@@ -299,11 +303,18 @@ export class KanahebiGame {
       sunBaskCdLeft: 0,
       tailDropCdLeft: 0,
       specialCdLeft: 0,
+      specialCds: {
+        tackle: { ratio: 0, left: 0 },
+        tongueHook: { ratio: 0, left: 0 },
+        sunBeam: { ratio: 0, left: 0 },
+        moltStealth: { ratio: 0, left: 0 },
+      },
       unlockedSkills: [],
       skillLevels: { tackle: 0, tongueHook: 0, sunBeam: 0, moltStealth: 0 },
       activeSkill: null,
       crests: [],
       world2Crests: [],
+      healedShrines: [],
       dungeonProgress: createEmptyDungeonProgress(),
       mapMode: 'overworld',
       currentDungeonId: null,
@@ -436,6 +447,7 @@ export class KanahebiGame {
       disposeObject(h.mesh);
     }
     this.hazards = [];
+    this.clearBossCrystals();
 
     if (this.activeDecoy) {
       this.dynamicRoot.remove(this.activeDecoy.mesh);
@@ -448,6 +460,59 @@ export class KanahebiGame {
       this.moltHusk = null;
     }
     this.grappleState = null;
+  }
+
+  resetTimers() {
+    Object.keys(this.timers).forEach((k) => {
+      if (k === 'specialCds') {
+        this.timers.specialCds = { tackle: 0, tongueHook: 0, sunBeam: 0, moltStealth: 0 };
+      } else {
+        this.timers[k] = 0;
+      }
+    });
+    this.timers.worldHazardCd = 4.0;
+    this.timers.windGustCd = 5.5;
+  }
+
+  spawnBossCrystal(x, z, opts = {}) {
+    const cursed = !!opts.cursed;
+    const built = cursed ? buildCursedCrystal() : buildSunCrystal();
+    if (!cursed && built.mat) {
+      built.mat.color.setHex(0xa855f7);
+      built.mat.emissive.setHex(0x6b21a8);
+      built.mat.emissiveIntensity = 1.0;
+    }
+    built.root.position.set(x, 0, z);
+    this.dynamicRoot.add(built.root);
+    const cr = {
+      x,
+      z,
+      radius: 0.95,
+      cursed,
+      root: built.root,
+      gem: built.gem,
+      phase: Math.random() * Math.PI * 2,
+    };
+    this.bossCrystals.push(cr);
+    this.spawnSlashEffect(2.4, cursed ? 0xf43f5e : 0xa855f7, x, z);
+    return cr;
+  }
+
+  clearBossCrystals() {
+    for (const cr of this.bossCrystals || []) {
+      this.dynamicRoot.remove(cr.root);
+      disposeObject(cr.root);
+    }
+    this.bossCrystals = [];
+  }
+
+  updateBossCrystals(dt) {
+    for (const cr of this.bossCrystals || []) {
+      if (cr.gem) {
+        cr.gem.rotation.y += dt * 2.4;
+        cr.gem.position.y = (cr.cursed ? 1.35 : 1.25) + Math.sin(this.animClock * 4 + cr.phase) * 0.16;
+      }
+    }
   }
 
   populateTitleCreatures() {
@@ -600,9 +665,7 @@ export class KanahebiGame {
     this.playerY = 0;
     this.playerFacing = 0.4;
     this.moveInput = { x: 0, z: 0 };
-    Object.keys(this.timers).forEach((k) => { this.timers[k] = 0; });
-    this.timers.worldHazardCd = 4.0;
-    this.timers.windGustCd = 5.5;
+    this.resetTimers();
 
     this.playerRig.visual.visible = true;
     this.playerRig.setOpacity(1, null);
@@ -648,6 +711,7 @@ export class KanahebiGame {
       activeSkill: this.state.activeSkill,
       crests: [...this.state.crests],
       world2Crests: [...this.state.world2Crests],
+      healedShrines: [...(this.state.healedShrines || [])],
       worldId: this.currentWorldId,
       world2Unlocked: !!this.state.world2Unlocked,
       world2FinalBossDefeated: !!this.state.world2FinalBossDefeated,
@@ -722,6 +786,7 @@ export class KanahebiGame {
       : (this.state.unlockedSkills[0] || null);
     this.state.crests = [...data.crests];
     this.state.world2Crests = Array.isArray(data.world2Crests) ? [...data.world2Crests] : [];
+    this.state.healedShrines = Array.isArray(data.healedShrines) ? [...data.healedShrines] : [];
     this.state.world2Unlocked = !!(data.world2Unlocked || data.finalBossDefeated);
     this.state.world2FinalBossDefeated = !!data.world2FinalBossDefeated;
     this.state.dungeonProgress = data.dungeonProgress;
@@ -729,9 +794,7 @@ export class KanahebiGame {
     this.state.finalBossDefeated = !!data.finalBossDefeated;
     this.state.evolution = GAME_CONFIG.evolutionStage(this.state.level);
 
-    Object.keys(this.timers).forEach((k) => { this.timers[k] = 0; });
-    this.timers.worldHazardCd = 4.0;
-    this.timers.windGustCd = 5.5;
+    this.resetTimers();
     this.bossIntroShown = false;
     this.finalBossSpawned = false;
     this.moveInput = { x: 0, z: 0 };
@@ -783,9 +846,7 @@ export class KanahebiGame {
     const sh = this.state.lastShrine || { worldId: 'world1', mode: 'overworld', x: -12, z: 22, label: '草むらの祠' };
     this.clearDungeonScene();
     this.clearDynamicEntities();
-    Object.keys(this.timers).forEach((k) => { this.timers[k] = 0; });
-    this.timers.worldHazardCd = 4.0;
-    this.timers.windGustCd = 5.5;
+    this.resetTimers();
     this.moveInput = { x: 0, z: 0 };
 
     this.state.hp = this.state.maxHP;
@@ -1211,13 +1272,15 @@ export class KanahebiGame {
       bossAttackCount: 0,
       bossPhase: 1,
       bossTimer: 0,
-      airborne: false,
-      highAltitude: false,
+      airborne: kind === 'bossGreatSpider' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || (kind === 'bossTwinCrow' && opts.twinRole === 'hover'),
+      highAltitude: kind === 'bossGiantToad' || kind === 'bossEagleGeneral',
       burrowed: false,
-      armorActive: kind === 'antCaptain' || kind === 'giantMantis' || kind === 'giantRiverCrab',
-      requiresLv2Tackle: kind === 'giantRiverCrab',
-      requiresLv2Beam: false,
-      darkBarrier: false,
+      armorActive: kind === 'antCaptain' || kind === 'giantMantis' || kind === 'giantRiverCrab'
+        || kind === 'bossQueenAnt' || kind === 'bossCrowKing' || kind === 'bossHornetQueen' || kind === 'bossKiteKing',
+      requiresLv2Tackle: kind === 'giantRiverCrab' || kind === 'bossHornetQueen' || kind === 'bossKiteKing',
+      requiresLv2Beam: kind === 'bossGoldenSnake',
+      darkBarrier: kind === 'bossGoldenSnake',
+      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
       darkBarrierTimer: 0,
       novaCd: 11.0,
       twinRole: opts.twinRole || 'swoop',
@@ -1352,10 +1415,11 @@ export class KanahebiGame {
     this.selectSpecialSkill(this.state.unlockedSkills[next]);
   }
 
-  triggerSpecialSkill() {
-    if (this.phase !== 'playing' || !this.state.activeSkill) return;
+  triggerSpecialSkill(skillId = null) {
+    const sid = skillId || this.state.activeSkill;
+    if (this.phase !== 'playing' || !sid) return;
     if (this.extensions.skills) {
-      this.extensions.skills.triggerSpecialSkill(this);
+      this.extensions.skills.triggerSpecialSkill(this, sid);
     }
   }
 
@@ -1630,6 +1694,7 @@ export class KanahebiGame {
         this.extensions.dungeonEngine.updateDungeonRoom(this, dt);
       }
       this.updateTailDecoy(dt);
+      this.updateBossCrystals(dt);
       this.updateCreatures(dt);
       this.updateHazards(dt);
       this.updateDrops(dt);
@@ -1688,9 +1753,21 @@ export class KanahebiGame {
     t.tailWhipCd = Math.max(0, t.tailWhipCd - dt);
     t.sunBaskCd = Math.max(0, t.sunBaskCd - dt * sunCdMult);
     t.tailDropCd = Math.max(0, t.tailDropCd - dt);
-    t.specialCd = Math.max(0, t.specialCd - dt * (this.state.activeSkill === 'sunBeam' && sunlit ? 1.5 : 1.0));
+    if (!t.specialCds) t.specialCds = { tackle: 0, tongueHook: 0, sunBeam: 0, moltStealth: 0 };
+    if (!this.state.specialCds) this.state.specialCds = {};
 
     const cf = this.cooldownFactor;
+    for (const sid of SPECIAL_SKILL_ORDER) {
+      const sk = SPECIAL_SKILLS[sid];
+      const rate = (sid === 'sunBeam' && sunlit) ? 1.5 : 1.0;
+      t.specialCds[sid] = Math.max(0, (t.specialCds[sid] || 0) - dt * rate);
+      const maxCd = Math.max(0.1, (sk?.cooldown || 5) * cf);
+      this.state.specialCds[sid] = {
+        ratio: Math.min(1, t.specialCds[sid] / maxCd),
+        left: Math.ceil(t.specialCds[sid]),
+      };
+    }
+
     this.state.dodgeCdRatio = Math.min(1, t.dodgeCd / (GAME_CONFIG.dodgeCooldown * cf));
     this.state.tailWhipCdRatio = Math.min(1, t.tailWhipCd / (GAME_CONFIG.tailWhipCooldown * cf));
     this.state.sunBaskCdRatio = Math.min(1, t.sunBaskCd / (GAME_CONFIG.sunBaskCooldown * cf));
@@ -1700,11 +1777,13 @@ export class KanahebiGame {
     this.state.sunBaskCdLeft = Math.ceil(t.sunBaskCd);
     this.state.tailDropCdLeft = Math.ceil(t.tailDropCd);
 
-    const activeSk = this.state.activeSkill ? SPECIAL_SKILLS[this.state.activeSkill] : null;
-    if (activeSk) {
-      this.state.specialCdRatio = Math.min(1, t.specialCd / (activeSk.cooldown * cf));
-      this.state.specialCdLeft = Math.ceil(t.specialCd);
+    const activeSid = this.state.activeSkill;
+    if (activeSid && this.state.specialCds[activeSid]) {
+      t.specialCd = t.specialCds[activeSid];
+      this.state.specialCdRatio = this.state.specialCds[activeSid].ratio;
+      this.state.specialCdLeft = this.state.specialCds[activeSid].left;
     } else {
+      t.specialCd = 0;
       this.state.specialCdRatio = 0;
       this.state.specialCdLeft = 0;
     }
@@ -1757,7 +1836,8 @@ export class KanahebiGame {
       this.playerRig.setOpacity(1, null);
     }
 
-    // セーブの祠（近づくと全回復＋自動セーブ）
+    // セーブの祠（各祠につき初回のみHP30%回復、2回目以降はセーブ＆復活地点登録のみ）
+    if (!Array.isArray(this.state.healedShrines)) this.state.healedShrines = [];
     for (const sh of this.saveShrines) {
       if (sh.crystal) {
         sh.crystal.rotation.y += dt * 1.4;
@@ -1765,11 +1845,19 @@ export class KanahebiGame {
       }
       const dist = Math.hypot(this.playerPos.x - sh.x, this.playerPos.z - sh.z);
       if (dist <= sh.radius && this.timers.shrineCooldown <= 0) {
-        const changed = this.activeShrineId !== sh.id || this.state.hp < this.state.maxHP;
+        const canFirstHeal = !this.state.healedShrines.includes(sh.id) && this.state.hp < this.state.maxHP;
+        const changed = this.activeShrineId !== sh.id || canFirstHeal;
         if (changed) {
           this.activeShrineId = sh.id;
           this.timers.shrineCooldown = 5.0;
-          this.state.hp = this.state.maxHP;
+          let healed = 0;
+          if (canFirstHeal) {
+            this.state.healedShrines.push(sh.id);
+            const healAmt = Math.max(15, Math.floor(this.state.maxHP * 0.30));
+            const before = this.state.hp;
+            this.state.hp = Math.min(this.state.maxHP, this.state.hp + healAmt);
+            healed = this.state.hp - before;
+          }
           this.state.lastShrine = {
             worldId: this.currentWorldId,
             mode: this.mapMode,
@@ -1785,8 +1873,13 @@ export class KanahebiGame {
           this.saveAuto();
           soundEngine.play('shrine');
           this.spawnSlashEffect(3.0, 0x38bdf8, sh.x, sh.z);
-          this.emitFloatingText(`💾 ${sh.label} セーブ＆全回復！`, sh.x, 2.3, sh.z, '#7dd3fc', true);
-          this.callbacks.onBanner(`🪨 ${sh.label} でセーブ＆HP全回復しました`);
+          if (healed > 0) {
+            this.emitFloatingText(`💾 ${sh.label} セーブ＆初回HP+${healed}！`, sh.x, 2.3, sh.z, '#7dd3fc', true);
+            this.callbacks.onBanner(`🪨 ${sh.label} でセーブ！（初回ボーナス HP30%回復）`);
+          } else {
+            this.emitFloatingText(`💾 ${sh.label} セーブ＆復活地点登録`, sh.x, 2.3, sh.z, '#7dd3fc', true);
+            this.callbacks.onBanner(`🪨 ${sh.label} でセーブ＆復活地点を登録しました`);
+          }
         }
       }
     }
@@ -2049,8 +2142,25 @@ export class KanahebiGame {
         const c = this.creatures[i];
         if (c.spec.isPrey || c.burrowed) continue;
         if (Math.hypot(c.x - husk.x, c.z - husk.z) <= rad + c.spec.radius) {
-          c.stunTimer = Math.max(c.stunTimer, c.spec.isBoss ? 1.8 : 2.8);
-          const res = this.applyDamageToCreature(c, dmg, 12.0, { ignoreBackstab: true });
+          let brokeShield = false;
+          if (c.spec.isBoss && (c.darkBarrier || c.armorActive || c.gimmickShield)) {
+            c.darkBarrier = false;
+            c.armorActive = false;
+            c.gimmickShield = false;
+            c.bossTimer = 0;
+            brokeShield = true;
+            this.emitFloatingText('💥 抜け殻爆発でブレイク！', c.x, 3.4, c.z, '#fde047', true);
+            this.callbacks.onBanner('💥 抜け殻爆発でボスの守りを吹き飛ばしブレイク！');
+          }
+          c.stunTimer = Math.max(c.stunTimer, c.spec.isBoss ? (brokeShield ? 4.5 : 2.5) : 2.8);
+          const res = this.applyDamageToCreature(c, dmg, 12.0, {
+            ignoreBackstab: true,
+            breakGimmick: true,
+            isSunBeam: true,
+            sunBeamLv: 2,
+            isTackle: true,
+            tackleLv: 2,
+          });
           if (res.defeated) {
             this.creatures.splice(i, 1);
             this.handleCreatureDefeated(c);
@@ -2296,6 +2406,31 @@ export class KanahebiGame {
       c.rig.body.visible = true;
     }
 
+    // ワールド最終ボス（第1形態・鎧展開中）：急降下をアリーナの石柱へ誘導すると激突して鎧粉砕＆ブレイク！
+    if (c.spec.isFinalBoss && c.bossPhase === 1 && c.armorActive && this.mapMode === 'overworld' && this.overworld?.bossArenaCenter) {
+      const bc = this.overworld.bossArenaCenter;
+      const hitPillar = this.obstacles.find((obs) => {
+        const fromCenter = Math.hypot(obs.x - bc.x, obs.z - bc.z);
+        if (fromCenter > 12.0 || fromCenter < 7.5) return false;
+        return Math.hypot(c.x - obs.x, c.z - obs.z) <= 2.35 || Math.hypot(sx - obs.x, sz - obs.z) <= 2.25;
+      });
+      if (hitPillar) {
+        c.armorActive = false;
+        c.bossTimer = 0;
+        c.stunTimer = 6.0;
+        const crashDmg = Math.max(180, Math.round(this.effectiveAttack * 2.5));
+        c.hp = Math.max(1, c.hp - crashDmg);
+        c.rig.setHP(c.hp / c.maxHP);
+        soundEngine.play('shatter');
+        this.spawnSlashEffect(5.2, 0xfacc15, hitPillar.x, hitPillar.z);
+        this.spawnVoxelBurst(hitPillar.x, hitPillar.z, 0xfacc15, 18);
+        this.cameraShake = 0.55;
+        this.emitFloatingText(`💥 石柱激突！-${crashDmg} ブレイク！`, c.x, 4.0, c.z, '#fde047', true);
+        this.callbacks.onBanner('💥 ボスが石柱に激突して鎧が砕けた！今だ総攻撃！');
+        return;
+      }
+    }
+
     this.spawnSlashEffect(r, 0xef4444, sx, sz);
     this.cameraShake = Math.max(this.cameraShake, c.spec.isBoss ? 0.45 : 0.25);
 
@@ -2329,14 +2464,16 @@ export class KanahebiGame {
       c.rig.armorMesh.visible = !!c.armorActive;
     }
     if (c.rig.darkBarrierMesh) {
-      c.rig.darkBarrierMesh.visible = !!c.darkBarrier;
-      if (c.darkBarrier) {
-        c.rig.darkBarrierMesh.rotation.y = this.animClock * 1.8;
+      const showBarrier = !!(c.darkBarrier || c.gimmickShield);
+      c.rig.darkBarrierMesh.visible = showBarrier;
+      if (showBarrier) {
+        c.rig.darkBarrierMesh.rotation.y = this.animClock * (c.darkBarrier ? 1.8 : 1.15);
       }
     }
     if (c.rig.hookRingMesh) {
-      c.rig.hookRingMesh.visible = !!c.airborne;
-      if (c.airborne) {
+      const crystalLocked = c.spec.isFinalBoss && (this.bossCrystals?.length || 0) > 0;
+      c.rig.hookRingMesh.visible = !!c.airborne && !crystalLocked;
+      if (c.rig.hookRingMesh.visible) {
         c.rig.hookRingMesh.quaternion.copy(this.camera.quaternion);
         const p = 1 + Math.sin(this.animClock * 9) * 0.14;
         c.rig.hookRingMesh.scale.set(p, p, 1);
@@ -2384,6 +2521,36 @@ export class KanahebiGame {
       return { hit: false, crit: false, backstab: false, defeated: false };
     }
 
+    // ダンジョンボス＆ワールド最終ボスは、展開中の守りに対して通常攻撃を完全無効化（ゴリ押し不可！）
+    const isMajorBoss = c.spec.isBoss && !c.spec.isMidBoss;
+    if (isMajorBoss) {
+      if (c.darkBarrier && (!opts.isSunBeam || (c.requiresLv2Beam && (opts.sunBeamLv || 1) < 2) || (c.spec.kind === 'bossGoldenSnake' && (this.bossCrystals?.length || 0) > 0))) {
+        soundEngine.play('switchFail');
+        const msg = c.spec.kind === 'bossGoldenSnake' && (this.bossCrystals?.length || 0) > 0
+          ? '🛡 無効！先に呪い水晶を破壊！'
+          : (c.requiresLv2Beam ? '🛡 無効！真・太陽ビーム(Lv.2)！' : '🛡 無効！太陽ビームで砕け！');
+        this.emitFloatingText(msg, c.x, 3.4, c.z, '#d8b4fe', false);
+        return { hit: false, crit: false, backstab: false, defeated: false };
+      }
+      if (c.armorActive && (!opts.isTackle || (c.requiresLv2Tackle && (opts.tackleLv || 1) < 2))) {
+        soundEngine.play('switchFail');
+        const msg = c.requiresLv2Tackle
+          ? '🛡 無効！真・タックル(Lv.2)かギミック！'
+          : '🛡 無効！タックルかギミックで砕け！';
+        this.emitFloatingText(msg, c.x, 3.4, c.z, '#fbbf24', false);
+        return { hit: false, crit: false, backstab: false, defeated: false };
+      }
+      if (c.gimmickShield && !opts.breakGimmick) {
+        soundEngine.play('switchFail');
+        let msg = '🛡 無効！技で崩せ！';
+        if (c.spec.kind === 'bossBlueSnake') msg = '🛡 無効！太陽ビームで溶かせ！';
+        else if (c.spec.kind === 'bossTwinCrow') msg = '🛡 影リンク無効！フックか脱皮！';
+        else if (c.spec.kind === 'bossGiantToad' || c.spec.kind === 'bossEagleGeneral') msg = '🛡 無効！真・舌フック(Lv.2)！';
+        this.emitFloatingText(msg, c.x, 3.4, c.z, '#cbd5e1', false);
+        return { hit: false, crit: false, backstab: false, defeated: false };
+      }
+    }
+
     let mult = 1.0;
     const isBackstab = !opts.ignoreBackstab && isBackstabHit(c, this.playerPos);
     if (isBackstab) mult *= GAME_CONFIG.backstabMultiplier;
@@ -2392,7 +2559,7 @@ export class KanahebiGame {
     const isCrit = Math.random() < (this.critChance + (opts.bonusCrit || 0));
     if (isCrit) mult *= 1.9;
 
-    // ガード・装甲・闇バリア判定（Lv.2要件含む）
+    // 中ボス等の軽減ガード判定
     let guarded = false;
     if (c.darkBarrier && (!opts.isSunBeam || (c.requiresLv2Beam && (opts.sunBeamLv || 1) < 2))) {
       mult *= 0.15;
@@ -2416,7 +2583,12 @@ export class KanahebiGame {
     if (c.spec.damageReduction > 0) {
       mult *= (1 - c.spec.damageReduction);
     }
-    if (c.stunTimer > 0) mult *= 1.35;
+    const isBreakHit = isMajorBoss && c.stunTimer > 0;
+    if (isBreakHit) {
+      mult *= 1.85;
+    } else if (c.stunTimer > 0) {
+      mult *= 1.35;
+    }
 
     const damage = Math.max(1, Math.floor(rawDmg * mult * (0.90 + Math.random() * 0.20)));
     c.hp -= damage;
@@ -2443,13 +2615,14 @@ export class KanahebiGame {
     let label = `${damage}`;
     let color = '#ffffff';
     if (guarded) { label = `🛡 ${damage}`; color = '#cbd5e1'; }
+    else if (isBreakHit) { label = `💥 ブレイク ${damage}!`; color = '#fde047'; }
     else if (opts.fromShadow) { label = `🌑 ${damage}!`; color = '#c084fc'; }
     else if (isBackstab) { label = `背後 ${damage}!`; color = '#fde047'; }
     else if (isCrit) { label = `💥 ${damage}!`; color = '#facc15'; }
 
-    this.emitFloatingText(label, c.x, c.spec.isBoss ? 3.2 : 1.4, c.z, color, isCrit || isBackstab || opts.fromShadow);
-    soundEngine.play(isBackstab || opts.fromShadow ? 'backstab' : (isCrit ? 'critHit' : 'hitEnemy'));
-    this.cameraShake = Math.max(this.cameraShake, isCrit || isBackstab ? 0.24 : 0.10);
+    this.emitFloatingText(label, c.x, c.spec.isBoss ? 3.2 : 1.4, c.z, color, isBreakHit || isCrit || isBackstab || opts.fromShadow);
+    soundEngine.play(isBackstab || opts.fromShadow ? 'backstab' : (isBreakHit || isCrit ? 'critHit' : 'hitEnemy'));
+    this.cameraShake = Math.max(this.cameraShake, isBreakHit || isCrit || isBackstab ? 0.24 : 0.10);
 
     return { hit: true, crit: isCrit, backstab: isBackstab, defeated: c.hp <= 0 };
   }
@@ -2609,6 +2782,7 @@ export class KanahebiGame {
       disposeObject(h.mesh);
     }
     this.hazards = [];
+    this.clearBossCrystals();
   }
 
   finalizeVictory() {
