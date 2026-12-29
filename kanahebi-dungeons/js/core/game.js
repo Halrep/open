@@ -928,8 +928,9 @@ export class KanahebiGame {
     this.timers.transitionLock = 0.6;
     if (this.callbacks.onFade) this.callbacks.onFade(true);
     soundEngine.play('doorOpen');
+    const spawnZ = Number((5.0 * (GAME_CONFIG.dungeonRoomScale || 1)).toFixed(2));
     setTimeout(() => {
-      this.enterDungeonRoomImmediate(dungeonId, 0, 0, 5.0);
+      this.enterDungeonRoomImmediate(dungeonId, 0, 0, spawnZ);
       this.saveAuto();
       if (this.callbacks.onFade) this.callbacks.onFade(false);
     }, 180);
@@ -939,11 +940,13 @@ export class KanahebiGame {
     if (!this.extensions.dungeonEngine || !this.currentDungeonId || this.timers.transitionLock > 0) return;
     this.timers.transitionLock = 0.45;
     if (this.callbacks.onFade) this.callbacks.onFade(true);
+    const hw = GAME_CONFIG.dungeonRoomHalfW;
+    const hd = GAME_CONFIG.dungeonRoomHalfD;
     const spawnMap = {
-      S: { x: 0, z: 6.2, facing: 0 },
-      N: { x: 0, z: -6.2, facing: Math.PI },
-      E: { x: 8.2, z: 0, facing: Math.PI / 2 },
-      W: { x: -8.2, z: 0, facing: -Math.PI / 2 },
+      S: { x: 0, z: hd - 2.8, facing: 0 },
+      N: { x: 0, z: -(hd - 2.8), facing: Math.PI },
+      E: { x: hw - 2.8, z: 0, facing: Math.PI / 2 },
+      W: { x: -(hw - 2.8), z: 0, facing: -Math.PI / 2 },
     };
     const sp = spawnMap[fromDir] || spawnMap.S;
     soundEngine.play('doorOpen');
@@ -2097,8 +2100,9 @@ export class KanahebiGame {
   }
 
   spawnHazard(x, z, radius, delay, damage, colorHex = 0xa855f7, opts = {}) {
-    const hx = this.clampWorld(x);
-    const hz = this.clampWorld(z);
+    const clamped = this.clampBounds(x, z, 0.9);
+    const hx = clamped.x;
+    const hz = clamped.z;
     const mesh = buildTelegraphRing(radius, colorHex);
     mesh.position.set(hx, 0.07, hz);
     this.dynamicRoot.add(mesh);
@@ -2852,6 +2856,8 @@ export class KanahebiGame {
   applyAtmosphereImmediate(area) {
     this.scene.background.setHex(area.skyColor);
     this.scene.fog.color.setHex(area.fogColor);
+    this.scene.fog.near = this.mapMode === 'dungeon' ? 38 : 28;
+    this.scene.fog.far = this.mapMode === 'dungeon' ? 88 : 62;
     this.sunLight.color.setHex(area.sunColor);
     this.sunLight.intensity = area.sunIntensity;
     this.targetSkyColor.setHex(area.skyColor);
@@ -3071,10 +3077,14 @@ export class KanahebiGame {
   updateCameraImmediate() {
     if (this.mapMode === 'dungeon') {
       const off = GAME_CONFIG.dungeonCameraOffset;
-      this.camera.position.set(off.x, off.y, off.z);
-      this.camera.lookAt(0, 0.2, 0.2);
-      this.sunLight.position.set(10, 28, 12);
-      this.sunLight.target.position.set(0, 0, 0);
+      const fx = Math.max(-6.5, Math.min(6.5, this.playerPos.x * 0.62));
+      const fz = Math.max(-5.5, Math.min(5.5, this.playerPos.z * 0.62));
+      const lx = fx * 0.92;
+      const lz = fz * 0.92;
+      this.camera.position.set(fx + off.x, off.y, fz + off.z);
+      this.camera.lookAt(lx, 0.25, lz);
+      this.sunLight.position.set(lx + 12, 28, lz + 12);
+      this.sunLight.target.position.set(lx, 0, lz);
     } else {
       const off = GAME_CONFIG.cameraOffset;
       this.camera.position.set(this.playerPos.x + off.x, off.y, this.playerPos.z + off.z);
@@ -3092,11 +3102,13 @@ export class KanahebiGame {
     let lz;
     if (this.mapMode === 'dungeon') {
       const off = GAME_CONFIG.dungeonCameraOffset;
-      tx = this.playerPos.x * 0.18 + off.x;
+      const fx = Math.max(-6.5, Math.min(6.5, this.playerPos.x * 0.62));
+      const fz = Math.max(-5.5, Math.min(5.5, this.playerPos.z * 0.62));
+      tx = fx + off.x;
       ty = off.y;
-      tz = this.playerPos.z * 0.18 + off.z;
-      lx = this.playerPos.x * 0.12;
-      lz = this.playerPos.z * 0.12;
+      tz = fz + off.z;
+      lx = fx * 0.92;
+      lz = fz * 0.92;
     } else {
       const off = GAME_CONFIG.cameraOffset;
       tx = this.playerPos.x + off.x;

@@ -73,6 +73,13 @@ export function buildRoom(game, dungeonId, roomIndex) {
   const prog = game.state.dungeonProgress[dungeonId];
   const hw = GAME_CONFIG.dungeonRoomHalfW;
   const hd = GAME_CONFIG.dungeonRoomHalfD;
+  const S = GAME_CONFIG.dungeonRoomScale || 1;
+  const sx = (v) => v * S;
+  const sz = (v) => v * S;
+  const mapMinX = (v) => (v <= -10.5 ? -hw : v * S);
+  const mapMaxX = (v) => (v >= 10.5 ? hw : v * S);
+  const mapMinZ = (v) => (v <= -8.5 ? -hd : v * S);
+  const mapMaxZ = (v) => (v >= 8.5 ? hd : v * S);
   const root = new THREE.Group();
 
   const ctx = {
@@ -130,16 +137,16 @@ export function buildRoom(game, dungeonId, roomIndex) {
     }
   }
 
-  // 外壁（北・東・西＋南の低い縁で見通し確保）
+  // 外壁（圧迫感を減らすため低め・南はさらに低くして見通し確保）
   const wMat = dungeon.wallHex;
-  const northWall = makeBox(hw * 2 + 1.2, 2.5, 0.9, wMat);
-  northWall.position.set(0, 1.25, -hd - 0.35);
-  const westWall = makeBox(0.9, 2.2, hd * 2 + 1.2, wMat);
-  westWall.position.set(-hw - 0.35, 1.1, 0);
-  const eastWall = makeBox(0.9, 2.2, hd * 2 + 1.2, wMat);
-  eastWall.position.set(hw + 0.35, 1.1, 0);
-  const southLip = makeBox(hw * 2 + 1.2, 0.45, 0.6, wMat);
-  southLip.position.set(0, 0.22, hd + 0.25);
+  const northWall = makeBox(hw * 2 + 1.2, 1.9, 0.85, wMat);
+  northWall.position.set(0, 0.95, -hd - 0.35);
+  const westWall = makeBox(0.85, 1.45, hd * 2 + 1.2, wMat);
+  westWall.position.set(-hw - 0.35, 0.725, 0);
+  const eastWall = makeBox(0.85, 1.45, hd * 2 + 1.2, wMat);
+  eastWall.position.set(hw + 0.35, 0.725, 0);
+  const southLip = makeBox(hw * 2 + 1.2, 0.28, 0.55, wMat);
+  southLip.position.set(0, 0.14, hd + 0.25);
   root.add(northWall, westWall, eastWall, southLip);
 
   // 扉
@@ -154,104 +161,144 @@ export function buildRoom(game, dungeonId, roomIndex) {
 
   // 穴・溶岩の割れ目
   for (const ch of room.chasms || []) {
-    const cw = ch.maxX - ch.minX;
-    const cd = ch.maxZ - ch.minZ;
+    const minX = mapMinX(ch.minX);
+    const maxX = mapMaxX(ch.maxX);
+    const minZ = mapMinZ(ch.minZ);
+    const maxZ = mapMaxZ(ch.maxZ);
+    const cw = maxX - minX;
+    const cd = maxZ - minZ;
     const color = ch.kind === 'lava' ? 0xea580c : 0x09090b;
     const emit = ch.kind === 'lava' ? 0xc2410c : 0x000000;
     const mesh = makeBox(cw, 0.14, cd, color, { emissive: emit, emissiveIntensity: ch.kind === 'lava' ? 1.1 : 0, castShadow: false });
-    mesh.position.set((ch.minX + ch.maxX) * 0.5, -0.02, (ch.minZ + ch.maxZ) * 0.5);
+    mesh.position.set((minX + maxX) * 0.5, -0.02, (minZ + maxZ) * 0.5);
     root.add(mesh);
-    ctx.aabbObstacles.push({ kind: 'chasm', minX: ch.minX, maxX: ch.maxX, minZ: ch.minZ, maxZ: ch.maxZ, active: true });
+    ctx.aabbObstacles.push({ kind: 'chasm', minX, maxX, minZ, maxZ, active: true });
   }
 
   // 固定壁（扉の両脇など）
   for (const sw of room.solidWalls || []) {
-    const ww = sw.maxX - sw.minX;
-    const wd = sw.maxZ - sw.minZ;
-    const mesh = makeBox(ww, 2.35, wd, dungeon.wallHex);
-    mesh.position.set((sw.minX + sw.maxX) * 0.5, 1.18, (sw.minZ + sw.maxZ) * 0.5);
+    const minX = mapMinX(sw.minX);
+    const maxX = mapMaxX(sw.maxX);
+    const minZ = mapMinZ(sw.minZ);
+    const maxZ = mapMaxZ(sw.maxZ);
+    const ww = maxX - minX;
+    const wd = maxZ - minZ;
+    const mesh = makeBox(ww, 1.9, wd, dungeon.wallHex);
+    mesh.position.set((minX + maxX) * 0.5, 0.95, (minZ + maxZ) * 0.5);
     root.add(mesh);
-    ctx.aabbObstacles.push({ kind: 'wall', minX: sw.minX, maxX: sw.maxX, minZ: sw.minZ, maxZ: sw.maxZ, active: true });
+    ctx.aabbObstacles.push({ kind: 'wall', minX, maxX, minZ, maxZ, active: true });
   }
 
   // 隠れ場所
   for (const h of room.hidingSpots || []) {
+    const hx = sx(h.x);
+    const hz = sz(h.z);
     const mesh = h.type === 'tallGrass'
       ? buildTallGrassHide()
       : (h.type === 'hollowLog' ? buildHollowLogHide() : buildRockCreviceHide());
-    mesh.position.set(h.x, 0, h.z);
+    mesh.position.set(hx, 0, hz);
     root.add(mesh);
-    ctx.hidingSpots.push({ ...h, mesh });
+    ctx.hidingSpots.push({ ...h, x: hx, z: hz, mesh });
   }
 
   // 太陽タイル
   for (const st of room.sunTiles || []) {
+    const stx = sx(st.x);
+    const stz = sz(st.z);
     const mesh = buildSunTile();
-    mesh.position.set(st.x, 0, st.z);
+    mesh.position.set(stx, 0, stz);
     root.add(mesh);
-    ctx.sunTiles.push({ ...st, mesh });
+    ctx.sunTiles.push({ ...st, x: stx, z: stz, mesh });
   }
 
   // 押しブロック＆スイッチ＆やり直し床
   for (const pb of room.pushBlocks || []) {
+    const pbx = sx(pb.x);
+    const pbz = sz(pb.z);
     const mesh = buildPushBlock();
-    mesh.position.set(pb.x, 0, pb.z);
+    mesh.position.set(pbx, 0, pbz);
     root.add(mesh);
-    const aabb = { kind: 'pushBlock', minX: pb.x - 0.8, maxX: pb.x + 0.8, minZ: pb.z - 0.8, maxZ: pb.z + 0.8, active: true };
+    const aabb = { kind: 'pushBlock', minX: pbx - 0.8, maxX: pbx + 0.8, minZ: pbz - 0.8, maxZ: pbz + 0.8, active: true };
     ctx.aabbObstacles.push(aabb);
-    ctx.pushBlocks.push({ ...pb, initX: pb.x, initZ: pb.z, mesh, aabb });
+    ctx.pushBlocks.push({ ...pb, x: pbx, z: pbz, initX: pbx, initZ: pbz, mesh, aabb });
   }
   for (const pp of room.pressurePlates || []) {
+    const ppx = sx(pp.x);
+    const ppz = sz(pp.z);
     const built = buildPressurePlate(ctx.puzzleSolved);
-    built.root.position.set(pp.x, 0, pp.z);
+    built.root.position.set(ppx, 0, ppz);
     root.add(built.root);
-    ctx.pressurePlates.push({ ...pp, active: ctx.puzzleSolved, ...built });
+    ctx.pressurePlates.push({ ...pp, x: ppx, z: ppz, active: ctx.puzzleSolved, ...built });
   }
   for (const fs of room.floorSwitches || []) {
+    const fsx = sx(fs.x);
+    const fsz = sz(fs.z);
     const built = buildPressurePlate(ctx.puzzleSolved);
-    built.root.position.set(fs.x, 0, fs.z);
+    built.root.position.set(fsx, 0, fsz);
     root.add(built.root);
-    ctx.floorSwitches.push({ ...fs, active: ctx.puzzleSolved, timeLeft: 0, ...built });
+    ctx.floorSwitches.push({ ...fs, x: fsx, z: fsz, active: ctx.puzzleSolved, timeLeft: 0, ...built });
   }
   if (room.resetPad) {
+    const rx = sx(room.resetPad.x);
+    const rz = sz(room.resetPad.z);
     const mesh = buildResetPad();
-    mesh.position.set(room.resetPad.x, 0, room.resetPad.z);
+    mesh.position.set(rx, 0, rz);
     root.add(mesh);
-    ctx.resetPad = { ...room.resetPad, mesh, cd: 0 };
+    ctx.resetPad = { ...room.resetPad, x: rx, z: rz, mesh, cd: 0 };
   }
 
   // もろい土壁／鉄岩の壁（突進タックル／真タックルで破壊）
   for (const cw of room.crackedWalls || []) {
     if (prog.brokenWalls.includes(cw.id)) continue;
+    const cwx = sx(cw.x);
+    const cwz = sz(cw.z);
+    const cww = cw.w * S;
+    const cwh = Math.min(2.1, cw.h);
+    const cwd = cw.d * S;
     const mesh = (cw.requiredSkillLevel || 1) >= 2
-      ? buildIronWall(cw.w, cw.h, cw.d)
-      : buildCrackedWall(cw.w, cw.h, cw.d);
-    mesh.position.set(cw.x, 0, cw.z);
+      ? buildIronWall(cww, cwh, cwd)
+      : buildCrackedWall(cww, cwh, cwd);
+    mesh.position.set(cwx, 0, cwz);
     root.add(mesh);
     const aabb = {
       kind: 'crackedWall',
-      minX: cw.x - cw.w * 0.5,
-      maxX: cw.x + cw.w * 0.5,
-      minZ: cw.z - cw.d * 0.5,
-      maxZ: cw.z + cw.d * 0.5,
+      minX: cwx - cww * 0.5,
+      maxX: cwx + cww * 0.5,
+      minZ: cwz - cwd * 0.5,
+      maxZ: cwz + cwd * 0.5,
       active: true,
     };
     ctx.aabbObstacles.push(aabb);
-    ctx.crackedWalls.push({ ...cw, broken: false, mesh, aabb });
+    ctx.crackedWalls.push({ ...cw, x: cwx, z: cwz, w: cww, h: cwh, d: cwd, broken: false, mesh, aabb });
   }
 
   // 転がる岩
   for (const rb of room.rollingBoulders || []) {
+    const rbx = sx(rb.x);
+    const rbz = sz(rb.z);
     const mesh = buildRollingBoulder();
-    mesh.position.set(rb.x, 0.92, rb.z);
+    mesh.position.set(rbx, 0.92, rbz);
     root.add(mesh);
-    ctx.rollingBoulders.push({ ...rb, curX: rb.x, curZ: rb.z, dir: rb.dirX || 1, mesh, knockedCd: 0 });
+    ctx.rollingBoulders.push({
+      ...rb,
+      x: rbx,
+      z: rbz,
+      minX: sx(rb.minX),
+      maxX: sx(rb.maxX),
+      curX: rbx,
+      curZ: rbz,
+      dir: rb.dirX || 1,
+      mesh,
+      knockedCd: 0,
+    });
   }
 
   // 光る苔スイッチ（順番は非表示・試行錯誤型：間違いで赤く発光）
   for (const ms of room.mossSwitches || []) {
+    const msx = sx(ms.x);
+    const msz = sz(ms.z);
     const built = buildMossSwitch(ms.order);
-    built.root.position.set(ms.x, 0, ms.z);
+    built.root.position.set(msx, 0, msz);
     if (ctx.puzzleSolved) {
       built.glowMat.color.setHex(0xa3e635);
       built.glowMat.emissive.setHex(0x65a30d);
@@ -263,6 +310,8 @@ export function buildRoom(game, dungeonId, roomIndex) {
     root.add(built.root);
     ctx.mossSwitches.push({
       ...ms,
+      x: msx,
+      z: msz,
       lit: ctx.puzzleSolved,
       failFlashTimer: 0,
       wasInside: false,
@@ -272,116 +321,151 @@ export function buildRoom(game, dungeonId, roomIndex) {
 
   // フック柱＆遠隔レバー（Lv.2金フック柱対応）
   for (const gp of room.grapplePosts || []) {
+    const gpx = sx(gp.x);
+    const gpz = sz(gp.z);
     const mesh = buildGrapplePost(!!gp.requiresLv2);
-    mesh.position.set(gp.x, 0, gp.z);
+    mesh.position.set(gpx, 0, gpz);
     root.add(mesh);
-    ctx.grapplePosts.push({ ...gp, mesh });
+    ctx.grapplePosts.push({
+      ...gp,
+      x: gpx,
+      z: gpz,
+      landX: gp.landX !== undefined ? gpx + (gp.landX - gp.x) : undefined,
+      landZ: gp.landZ !== undefined ? gpz + (gp.landZ - gp.z) : undefined,
+      mesh,
+    });
   }
   for (const lv of room.remoteLevers || []) {
+    const lvx = sx(lv.x);
+    const lvz = sz(lv.z);
     const flipped = prog.flippedLevers.includes(lv.id);
     const built = buildRemoteLever();
-    built.root.position.set(lv.x, 0, lv.z);
+    built.root.position.set(lvx, 0, lvz);
     if (flipped) {
       built.pivot.rotation.z = -0.45;
       built.knobMat.color.setHex(0x4ade80);
       built.knobMat.emissive.setHex(0x22c55e);
     }
     root.add(built.root);
-    ctx.remoteLevers.push({ ...lv, flipped, ...built });
+    ctx.remoteLevers.push({ ...lv, x: lvx, z: lvz, flipped, ...built });
   }
 
   // 光源・鏡・水晶（通常／呪い）・氷柱（通常／大氷壁）
   for (const em of room.lightEmitters || []) {
+    const emx = sx(em.x);
+    const emz = sz(em.z);
     const mesh = buildLightEmitter();
-    mesh.position.set(em.x, 0, em.z);
+    mesh.position.set(emx, 0, emz);
     root.add(mesh);
-    ctx.obstacles.push({ x: em.x, z: em.z, radius: 0.72 });
-    ctx.lightEmitters.push({ ...em, mesh });
+    ctx.obstacles.push({ x: emx, z: emz, radius: 0.72 });
+    ctx.lightEmitters.push({ ...em, x: emx, z: emz, mesh });
   }
   for (const mr of room.mirrors || []) {
+    const mrx = sx(mr.x);
+    const mrz = sz(mr.z);
     const built = buildMirror();
-    built.root.position.set(mr.x, 0, mr.z);
+    built.root.position.set(mrx, 0, mrz);
     built.stand.rotation.y = mirrorRotationY(mr.dir);
     root.add(built.root);
-    ctx.obstacles.push({ x: mr.x, z: mr.z, radius: 0.75 });
-    ctx.mirrors.push({ ...mr, ...built });
+    ctx.obstacles.push({ x: mrx, z: mrz, radius: 0.75 });
+    ctx.mirrors.push({ ...mr, x: mrx, z: mrz, ...built });
   }
   for (const cr of room.sunCrystals || []) {
+    const crx = sx(cr.x);
+    const crz = sz(cr.z);
     const built = cr.cursed ? buildCursedCrystal() : buildSunCrystal();
-    built.root.position.set(cr.x, 0, cr.z);
+    built.root.position.set(crx, 0, crz);
     if (ctx.puzzleSolved) {
       built.mat.color.setHex(0xfde047);
       built.mat.emissive.setHex(0xfacc15);
     }
     root.add(built.root);
-    ctx.obstacles.push({ x: cr.x, z: cr.z, radius: 0.72 });
-    ctx.sunCrystals.push({ ...cr, lit: ctx.puzzleSolved, ...built });
+    ctx.obstacles.push({ x: crx, z: crz, radius: 0.72 });
+    ctx.sunCrystals.push({ ...cr, x: crx, z: crz, lit: ctx.puzzleSolved, ...built });
   }
   for (const ice of room.icePillars || []) {
     if (prog.meltedIce.includes(ice.id)) continue;
+    const icex = sx(ice.x);
+    const icez = sz(ice.z);
+    const icew = ice.w * S;
+    const iced = ice.d * S;
     const mesh = (ice.requiredSkillLevel || 1) >= 2
-      ? buildBigIceWall(ice.w, ice.d)
-      : buildIcePillar();
-    mesh.position.set(ice.x, 0, ice.z);
+      ? buildBigIceWall(icew, iced)
+      : buildIcePillar(icew, iced);
+    mesh.position.set(icex, 0, icez);
     root.add(mesh);
     const aabb = {
       kind: 'icePillar',
-      minX: ice.x - ice.w * 0.5,
-      maxX: ice.x + ice.w * 0.5,
-      minZ: ice.z - ice.d * 0.5,
-      maxZ: ice.z + ice.d * 0.5,
+      minX: icex - icew * 0.5,
+      maxX: icex + icew * 0.5,
+      minZ: icez - iced * 0.5,
+      maxZ: icez + iced * 0.5,
       active: true,
     };
     ctx.aabbObstacles.push(aabb);
-    ctx.icePillars.push({ ...ice, melted: false, mesh, aabb });
+    ctx.icePillars.push({ ...ice, x: icex, z: icez, w: icew, d: iced, melted: false, mesh, aabb });
   }
 
   // 見張りカメラ（ステルス回避 or 脱皮ステルス）
   for (const w of room.watchers || []) {
-    const built = buildWatcher(w.range, w.angle);
-    built.root.position.set(w.x, 0, w.z);
+    const wx = sx(w.x);
+    const wz = sz(w.z);
+    const wrange = w.range * Math.min(1.25, S);
+    const built = buildWatcher(wrange, w.angle);
+    built.root.position.set(wx, 0, wz);
     built.head.rotation.y = w.baseYaw;
     root.add(built.root);
-    ctx.obstacles.push({ x: w.x, z: w.z, radius: 0.5 });
-    ctx.watchers.push({ ...w, currentYaw: w.baseYaw, ...built });
+    ctx.obstacles.push({ x: wx, z: wz, radius: 0.5 });
+    ctx.watchers.push({ ...w, x: wx, z: wz, range: wrange, currentYaw: w.baseYaw, ...built });
   }
 
   // 光の柵／強化レーザー柵（脱皮ステルス／真脱皮ですり抜け）
   for (const lb of room.lightBarriers || []) {
-    const mesh = buildLightBarrier(lb.w, lb.d);
-    mesh.position.set(lb.x, 0, lb.z);
+    const lbx = sx(lb.x);
+    const lbz = sz(lb.z);
+    const lbw = lb.w >= 20 ? hw * 2 : lb.w * S;
+    const lbd = lb.d;
+    const mesh = buildLightBarrier(lbw, lbd);
+    mesh.position.set(lbx, 0, lbz);
     root.add(mesh);
     const aabb = {
       kind: 'lightBarrier',
       requiredSkillLevel: lb.requiredSkillLevel || 1,
-      minX: lb.x - lb.w * 0.5,
-      maxX: lb.x + lb.w * 0.5,
-      minZ: lb.z - lb.d * 0.5,
-      maxZ: lb.z + lb.d * 0.5,
+      minX: lbx - lbw * 0.5,
+      maxX: lbx + lbw * 0.5,
+      minZ: lbz - lbd * 0.5,
+      maxZ: lbz + lbd * 0.5,
       active: true,
     };
     ctx.aabbObstacles.push(aabb);
-    ctx.lightBarriers.push({ ...lb, mesh, aabb });
+    ctx.lightBarriers.push({ ...lb, x: lbx, z: lbz, w: lbw, d: lbd, mesh, aabb });
   }
 
   // 突風ゾーン（真・脱皮ステルスで無効）
   for (const wz of room.windZones || []) {
-    const ww = wz.maxX - wz.minX;
-    const wd = wz.maxZ - wz.minZ;
+    const minX = mapMinX(wz.minX);
+    const maxX = mapMaxX(wz.maxX);
+    const minZ = mapMinZ(wz.minZ);
+    const maxZ = mapMaxZ(wz.maxZ);
+    const ww = maxX - minX;
+    const wd = maxZ - minZ;
     const mesh = buildWindZone(ww, wd, wz.forceX || 0, wz.forceZ || 0);
-    mesh.position.set((wz.minX + wz.maxX) * 0.5, 0, (wz.minZ + wz.maxZ) * 0.5);
+    mesh.position.set((minX + maxX) * 0.5, 0, (minZ + maxZ) * 0.5);
     root.add(mesh);
-    ctx.windZones.push({ ...wz, mesh });
+    ctx.windZones.push({ ...wz, minX, maxX, minZ, maxZ, mesh });
   }
 
   // 回転レーザー（真・脱皮ステルスで無効）
   for (const rl of room.rotatingLasers || []) {
-    const built = buildRotatingLaser(rl.length);
-    built.root.position.set(rl.x, 0, rl.z);
+    const rlx = sx(rl.x);
+    const rlz = sz(rl.z);
+    const rlen = rl.length * S;
+    const built = buildRotatingLaser(rlen);
+    built.root.position.set(rlx, 0, rlz);
     built.pivot.rotation.y = rl.startAngle || 0;
     root.add(built.root);
-    ctx.obstacles.push({ x: rl.x, z: rl.z, radius: 0.65 });
-    ctx.rotatingLasers.push({ ...rl, angle: rl.startAngle || 0, ...built });
+    ctx.obstacles.push({ x: rlx, z: rlz, radius: 0.65 });
+    ctx.rotatingLasers.push({ ...rl, x: rlx, z: rlz, length: rlen, angle: rl.startAngle || 0, ...built });
   }
 
   // スペシャル技の祭壇（Lv.1習得 / Lv.2真覚醒）
@@ -389,53 +473,58 @@ export function buildRoom(game, dungeonId, roomIndex) {
     const reqLv = room.skillAltar.level || 1;
     const curLv = game.getSkillLevel ? game.getSkillLevel(room.skillAltar.skillId) : (game.state.unlockedSkills.includes(room.skillAltar.skillId) ? 1 : 0);
     if (curLv < reqLv) {
+      const ax = sx(room.skillAltar.x);
+      const az = sz(room.skillAltar.z);
       const sk = SPECIAL_SKILLS[room.skillAltar.skillId];
       const colHex = parseInt(sk.color.replace('#', ''), 16);
       const mesh = buildSkillAltar(colHex, reqLv >= 2);
-      mesh.position.set(room.skillAltar.x, 0, room.skillAltar.z);
+      mesh.position.set(ax, 0, az);
       root.add(mesh);
-      ctx.skillAltar = { ...room.skillAltar, level: reqLv, mesh, claimed: false, orb: mesh.getObjectByName('altarOrb') };
+      ctx.skillAltar = { ...room.skillAltar, x: ax, z: az, level: reqLv, mesh, claimed: false, orb: mesh.getObjectByName('altarOrb') };
     }
   }
 
   // セーブの祠
   if (room.saveShrine) {
     const s = room.saveShrine;
+    const shx = sx(s.x);
+    const shz = sz(s.z);
     const mesh = buildSaveShrine();
-    mesh.position.set(s.x, 0, s.z);
+    mesh.position.set(shx, 0, shz);
     root.add(mesh);
-    ctx.obstacles.push({ x: s.x, z: s.z, radius: 0.92 });
-    ctx.saveShrines.push({ ...s, radius: 2.2, mesh, crystal: mesh.getObjectByName('shrineCrystal') });
+    ctx.obstacles.push({ x: shx, z: shz, radius: 0.92 });
+    ctx.saveShrines.push({ ...s, x: shx, z: shz, radius: 2.2, mesh, crystal: mesh.getObjectByName('shrineCrystal') });
   }
 
   // 外への出口ポータル（Entrance or ボス撃破済み部屋）
   if (room.exitPortal || (room.bosses && prog.bossDefeated)) {
-    const pos = room.exitPortal || { x: 0, z: 4.5 };
+    const rawPos = room.exitPortal || { x: 0, z: 4.5 };
+    const pos = { x: sx(rawPos.x), z: sz(rawPos.z) };
     const mesh = buildExitPortal(0x38bdf8);
     mesh.position.set(pos.x, 0, pos.z);
     root.add(mesh);
-    ctx.exitPortal = { x: pos.x, z: pos.z, radius: room.exitPortal ? 1.35 : 1.9, mesh };
+    ctx.exitPortal = { x: pos.x, z: pos.z, radius: room.exitPortal ? 1.45 : 2.0, mesh };
   }
 
   // ヒント看板
   for (const hs of room.hintSigns || []) {
     const mesh = buildHintSign(hs.text);
-    mesh.position.set(hs.x, 0, hs.z);
+    mesh.position.set(sx(hs.x), 0, sz(hs.z));
     root.add(mesh);
   }
 
   // 通常敵・中ボス・ボスをスポーン
   for (const en of room.enemies || []) {
-    game.spawnCreature(en.kind, en.x, en.z, 0);
+    game.spawnCreature(en.kind, sx(en.x), sz(en.z), 0);
   }
   if (room.midBosses && !prog.midBossDefeated) {
     for (const mb of room.midBosses) {
-      game.spawnCreature(mb.kind, mb.x, mb.z, 0, mb);
+      game.spawnCreature(mb.kind, sx(mb.x), sz(mb.z), 0, mb);
     }
   }
   if (room.bosses && !prog.bossDefeated) {
     for (const bs of room.bosses) {
-      game.spawnCreature(bs.kind, bs.x, bs.z, 0, bs);
+      game.spawnCreature(bs.kind, sx(bs.x), sz(bs.z), 0, bs);
     }
   }
 
@@ -470,10 +559,11 @@ export function onBossDefeated(game) {
   const ctx = game.dungeonCtx;
   if (!ctx) return;
   if (!ctx.exitPortal) {
+    const pz = 2.5 * (GAME_CONFIG.dungeonRoomScale || 1);
     const mesh = buildExitPortal(0xfacc15);
-    mesh.position.set(0, 0, 2.5);
+    mesh.position.set(0, 0, pz);
     ctx.root.add(mesh);
-    ctx.exitPortal = { x: 0, z: 2.5, radius: 1.9, mesh };
+    ctx.exitPortal = { x: 0, z: pz, radius: 2.0, mesh };
   }
   updateDoorVisuals(game, ctx);
 }
@@ -636,7 +726,7 @@ export function traceLightBeam(emitter, mirrors, crystals, maxBounces = 8) {
   const usedMirrors = new Set();
 
   for (let b = 0; b < maxBounces; b++) {
-    let bestT = 24;
+    let bestT = 40;
     let hitMirror = null;
 
     for (const m of mirrors) {
@@ -991,8 +1081,10 @@ export function updateDungeonRoom(game, dt) {
     ctx.lightningTimer -= dt;
     if (ctx.lightningTimer <= 0) {
       ctx.lightningTimer = ctx.room.roomLightning.interval || 4.8;
-      const lx = Math.max(-8.5, Math.min(8.5, game.playerPos.x + (Math.random() * 2 - 1) * 1.4));
-      const lz = Math.max(-6.8, Math.min(6.8, game.playerPos.z + (Math.random() * 2 - 1) * 1.4));
+      const limX = GAME_CONFIG.dungeonRoomHalfW - 2.0;
+      const limZ = GAME_CONFIG.dungeonRoomHalfD - 2.0;
+      const lx = Math.max(-limX, Math.min(limX, game.playerPos.x + (Math.random() * 2 - 1) * 1.4));
+      const lz = Math.max(-limZ, Math.min(limZ, game.playerPos.z + (Math.random() * 2 - 1) * 1.4));
       game.spawnHazard(lx, lz, ctx.room.roomLightning.radius || 2.2, 1.05, (ctx.room.roomLightning.damage || 95) * game.currentDifficulty.enemyAtkMult, 0xfacc15);
       soundEngine.play('thunder');
     }
