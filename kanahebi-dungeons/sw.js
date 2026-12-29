@@ -21,6 +21,7 @@ const ASSETS = [
   './js/combat/bosses.js',
   './js/dungeon/dungeons.js',
   './js/dungeon/world2Dungeons.js',
+  './js/dungeon/world3Dungeons.js',
   './js/dungeon/dungeonEngine.js',
   './js/ui/minimap.js',
   './js/ui/menus.js',
