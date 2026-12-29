@@ -27,6 +27,10 @@ import {
 import { buildOverworld, getBiomeAt } from '../world/overworld.js';
 import { findActiveHidingSpot, isPlayerStealthHidden } from '../world/hiding.js';
 import { updateStealthEnemyAI, isBackstabHit } from '../combat/stealthAI.js';
+import * as skillsMod from '../combat/skills.js';
+import * as bossesMod from '../combat/bosses.js';
+import * as dungeonsMod from '../dungeon/dungeons.js';
+import * as dungeonEngineMod from '../dungeon/dungeonEngine.js';
 import {
   loadMeta,
   saveMeta,
@@ -50,12 +54,12 @@ export class KanahebiGame {
     this.meta = loadMeta();
     this.selectedDifficulty = 'normal';
 
-    // 拡張フック（Milestone 2で skills / bosses / dungeonEngine を接続）
+    // 拡張モジュール接続（ダンジョン・スペシャル技・ボスAI）
     this.extensions = {
-      dungeons: null,
-      dungeonEngine: null,
-      skills: null,
-      bosses: null,
+      dungeons: dungeonsMod,
+      dungeonEngine: dungeonEngineMod,
+      skills: skillsMod,
+      bosses: bossesMod,
     };
 
     // Three.js シーン・レンダラー・カメラ
