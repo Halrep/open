@@ -16,6 +16,7 @@ import {
   buildSaveShrine,
   buildDungeonPortal,
   buildSealedBossBarrier,
+  buildWorldGate,
 } from '../voxels.js';
 
 export function getBiomeAt(x, z) {
@@ -327,6 +328,27 @@ export function buildOverworld() {
     root.add(deco);
   }
 
+  // 10.5 ワールド2『裏山と大渓谷』へのゲート（大カラス王撃破後に解放！）
+  const w2Label = '✨ ワールド2『裏山と大渓谷』へ';
+  const worldGateMesh = buildWorldGate(0xfacc15, w2Label);
+  worldGateMesh.position.set(21, 0, -26.8);
+  worldGateMesh.visible = false;
+  root.add(worldGateMesh);
+  const worldGate = {
+    x: 21,
+    z: -26.8,
+    radius: 2.3,
+    targetWorld: 'world2',
+    label: w2Label,
+    active: false,
+    mesh: worldGateMesh,
+  };
+
+  function updateWorldGate(unlocked) {
+    worldGate.active = !!unlocked;
+    worldGate.mesh.visible = !!unlocked;
+  }
+
   return {
     root,
     obstacles,
@@ -335,10 +357,19 @@ export function buildOverworld() {
     hidingSpots,
     saveShrines,
     dungeonPortals,
+    worldGate,
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
     bossArenaRadius,
     sealBarrierMesh,
     updateBossSeal,
+    updateWorldGate,
+    minimapColors: {
+      nw: '#2e7d32',
+      ne: '#4b4453',
+      sw: '#5dbb47',
+      se: '#b89f74',
+      path: 'rgba(196, 164, 124, 0.85)',
+    },
   };
 }

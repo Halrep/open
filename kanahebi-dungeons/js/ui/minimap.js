@@ -86,13 +86,20 @@ function drawOverworldMinimap(ctx, w, h, mm) {
   const splitPxX = toX(mm.splitX ?? 0);
   const splitPxZ = toZ(mm.splitZ ?? 0);
 
-  ctx.fillStyle = '#2e7d32'; ctx.fillRect(0, 0, splitPxX, splitPxZ);
-  ctx.fillStyle = '#4b4453'; ctx.fillRect(splitPxX, 0, w - splitPxX, splitPxZ);
-  ctx.fillStyle = '#5dbb47'; ctx.fillRect(0, splitPxZ, splitPxX, h - splitPxZ);
-  ctx.fillStyle = '#b89f74'; ctx.fillRect(splitPxX, splitPxZ, w - splitPxX, h - splitPxZ);
+  const cols = mm.minimapColors || {
+    nw: '#2e7d32',
+    ne: '#4b4453',
+    sw: '#5dbb47',
+    se: '#b89f74',
+    path: 'rgba(196, 164, 124, 0.85)',
+  };
+  ctx.fillStyle = cols.nw; ctx.fillRect(0, 0, splitPxX, splitPxZ);
+  ctx.fillStyle = cols.ne; ctx.fillRect(splitPxX, 0, w - splitPxX, splitPxZ);
+  ctx.fillStyle = cols.sw; ctx.fillRect(0, splitPxZ, splitPxX, h - splitPxZ);
+  ctx.fillStyle = cols.se; ctx.fillRect(splitPxX, splitPxZ, w - splitPxX, h - splitPxZ);
 
   // 十字の道
-  ctx.fillStyle = 'rgba(196, 164, 124, 0.85)';
+  ctx.fillStyle = cols.path;
   ctx.fillRect(splitPxX - 4, 0, 8, h);
   ctx.fillRect(0, splitPxZ - 4, w, 8);
 
@@ -154,6 +161,24 @@ function drawOverworldMinimap(ctx, w, h, mm) {
       ctx.fillRect(px - 6.5, pz - 6.5, 13, 13);
       ctx.strokeRect(px - 6.5, pz - 6.5, 13, 13);
     }
+  }
+
+  // ワールド間ゲート（黄金の星印）
+  if (mm.worldGate && mm.worldGate.visible) {
+    const gx = toX(mm.worldGate.x);
+    const gz = toZ(mm.worldGate.z);
+    ctx.fillStyle = mm.worldGate.targetWorld === 'world2' ? '#facc15' : '#4ade80';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(gx, gz, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText('★', gx, gz + 0.5);
   }
 
   // ボスアリーナ封印/リング

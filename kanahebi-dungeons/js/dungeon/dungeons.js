@@ -1,14 +1,18 @@
-// 4つのダンジョン × 6部屋（全24部屋）のデータ定義
+// 全8ダンジョン × 6部屋（全48部屋）のデータ統合モジュール
 // すべてのダンジョンは最初から自由に入場可能（必要なスペシャル技がなければヒントを表示）
+import { WORLD2_DUNGEONS, WORLD2_DUNGEON_ORDER } from './world2Dungeons.js';
 
-export const DUNGEON_ORDER = ['antLabyrinth', 'rottingCavern', 'lavaCavern', 'crowTower'];
+export const WORLD1_DUNGEON_ORDER = ['antLabyrinth', 'rottingCavern', 'lavaCavern', 'crowTower'];
+export { WORLD2_DUNGEON_ORDER };
+export const DUNGEON_ORDER = [...WORLD1_DUNGEON_ORDER, ...WORLD2_DUNGEON_ORDER];
 
-export const DUNGEONS = {
+export const WORLD1_DUNGEONS = {
   // ============================================================
   // ① アリの地下迷宮（はじまりの草むら・技：突進タックル）
   // ============================================================
   antLabyrinth: {
     id: 'antLabyrinth',
+    world: 'world1',
     name: '① アリの地下迷宮',
     subtitle: '小石を押して道を開き、土壁を砕く技を手に入れよう',
     badgeColor: '#22c55e',
@@ -499,4 +503,13 @@ export const DUNGEONS = {
       },
     ],
   },
+};
+
+WORLD1_DUNGEONS.rottingCavern.world = 'world1';
+WORLD1_DUNGEONS.lavaCavern.world = 'world1';
+WORLD1_DUNGEONS.crowTower.world = 'world1';
+
+export const DUNGEONS = {
+  ...WORLD1_DUNGEONS,
+  ...WORLD2_DUNGEONS,
 };

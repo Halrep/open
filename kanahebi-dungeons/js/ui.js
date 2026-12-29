@@ -1,4 +1,12 @@
-import { CREATURE_SPECS, CRESTS, CREST_ORDER, SPECIAL_SKILLS, SPECIAL_SKILL_ORDER } from './config.js';
+import {
+  CREATURE_SPECS,
+  CRESTS,
+  CREST_ORDER,
+  WORLD2_CRESTS,
+  WORLD2_CREST_ORDER,
+  SPECIAL_SKILLS,
+  SPECIAL_SKILL_ORDER,
+} from './config.js';
 import { KanahebiGame } from './core/game.js';
 import { soundEngine } from './sound.js';
 import { drawMinimap } from './ui/minimap.js';
@@ -84,36 +92,44 @@ let lastSkillsSig = '';
 
 function syncSpecialSkillUI(state) {
   const unlocked = state.unlockedSkills || [];
+  const levels = state.skillLevels || {};
   const activeId = state.activeSkill;
   const specBtn = $('btn-special');
   const selector = $('special-selector');
 
   if (unlocked.length === 0) {
     specBtn.classList.add('locked');
+    specBtn.classList.remove('lv2');
     specBtn.style.background = '';
     $('icon-special').textContent = '🔒';
     $('label-special').textContent = 'スペシャル';
     selector.classList.add('hidden');
   } else {
     specBtn.classList.remove('locked');
-    const sk = SPECIAL_SKILLS[activeId] || SPECIAL_SKILLS[unlocked[0]];
-    specBtn.style.background = `linear-gradient(180deg, ${sk.color}, #1e293b)`;
+    const resolvedId = activeId || unlocked[0];
+    const sk = SPECIAL_SKILLS[resolvedId];
+    const lv = levels[resolvedId] || 1;
+    specBtn.classList.toggle('lv2', lv >= 2);
+    specBtn.style.background = lv >= 2
+      ? `linear-gradient(180deg, #facc15, ${sk.color})`
+      : `linear-gradient(180deg, ${sk.color}, #1e293b)`;
     $('icon-special').textContent = sk.icon;
-    $('label-special').textContent = sk.shortName;
+    $('label-special').textContent = lv >= 2 ? sk.lv2ShortName : sk.shortName;
 
-    const sig = `${unlocked.join(',')}|${activeId}`;
+    const sig = `${unlocked.map((id) => `${id}:${levels[id] || 1}`).join(',')}|${resolvedId}`;
     if (sig !== lastSkillsSig) {
       lastSkillsSig = sig;
       selector.innerHTML = '';
       for (const sid of SPECIAL_SKILL_ORDER) {
         if (!unlocked.includes(sid)) continue;
         const s = SPECIAL_SKILLS[sid];
+        const sLv = levels[sid] || 1;
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `sp-chip ${sid === activeId ? 'active' : ''}`;
-        b.style.borderColor = sid === activeId ? '#fef08a' : s.color;
-        b.textContent = s.icon;
-        b.title = `${s.name}（${s.desc}）`;
+        b.className = `sp-chip ${sid === resolvedId ? 'active' : ''} ${sLv >= 2 ? 'lv2' : ''}`;
+        b.style.borderColor = sid === resolvedId ? '#fef08a' : (sLv >= 2 ? '#facc15' : s.color);
+        b.textContent = sLv >= 2 ? `${s.icon}` : s.icon;
+        b.title = sLv >= 2 ? `★${s.lv2Name} Lv.2（${s.lv2Desc}）` : `${s.name} Lv.1（${s.desc}）`;
         b.addEventListener('touchstart', (e) => { e.preventDefault(); game.selectSpecialSkill(sid); }, { passive: false });
         b.addEventListener('mousedown', (e) => { e.preventDefault(); game.selectSpecialSkill(sid); });
         selector.appendChild(b);
@@ -140,8 +156,9 @@ function syncUI(state) {
     const totalSpecies = Object.keys(CREATURE_SPECS).length;
     const found = Object.values(rec?.encyclopedia || {}).filter((e) => e.count > 0).length;
     const parts = [];
-    if (rec?.bestClearSeconds != null) parts.push(`🏆 最速クリア ${formatPlayTime(rec.bestClearSeconds)}`);
-    if (rec?.totalWins > 0) parts.push(`👑 討伐 ${rec.totalWins}回`);
+    if (rec?.bestClearSeconds != null) parts.push(`🏆 W1最速 ${formatPlayTime(rec.bestClearSeconds)}`);
+    if (rec?.totalWins > 0) parts.push(`👑 W1討伐 ${rec.totalWins}回`);
+    if (rec?.world2TotalWins > 0) parts.push(`🦅 W2制覇 ${rec.world2TotalWins}回`);
     if (found > 0) parts.push(`📖 図鑑 ${found}/${totalSpecies}`);
     const recEl = $('title-record');
     if (parts.length > 0) {
@@ -186,7 +203,20 @@ function syncUI(state) {
     renderPauseModal(state);
   }
   if (state.phase === 'victory' && lastPhase !== 'victory') {
+    const isW2Win = state.lastVictoryWorld === 'world2';
     $('victory-new-record').classList.toggle('hidden', !state.isNewRecord);
+    const vTitle = $('victory-title');
+    const vSub = $('victory-sub');
+    const w2Btn = $('btn-goto-world2');
+    if (isW2Win) {
+      if (vTitle) vTitle.textContent = '🦅 大トンビ王をたおした！ 🦅';
+      if (vSub) vSub.textContent = '2つの世界と8つの迷宮を完全制覇した、真の天空覇王カナヘビだ！';
+      if (w2Btn) w2Btn.classList.add('hidden');
+    } else {
+      if (vTitle) vTitle.textContent = '👑 大カラス王をたおした！ 👑';
+      if (vSub) vSub.textContent = '新たな世界『裏山と大渓谷（ワールド2）』へのゲートが開いたぞ！';
+      if (w2Btn) w2Btn.classList.remove('hidden');
+    }
     renderStats($('victory-stats'), state, true);
   }
   if (state.phase === 'gameOver' && lastPhase !== 'gameOver') {
@@ -221,12 +251,15 @@ function syncUI(state) {
   const xpRatio = Math.max(0, Math.min(1, state.xp / Math.max(1, state.xpToNext)));
   $('hud-xp-fill').style.width = `${xpRatio * 100}%`;
 
-  // 4つの紋章ミニトラッカー
+  // 現在ワールドの4つの紋章ミニトラッカー
   const crestEl = $('hud-crests');
   if (crestEl) {
-    crestEl.innerHTML = CREST_ORDER.map((cid) => {
-      const has = state.crests?.includes(cid);
-      return `<span class="crest-dot ${has ? 'got' : ''}" title="${CRESTS[cid].name}">${has ? CRESTS[cid].icon : '◇'}</span>`;
+    const order = state.worldId === 'world2' ? WORLD2_CREST_ORDER : CREST_ORDER;
+    const dict = state.worldId === 'world2' ? WORLD2_CRESTS : CRESTS;
+    const owned = state.worldId === 'world2' ? (state.world2Crests || []) : (state.crests || []);
+    crestEl.innerHTML = order.map((cid) => {
+      const has = owned.includes(cid);
+      return `<span class="crest-dot ${has ? 'got' : ''}" title="${dict[cid].name}">${has ? dict[cid].icon : '◇'}</span>`;
     }).join('');
   }
 
@@ -241,7 +274,7 @@ function syncUI(state) {
   $('hud-quest-prog').textContent = state.questProgress;
 
   const areaBadge = $('hud-area-badge');
-  areaBadge.textContent = state.currentArea.name;
+  areaBadge.textContent = state.worldId === 'world2' ? `W2 ${state.currentArea.name}` : state.currentArea.name;
   areaBadge.style.background = state.currentArea.badgeColor;
 
   // ボスHPバー
@@ -440,10 +473,12 @@ $('btn-start').addEventListener('click', () => game.startNewGame());
 $('btn-title-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-resume').addEventListener('click', () => game.resumeGame());
 $('btn-pause-save').addEventListener('click', () => game.saveManual());
+$('btn-pause-switch-world').addEventListener('click', () => game.switchWorldFromPause());
 $('btn-pause-exit-dungeon').addEventListener('click', () => game.exitDungeonFromPause());
 $('btn-pause-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-title').addEventListener('click', () => game.returnToTitle());
 $('btn-book-close').addEventListener('click', closeEncyclopedia);
+$('btn-goto-world2').addEventListener('click', () => game.enterWorld2FromVictory());
 $('btn-endless').addEventListener('click', () => game.continueEndless());
 $('btn-victory-restart').addEventListener('click', () => game.startNewGame());
 $('btn-respawn').addEventListener('click', () => game.respawnAtLastShrine());
