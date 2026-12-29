@@ -982,6 +982,50 @@ button:disabled {
   z-index: 60;
 }
 
+/* ワールド2・Lv.2真覚醒ビジュアル */
+.world-badge {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ecfdf5;
+  background: #15803d;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.world-badge.w2 {
+  color: #422006;
+  background: linear-gradient(90deg, #facc15, #fb923c);
+}
+.sk-special.lv2 {
+  border-color: #fde047;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.85), inset 0 0 10px rgba(254, 240, 138, 0.35);
+}
+.sp-chip.lv2 {
+  border-color: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.72);
+}
+.enc-pill.lv2 {
+  background: linear-gradient(90deg, rgba(161, 98, 7, 0.75), rgba(30, 41, 59, 0.92));
+  color: #fef08a;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.45);
+}
+.book-world-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 5px;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+.book-world-tag.w1 { background: #15803d; color: #dcfce7; }
+.book-world-tag.w2 { background: #b45309; color: #fef3c7; }
+.world2-btn {
+  background: linear-gradient(180deg, #facc15, #d97706);
+  color: #422006;
+  text-shadow: none;
+  border-color: #fef9c3;
+}
+
 /* 横画面（スマホ横持ち・iPad・PC）：親指がラクに届く内側ポジション */
 @media (orientation: landscape) {
   .joystick-zone {
