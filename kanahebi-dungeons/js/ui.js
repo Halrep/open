@@ -111,17 +111,20 @@ function syncSpecialSkillUI(state) {
 
     if (!has) {
       btn.classList.add('hidden');
-      btn.classList.remove('lv2');
+      btn.classList.remove('lv2', 'lv3');
       btn.style.background = '';
       updateCooldownButton(`cd-sp-${sid}`, `cd-text-sp-${sid}`, 0, 0);
     } else {
       btn.classList.remove('hidden', 'locked');
-      btn.classList.toggle('lv2', lv >= 2);
-      btn.style.background = lv >= 2
-        ? `linear-gradient(180deg, rgba(250, 204, 21, 0.92), ${sk.color})`
-        : `linear-gradient(180deg, ${sk.color}, rgba(15, 23, 42, 0.88))`;
+      btn.classList.toggle('lv2', lv === 2);
+      btn.classList.toggle('lv3', lv >= 3);
+      btn.style.background = lv >= 3
+        ? `linear-gradient(180deg, rgba(224, 231, 255, 0.96), ${sk.color}, rgba(99, 102, 241, 0.92))`
+        : (lv >= 2
+          ? `linear-gradient(180deg, rgba(250, 204, 21, 0.92), ${sk.color})`
+          : `linear-gradient(180deg, ${sk.color}, rgba(15, 23, 42, 0.88))`);
       if (iconEl) iconEl.textContent = sk.icon;
-      if (labelEl) labelEl.textContent = lv >= 2 ? sk.lv2ShortName : sk.shortName;
+      if (labelEl) labelEl.textContent = lv >= 3 ? (sk.lv3ShortName || sk.lv2ShortName) : (lv >= 2 ? sk.lv2ShortName : sk.shortName);
       const cd = cds[sid] || { ratio: 0, left: 0 };
       updateCooldownButton(`cd-sp-${sid}`, `cd-text-sp-${sid}`, cd.ratio || 0, cd.left || 0);
     }

@@ -567,6 +567,11 @@ button {
   box-shadow: 0 0 16px rgba(250, 204, 21, 0.88), inset 0 0 10px rgba(254, 240, 138, 0.35);
 }
 
+.skill-btn.sp-arc-btn.lv3 {
+  border-color: #e0e7ff;
+  box-shadow: 0 0 18px rgba(165, 180, 252, 0.95), inset 0 0 10px rgba(224, 231, 255, 0.45);
+}
+
 .skill-btn.pos-potion { right: 209px; bottom: 6px; }
 .skill-btn.sp-pos-0   { right: 202px; bottom: 87px; }
 .skill-btn.sp-pos-1   { right: 160px; bottom: 156px; }

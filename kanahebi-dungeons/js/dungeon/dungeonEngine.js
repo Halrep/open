@@ -619,8 +619,8 @@ export function handleTackleImpact(game) {
         if (ctx.hintCd <= 0) {
           ctx.hintCd = 2.4;
           soundEngine.play('switchFail');
-          game.callbacks.onBanner(cw.requiredHint || '💥 鉄岩が硬い！『真・突進タックル(Lv.2)』が必要！');
-          game.emitFloatingText('硬い！真タックルが必要', cw.x, 2.2, cw.z, '#fde047', false);
+          game.callbacks.onBanner(cw.requiredHint || (reqLv >= 3 ? '💥 毒晶の壁！『極・突進タックル(Lv.3)』が必要！' : '💥 鉄岩が硬い！『真・突進タックル(Lv.2)』が必要！'));
+          game.emitFloatingText(reqLv >= 3 ? '硬い！極タックル(Lv.3)が必要' : '硬い！真タックルが必要', cw.x, 2.2, cw.z, '#fde047', false);
         }
         continue;
       }
@@ -631,8 +631,8 @@ export function handleTackleImpact(game) {
       if (!prog.brokenWalls.includes(cw.id)) prog.brokenWalls.push(cw.id);
       soundEngine.play('shatter');
       game.cameraShake = 0.42;
-      game.spawnVoxelBurst(cw.x, cw.z, reqLv >= 2 ? 0xfacc15 : 0xb45309, 18);
-      game.emitFloatingText(reqLv >= 2 ? '💥 鉄岩を粉砕！' : '💥 土壁を破壊！', cw.x, 2.2, cw.z, '#fb923c', true);
+      game.spawnVoxelBurst(cw.x, cw.z, reqLv >= 3 ? 0xc084fc : (reqLv >= 2 ? 0xfacc15 : 0xb45309), 18);
+      game.emitFloatingText(reqLv >= 3 ? '💥 毒晶の壁を粉砕！' : (reqLv >= 2 ? '💥 鉄岩を粉砕！' : '💥 土壁を破壊！'), cw.x, 2.2, cw.z, '#fb923c', true);
       if (cw.bonusBug) {
         game.spawnCreature(cw.bonusBug, cw.x, cw.z, 0);
       }
@@ -680,7 +680,7 @@ export function handleSunBeamSegment(game, x1, z1, x2, z2, beamLv = 1) {
         if (ctx.hintCd <= 0) {
           ctx.hintCd = 2.4;
           soundEngine.play('switchFail');
-          game.callbacks.onBanner('☀️ 呪い水晶だ！『真・太陽ビーム(Lv.2)』でしか浄化できない！');
+          game.callbacks.onBanner(reqLv >= 3 ? '☀️ 月影水晶だ！『極・太陽ビーム(Lv.3)』が必要！' : '☀️ 呪い水晶だ！『真・太陽ビーム(Lv.2)』でしか浄化できない！');
         }
         continue;
       }
@@ -688,7 +688,7 @@ export function handleSunBeamSegment(game, x1, z1, x2, z2, beamLv = 1) {
       cr.mat.color.setHex(0xfde047);
       cr.mat.emissive.setHex(0xfacc15);
       soundEngine.play('switchPress');
-      game.emitFloatingText(cr.cursed ? '☀️ 呪い水晶を浄化！' : '☀️ 水晶が光った！', cr.x, 2.2, cr.z, '#fde047', true);
+      game.emitFloatingText(cr.litBySunBask ? '✨ ほたる灯籠が灯った！' : (cr.cursed ? '☀️ 呪い水晶を浄化！' : '☀️ 水晶が光った！'), cr.x, 2.2, cr.z, '#fde047', true);
       checkRoomPuzzle(game, ctx);
     }
   }
@@ -701,7 +701,7 @@ export function handleSunBeamSegment(game, x1, z1, x2, z2, beamLv = 1) {
         if (ctx.hintCd <= 0) {
           ctx.hintCd = 2.4;
           soundEngine.play('switchFail');
-          game.callbacks.onBanner(ice.requiredHint || '❄️ 大氷壁だ！『☀️ 真・太陽ビーム(Lv.2)』が必要！');
+          game.callbacks.onBanner(ice.requiredHint || (reqLv >= 3 ? '❄️ 闇氷壁だ！『☀️ 極・太陽ビーム(Lv.3)』が必要！' : '❄️ 大氷壁だ！『☀️ 真・太陽ビーム(Lv.2)』が必要！'));
         }
         continue;
       }
@@ -711,8 +711,8 @@ export function handleSunBeamSegment(game, x1, z1, x2, z2, beamLv = 1) {
       disposeObject(ice.mesh);
       if (!prog.meltedIce.includes(ice.id)) prog.meltedIce.push(ice.id);
       soundEngine.play('splash');
-      game.spawnVoxelBurst(ice.x, ice.z, reqLv >= 2 ? 0x38bdf8 : 0x7dd3fc, 18);
-      game.emitFloatingText(reqLv >= 2 ? '☀️ 大氷壁を砕いた！' : '☀️ 氷が溶けた！', ice.x, 2.2, ice.z, '#7dd3fc', true);
+      game.spawnVoxelBurst(ice.x, ice.z, reqLv >= 3 ? 0xa5b4fc : (reqLv >= 2 ? 0x38bdf8 : 0x7dd3fc), 18);
+      game.emitFloatingText(reqLv >= 3 ? '☀️ 闇氷壁を焼き切った！' : (reqLv >= 2 ? '☀️ 大氷壁を砕いた！' : '☀️ 氷が溶けた！'), ice.x, 2.2, ice.z, '#7dd3fc', true);
       game.saveAuto();
     }
   }
@@ -1140,6 +1140,21 @@ export function updateDungeonRoom(game, dt) {
           game.damagePlayer(38 * game.currentDifficulty.enemyAtkMult, w.x, w.z);
           setTimeout(() => { w.coneMat.color.setHex(0xef4444); }, 350);
         }
+      }
+    }
+  }
+
+  // 5.5) ほたる灯籠（☀️ひなた / 極・太陽ビーム残光で周囲の灯籠を自動点灯）
+  if (game.state.isSunBasking || (game.timers?.lingeringLight || 0) > 0) {
+    for (const cr of ctx.sunCrystals) {
+      if (!cr.lit && cr.litBySunBask && Math.hypot(game.playerPos.x - cr.x, game.playerPos.z - cr.z) <= 4.6) {
+        cr.lit = true;
+        cr.mat.color.setHex(0xfde047);
+        cr.mat.emissive.setHex(0xfacc15);
+        soundEngine.play('switchPress');
+        game.spawnVoxelBurst(cr.x, cr.z, 0xbef264, 10);
+        game.emitFloatingText('✨ ほたる灯籠が灯った！', cr.x, 2.2, cr.z, '#bef264', true);
+        checkRoomPuzzle(game, ctx);
       }
     }
   }
