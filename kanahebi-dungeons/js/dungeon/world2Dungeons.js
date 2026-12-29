@@ -501,7 +501,7 @@ export const WORLD2_DUNGEONS = {
           { id: 'wc1_2', x: 6.5, z: -5.2, cursed: true, requiredSkillLevel: 2 },
         ],
         watchers: [
-          { x: 0, z: -6.8, range: 5.2, angle: 0.65, baseYaw: 0, sweepAmp: 1.0, sweepSpeed: 1.3 },
+          { x: 0, z: -6.8, range: 5.2, angle: 0.65, baseYaw: Math.PI, sweepAmp: 1.0, sweepSpeed: 1.3 },
         ],
         hidingSpots: [
           { type: 'rockCrevice', x: -4.0, z: -3.0, radius: 1.55 },
