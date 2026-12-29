@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>オープンアプリ一覧</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(160deg, #0f172a, #1e293b);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .wrap {
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+    }
+    h1 {
+      font-size: 26px;
+      margin-bottom: 8px;
+      color: #fef08a;
+    }
+    .sub {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 24px;
+    }
+    .card {
+      display: block;
+      text-decoration: none;
+      color: #fff;
+      background: linear-gradient(135deg, #166534, #15803d);
+      border: 3px solid #86efac;
+      border-radius: 20px;
+      padding: 22px 20px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease;
+    }
+    .card:active { transform: scale(0.97); }
+    .emoji { font-size: 46px; display: block; margin-bottom: 8px; }
+    .title { font-size: 22px; font-weight: 900; color: #fef08a; margin-bottom: 6px; }
+    .desc { font-size: 13px; color: #dcfce7; line-height: 1.5; margin-bottom: 14px; }
+    .cta {
+      display: inline-block;
+      background: #facc15;
+      color: #422006;
+      font-weight: 900;
+      font-size: 15px;
+      padding: 10px 24px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>🎮 公開Webアプリ</h1>
+    <p class="sub">iPhone / iPad の Safari からそのまま遊べます</p>
+    <a class="card" href="./kanahebi-dungeons/">
+      <span class="emoji">🦎</span>
+      <div class="title">カナヘビ・ダンジョンズ</div>
+      <div class="desc">3Dボクセルの庭を探索！虫を食べて進化し、しっぽムチやしっぽ切りでボス「大カラス」をたおそう！</div>
+      <span class="cta">▶ あそぶ！</span>
+    </a>
+  </main>
+</body>
+</html>

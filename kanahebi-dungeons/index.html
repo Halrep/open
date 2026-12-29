@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="カナヘビダンジョンズ" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>カナヘビ・ダンジョンズ 〜庭の大冒険〜</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css?v=2" />
+</head>
+<body>
+  <!-- 3Dゲームキャンバス -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 3Dから投影されるダメージ・回復ポップアップ層 -->
+  <div id="floating-layer" aria-hidden="true"></div>
+
+  <!-- プレイ中HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <!-- 左上：ステータス＆クエスト -->
+      <div class="hud-left">
+        <div class="status-card">
+          <div class="status-header">
+            <span id="hud-level" class="lv-badge">Lv.1</span>
+            <span id="hud-evo" class="evo-title">あかちゃんカナヘビ</span>
+            <span id="hud-sun-badge" class="sun-badge hidden">☀️強化中</span>
+          </div>
+          <div class="bar-wrap hp-wrap">
+            <div id="hud-hp-fill" class="bar-fill hp-fill" style="width:100%"></div>
+            <span id="hud-hp-text" class="bar-label">HP 100 / 100</span>
+          </div>
+          <div class="bar-wrap xp-wrap">
+            <div id="hud-xp-fill" class="bar-fill xp-fill" style="width:0%"></div>
+          </div>
+          <div class="counters">
+            <span class="c-bug">🐜 <b id="hud-bugs">0</b></span>
+            <span class="c-enemy">🔥 <b id="hud-enemies">0</b></span>
+            <span class="c-scale">💎 <b id="hud-scales">0</b></span>
+          </div>
+        </div>
+
+        <div class="quest-card">
+          <span class="quest-flag">🚩</span>
+          <div>
+            <div id="hud-quest-text" class="quest-text">まずは虫を5匹食べて成長しよう！</div>
+            <div id="hud-quest-prog" class="quest-prog">目標: 0 / 5</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右上：エリア名・音声ボタン・ミニマップ -->
+      <div class="hud-right">
+        <div class="top-controls">
+          <span id="hud-area-badge" class="area-badge">はじまりの草むら</span>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="サウンド切替">🔊</button>
+        </div>
+        <canvas id="minimap" width="192" height="192"></canvas>
+      </div>
+    </div>
+
+    <!-- ボス巨大HPバー -->
+    <div id="boss-bar" class="boss-bar hidden">
+      <div id="boss-name" class="boss-name">👑 ボス・大カラス</div>
+      <div class="boss-track">
+        <div id="boss-hp-fill" class="boss-fill" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- エリア・進化バナー -->
+    <div id="banner" class="banner hidden"></div>
+
+    <!-- 左下：バーチャルジョイスティック -->
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-base" class="joystick-base">
+        <div class="joy-dot d-n"></div>
+        <div class="joy-dot d-s"></div>
+        <div class="joy-dot d-w"></div>
+        <div class="joy-dot d-e"></div>
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- 右下：マイクラダンジョンズ風アクションボタン群 -->
+    <div class="action-pad">
+      <div class="skill-row">
+        <button id="btn-tailwhip" class="skill-btn sk-whip" type="button">
+          <div class="cd-curtain" id="cd-tailwhip"></div>
+          <span class="btn-icon">🌀</span>
+          <span class="btn-label">しっぽムチ</span>
+        </button>
+        <button id="btn-sunbask" class="skill-btn sk-sun" type="button">
+          <div class="cd-curtain" id="cd-sunbask"></div>
+          <span class="btn-icon">☀️</span>
+          <span class="btn-label">ひなたぼっこ</span>
+        </button>
+        <button id="btn-taildrop" class="skill-btn sk-drop" type="button">
+          <div class="cd-curtain" id="cd-taildrop"></div>
+          <span class="btn-icon">✂️</span>
+          <span class="btn-label" id="label-taildrop">しっぽ切り</span>
+        </button>
+      </div>
+
+      <div class="main-row">
+        <button id="btn-potion" class="skill-btn sk-potion" type="button">
+          <span class="btn-icon">🧪</span>
+          <span class="btn-label" id="label-potion">回復×1</span>
+        </button>
+        <button id="btn-dodge" class="skill-btn sk-dodge" type="button">
+          <div class="cd-curtain" id="cd-dodge"></div>
+          <span class="btn-icon">💨</span>
+          <span class="btn-label">かいひ</span>
+        </button>
+        <button id="btn-attack" class="attack-btn" type="button">
+          <span class="atk-icon" id="icon-attack">⚡</span>
+          <span class="atk-label" id="label-attack">かみつく</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- レベルアップ3択モーダル -->
+  <div id="levelup-modal" class="overlay hidden">
+    <div class="modal-inner">
+      <h2 id="levelup-title" class="levelup-title">✨ レベルアップ！ ✨</h2>
+      <p class="modal-sub">カナヘビのパワーアップを 1つ えらぼう！</p>
+      <div id="levelup-cards" class="enchant-cards"></div>
+    </div>
+  </div>
+
+  <!-- タイトル画面 -->
+  <div id="title-overlay" class="overlay title-bg">
+    <div class="modal-inner">
+      <div class="tag-pill">🦎 3D ボクセル・アクションRPG 🦎</div>
+      <h1 class="game-title">カナヘビ・ダンジョンズ</h1>
+      <p class="game-subtitle">〜 庭の大冒険！虫を食べて大カラスをたおせ 〜</p>
+
+      <div class="guide-row">
+        <div class="guide-badge"><span>🐜</span><span>虫を食べて<br>HP回復＆成長</span></div>
+        <div class="guide-badge"><span>⚡</span><span>3段かみつき＆<br>しっぽムチ</span></div>
+        <div class="guide-badge"><span>✂️</span><span>ピンチ時は<br>しっぽ切り！</span></div>
+      </div>
+
+      <button id="btn-start" class="primary-btn" type="button">▶ ぼうけんをはじめる！</button>
+      <p class="tip-line">📱 iPhone/iPadは横向き＋ホーム画面追加でアプリのように遊べます</p>
+    </div>
+  </div>
+
+  <!-- クリア画面 -->
+  <div id="victory-overlay" class="overlay hidden">
+    <div class="modal-inner">
+      <h2 class="victory-title">👑 大カラスをたおした！ 👑</h2>
+      <p class="modal-sub">きみは 庭のさいきょうカナヘビだ！</p>
+      <div class="stats-grid" id="victory-stats"></div>
+      <div class="btn-row">
+        <button id="btn-endless" class="secondary-btn" type="button">もっと探索をつづける</button>
+        <button id="btn-victory-restart" class="primary-btn small" type="button">もういちど最初から</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ゲームオーバー画面 -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal-inner">
+      <h2 class="gameover-title">😵 やられてしまった…</h2>
+      <p class="modal-sub">まずは草むらで虫を食べてレベルを上げてから挑もう！</p>
+      <div class="stats-grid" id="gameover-stats"></div>
+      <button id="btn-gameover-restart" class="danger-btn" type="button">もういちどチャレンジ！</button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/ui.js?v=2"></script>
+</body>
+</html>
