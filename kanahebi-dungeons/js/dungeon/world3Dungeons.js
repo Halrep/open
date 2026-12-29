@@ -1,7 +1,6 @@
-// ワールド3「月影の樹海」のダンジョンデータ定義（⑨ほたるの洞・⑩毒キノコ沼）
-// ※ ⑪古木の迷路・⑫月の祭壇は PR 3 で追加
+// ワールド3「月影の樹海」の全4ダンジョン × 6部屋（全24部屋）データ定義
 
-export const WORLD3_DUNGEON_ORDER = ['fireflyGrotto', 'toxicSwamp'];
+export const WORLD3_DUNGEON_ORDER = ['fireflyGrotto', 'toxicSwamp', 'elderMaze', 'moonAltar'];
 
 export const WORLD3_DUNGEONS = {
   // ============================================================
@@ -235,6 +234,225 @@ export const WORLD3_DUNGEONS = {
         banner: '👑 ボス・毒沼の大ガエル！💥極タックルで毒鎧と胞子霧を吹き飛ばせ！',
         doors: { S: { to: 4, lockedBy: 'boss' } },
         bosses: [{ kind: 'bossVenomToad', x: 0, z: -2.0 }],
+      },
+    ],
+  },
+
+  // ============================================================
+  // ⑪ 古木の迷路（古木の森・極技：極・舌フック Lv.3）
+  // ============================================================
+  elderMaze: {
+    id: 'elderMaze',
+    world: 'world3',
+    name: '⑪ 古木の迷路',
+    subtitle: '満月で開く扉と隠れ苔パズル！『極・舌フック(Lv.3)』を習得せよ',
+    badgeColor: '#34d399',
+    crestId: 'crest_elder',
+    skillId: 'tongueHook',
+    skillLevel: 3,
+    recLv: 42,
+    floorA: 0x064e3b,
+    floorB: 0x022c22,
+    wallHex: 0x1e293b,
+    skyColor: 0x041f18,
+    fogColor: 0x064e3b,
+    sunColor: 0xa7f3d0,
+    sunIntensity: 0.82,
+    rooms: [
+      {
+        index: 0,
+        name: '満月扉の玄関',
+        gridX: 0, gridY: 0,
+        hint: '北の扉は『🌕満月』の間だけ開く！新月中は隠れ場所でやり過ごそう',
+        banner: '⑪ 古木の迷路 — 🌕満月になると北の月扉が開くぞ！',
+        exitPortal: { x: 0, z: 7.8 },
+        doors: { N: { to: 1, lockedBy: 'fullMoon' } },
+        hidingSpots: [
+          { type: 'hollowLog', x: -5.4, z: 1.5, radius: 1.55 },
+          { type: 'tallGrass', x: 5.4, z: -1.5, radius: 1.65 },
+        ],
+        enemies: [
+          { kind: 'nightSpider', x: 0, z: -2.8 },
+          { kind: 'glowBug', x: -5.5, z: 4.5 },
+        ],
+        hintSigns: [{ x: 0, z: 3.6, text: '🌕満月で開く月扉!' }],
+      },
+      {
+        index: 1,
+        name: '古木苔の順番パズル',
+        gridX: 0, gridY: 1,
+        hint: '正しい順番を探して4つの古木苔スイッチをすべて光らせよう！',
+        doors: { S: { to: 0 }, N: { to: 2, lockedBy: 'puzzle' } },
+        mossSwitches: [
+          { order: 1, x: 5.6, z: 2.2 },
+          { order: 2, x: -5.6, z: -3.2 },
+          { order: 3, x: -5.6, z: 2.2 },
+          { order: 4, x: 5.6, z: -3.2 },
+        ],
+        hidingSpots: [{ type: 'hollowLog', x: 0, z: 0, radius: 1.55 }],
+        enemies: [
+          { kind: 'nightSpider', x: 0, z: -4.8 },
+          { kind: 'nightMoth', x: 4.5, z: -1.0 },
+        ],
+      },
+      {
+        index: 2,
+        name: '極舌フックの祭壇',
+        gridX: 0, gridY: 2,
+        hint: '祭壇で『👅極・舌フック(Lv.3)』に覚醒し、大峡谷の月光柱へ飛び移れ！',
+        banner: '🌙 極覚醒祭壇！『👅極・舌フック(Lv.3)』を手に入れよう！',
+        doors: { S: { to: 1 }, N: { to: 3 } },
+        skillAltar: { skillId: 'tongueHook', level: 3, x: 0, z: 4.4 },
+        pitZones: [{ minX: -11, maxX: 11, minZ: -3.4, maxZ: 1.6 }],
+        grapplePosts: [
+          { id: 'em2_gp_n', x: 0, z: -5.6, landX: 0, landZ: -5.8, requiresLv3: true },
+          { id: 'em2_gp_s', x: 0, z: 4.8, landX: 0, landZ: 5.2, requiresLv3: true },
+        ],
+        hintSigns: [{ x: 4.6, z: 3.4, text: '👅極フック(Lv.3)で月柱へ' }],
+      },
+      {
+        index: 3,
+        name: '古木グモの巣穴',
+        gridX: 0, gridY: 3,
+        hint: '中ボス『古木グモ』を倒せ！高い枝へ登ったら『👅極・舌フック』で引き落とせ！',
+        banner: '⚔️ 中ボス『古木グモ』！高い枝に逃げたら👅舌フックで引きずり下ろせ！',
+        doors: { S: { to: 2 }, N: { to: 4, lockedBy: 'midboss' } },
+        hidingSpots: [{ type: 'hollowLog', x: -5.5, z: 2.8, radius: 1.55 }],
+        midBosses: [{ kind: 'elderSpider', x: 0, z: -2.0 }],
+      },
+      {
+        index: 4,
+        name: '古木迷路の祠',
+        gridX: 0, gridY: 4,
+        hint: '祠でセーブ＆準備！北は月影の大グモの巣',
+        doors: { S: { to: 3 }, N: { to: 5 } },
+        saveShrine: { id: 'shrine_w3_d3', label: '古木迷路の祠', x: 0, z: 0 },
+        enemies: [
+          { kind: 'glowBug', x: -5.5, z: -2.0 },
+          { kind: 'glowBug', x: 5.5, z: -2.0 },
+        ],
+      },
+      {
+        index: 5,
+        name: '月影の大グモの天蓋',
+        gridX: 0, gridY: 5,
+        hint: '月糸で高空に吊られたら『👅極・舌フック(Lv.3)』で落とし、闇バリアは『☀️太陽ビーム』で砕け！',
+        banner: '👑 ボス・月影の大グモ！『👅極・舌フック(Lv.3)』で引き落とし『☀️ビーム』で闇を砕け！',
+        doors: { S: { to: 4, lockedBy: 'boss' } },
+        bosses: [{ kind: 'bossMoonSpider', x: 0, z: -2.0 }],
+      },
+    ],
+  },
+
+  // ============================================================
+  // ⑫ 月の祭壇（月の祭壇・極技：極・脱皮ステルス Lv.3）
+  // ============================================================
+  moonAltar: {
+    id: 'moonAltar',
+    world: 'world3',
+    name: '⑫ 月の祭壇',
+    subtitle: '全ギミック総復習！『極・脱皮ステルス(Lv.3)』を習得し大フクロウ王へ挑め',
+    badgeColor: '#e0e7ff',
+    crestId: 'crest_moon',
+    skillId: 'moltStealth',
+    skillLevel: 3,
+    recLv: 46,
+    floorA: 0x1e1b4b,
+    floorB: 0x312e81,
+    wallHex: 0x0f172a,
+    skyColor: 0x090d1e,
+    fogColor: 0x1e1b4b,
+    sunColor: 0xe0e7ff,
+    sunIntensity: 0.88,
+    rooms: [
+      {
+        index: 0,
+        name: '新月扉と灯火の前室',
+        gridX: 0, gridY: 0,
+        hint: '北の扉は『🌑新月』の間だけ開く！影を活かして進もう',
+        banner: '⑫ 月の祭壇 — 🌑新月になると北の影扉が開くぞ！',
+        exitPortal: { x: 0, z: 7.8 },
+        doors: { N: { to: 1, lockedBy: 'newMoon' } },
+        hidingSpots: [
+          { type: 'rockCrevice', x: -5.4, z: 1.8, radius: 1.55 },
+          { type: 'rockCrevice', x: 5.4, z: -1.8, radius: 1.55 },
+        ],
+        enemies: [
+          { kind: 'nightMoth', x: -3.5, z: -2.5 },
+          { kind: 'swampToad', x: 3.5, z: -2.5 },
+        ],
+        hintSigns: [{ x: 0, z: 3.6, text: '🌑新月で開く影扉!' }],
+      },
+      {
+        index: 1,
+        name: '四技試練の回廊',
+        gridX: 0, gridY: 1,
+        hint: 'ほたる灯籠を光らせ、奥のレバーを『👅極・舌フック』で引いて扉を開け！',
+        doors: { S: { to: 0 }, N: { to: 2, lockedBy: 'puzzle' } },
+        sunCrystals: [
+          { id: 'ma1_c1', x: -6.0, z: 1.5, litBySunBask: true },
+          { id: 'ma1_c2', x: 6.0, z: 1.5, litBySunBask: true },
+        ],
+        remoteLevers: [
+          { id: 'ma1_lv1', x: 0, z: -5.4 },
+        ],
+        windZones: [
+          { minX: -9, maxX: 9, minZ: -2.2, maxZ: -0.2, forceX: -9.5, forceZ: 0, requiresLv2Stealth: true },
+        ],
+        enemies: [
+          { kind: 'nightSpider', x: -4.2, z: -4.2 },
+          { kind: 'nightMoth', x: 4.2, z: -4.2 },
+        ],
+      },
+      {
+        index: 2,
+        name: '極脱皮の祭壇',
+        gridX: 0, gridY: 2,
+        hint: '祭壇で『🌑極・脱皮ステルス(Lv.3)』に覚醒し、月影の結界柵をすり抜けろ！',
+        banner: '🌙 極覚醒祭壇！『🌑極・脱皮ステルス(Lv.3)』を手に入れよう！',
+        doors: { S: { to: 1 }, N: { to: 3 } },
+        skillAltar: { skillId: 'moltStealth', level: 3, x: 0, z: 3.4 },
+        lightBarriers: [
+          {
+            id: 'ma2_lb',
+            x: 0, z: -4.0, w: 22, d: 0.55,
+            requiredSkillLevel: 3,
+            requiredHint: '🌙 月影の結界柵！『🌑極・脱皮ステルス(Lv.3)』ですり抜けろ！',
+          },
+        ],
+        hintSigns: [{ x: 4.8, z: 2.2, text: '🌑極脱皮(Lv.3)で月結界突破' }],
+      },
+      {
+        index: 3,
+        name: '黄昏フクロウの回廊',
+        gridX: 0, gridY: 3,
+        hint: '中ボス『黄昏フクロウ』を倒せ！闇ベールは光で暴け！',
+        banner: '⚔️ 中ボス『黄昏フクロウ』！光で暴いて『🌑極・脱皮』で翻弄しろ！',
+        doors: { S: { to: 2 }, N: { to: 4, lockedBy: 'midboss' } },
+        sunTiles: [{ x: 0, z: 2.0, r: 2.0 }],
+        midBosses: [{ kind: 'duskOwl', x: 0, z: -2.2 }],
+      },
+      {
+        index: 4,
+        name: '月祭壇の祠',
+        gridX: 0, gridY: 4,
+        hint: '祠でセーブ＆準備！北は影のフクロウの間',
+        doors: { S: { to: 3 }, N: { to: 5 } },
+        saveShrine: { id: 'shrine_w3_d4', label: '月祭壇の祠', x: 0, z: 0 },
+        enemies: [
+          { kind: 'glowBug', x: -5.5, z: -2.0 },
+          { kind: 'glowBug', x: 5.5, z: -2.0 },
+        ],
+      },
+      {
+        index: 5,
+        name: '影のフクロウの聖域',
+        gridX: 0, gridY: 5,
+        hint: '闇ベールは『☀️極ビーム/ひなた』で暴き、月蝕波は『🌑極・脱皮(Lv.3)』ですり抜け抜け殻爆破！',
+        banner: '👑 ボス・影のフクロウ！光で暴き『🌑極・脱皮(Lv.3)』の抜け殻大爆発を叩き込め！',
+        doors: { S: { to: 4, lockedBy: 'boss' } },
+        sunTiles: [{ x: 0, z: 2.6, r: 2.2 }],
+        bosses: [{ kind: 'bossShadowOwl', x: 0, z: -2.2 }],
       },
     ],
   },

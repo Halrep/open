@@ -1426,8 +1426,9 @@ export class KanahebiGame {
       bossAttackCount: 0,
       bossPhase: 1,
       bossTimer: 0,
-      airborne: kind === 'bossGreatSpider' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || (kind === 'bossTwinCrow' && opts.twinRole === 'hover'),
-      highAltitude: kind === 'bossGiantToad' || kind === 'bossEagleGeneral',
+      airborne: kind === 'bossGreatSpider' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossMoonSpider' || (kind === 'bossTwinCrow' && opts.twinRole === 'hover'),
+      highAltitude: kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossMoonSpider',
+      requiresLv3Hook: kind === 'bossMoonSpider',
       burrowed: false,
       armorActive: kind === 'antCaptain' || kind === 'giantMantis' || kind === 'giantRiverCrab'
         || kind === 'bossQueenAnt' || kind === 'bossCrowKing' || kind === 'bossHornetQueen' || kind === 'bossKiteKing'
@@ -1435,9 +1436,9 @@ export class KanahebiGame {
       requiresLv2Tackle: kind === 'giantRiverCrab' || kind === 'bossHornetQueen' || kind === 'bossKiteKing',
       requiresLv3Tackle: kind === 'bossVenomToad',
       requiresLv2Beam: kind === 'bossGoldenSnake',
-      darkBarrier: kind === 'bossGoldenSnake',
-      shadowVeil: kind === 'bossGreatMoth',
-      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
+      darkBarrier: kind === 'bossGoldenSnake' || kind === 'bossMoonSpider',
+      shadowVeil: kind === 'bossGreatMoth' || kind === 'bossShadowOwl',
+      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || kind === 'bossMoonSpider' || kind === 'bossShadowOwl' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
       darkBarrierTimer: 0,
       novaCd: 11.0,
       twinRole: opts.twinRole || 'swoop',
@@ -2321,28 +2322,30 @@ export class KanahebiGame {
     this.moltHusk = null;
 
     if (husk.explosive) {
-      const rad = GAME_CONFIG.moltHuskExplodeRadius || 5.0;
-      const dmg = this.effectiveAttack * (GAME_CONFIG.moltHuskExplodeDmgMult || 2.2);
-      this.spawnSlashEffect(rad, 0xfacc15, husk.x, husk.z);
-      this.spawnVoxelBurst(husk.x, husk.z, 0xa855f7, 16);
+      const isLv3 = !!husk.lv3;
+      const rad = isLv3 ? (GAME_CONFIG.moltHuskExplodeLv3Radius || 7.2) : (GAME_CONFIG.moltHuskExplodeRadius || 5.0);
+      const dmg = this.effectiveAttack * (isLv3 ? (GAME_CONFIG.moltHuskExplodeLv3DmgMult || 3.1) : (GAME_CONFIG.moltHuskExplodeDmgMult || 2.2));
+      this.spawnSlashEffect(rad, isLv3 ? 0xa5b4fc : 0xfacc15, husk.x, husk.z);
+      this.spawnVoxelBurst(husk.x, husk.z, isLv3 ? 0xc4b5fd : 0xa855f7, isLv3 ? 24 : 16);
       soundEngine.play('shatter');
-      this.cameraShake = Math.max(this.cameraShake, 0.34);
-      this.emitFloatingText('💥 抜け殻爆発！', husk.x, 2.2, husk.z, '#fde047', true);
+      this.cameraShake = Math.max(this.cameraShake, isLv3 ? 0.48 : 0.34);
+      this.emitFloatingText(isLv3 ? '💥 極・抜け殻大爆発！' : '💥 抜け殻爆発！', husk.x, 2.2, husk.z, isLv3 ? '#e0e7ff' : '#fde047', true);
       for (let i = this.creatures.length - 1; i >= 0; i--) {
         const c = this.creatures[i];
         if (c.spec.isPrey || c.burrowed) continue;
         if (Math.hypot(c.x - husk.x, c.z - husk.z) <= rad + c.spec.radius) {
           let brokeShield = false;
-          if (c.spec.isBoss && (c.darkBarrier || c.armorActive || c.gimmickShield)) {
+          if (c.spec.isBoss && (c.darkBarrier || c.armorActive || c.gimmickShield || (isLv3 && c.shadowVeil))) {
             c.darkBarrier = false;
             c.armorActive = false;
             c.gimmickShield = false;
+            if (isLv3) c.shadowVeil = false;
             c.bossTimer = 0;
             brokeShield = true;
             this.emitFloatingText('💥 抜け殻爆発でブレイク！', c.x, 3.4, c.z, '#fde047', true);
             this.callbacks.onBanner('💥 抜け殻爆発でボスの守りを吹き飛ばしブレイク！');
           }
-          c.stunTimer = Math.max(c.stunTimer, c.spec.isBoss ? (brokeShield ? 4.5 : 2.5) : 2.8);
+          c.stunTimer = Math.max(c.stunTimer, c.spec.isBoss ? (brokeShield ? (isLv3 ? 5.8 : 4.5) : (isLv3 ? 3.5 : 2.5)) : (isLv3 ? 4.0 : 2.8));
           const res = this.applyDamageToCreature(c, dmg, 12.0, {
             ignoreBackstab: true,
             breakGimmick: true,
@@ -2633,7 +2636,7 @@ export class KanahebiGame {
     const k = c.spec.kind;
     const isFlyer = [
       'crowScout', 'crowSentinel', 'bossTwinCrow', 'bossCrowKing', 'bossCrow',
-      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth', 'lanternMoth', 'bossGreatMoth',
+      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth', 'lanternMoth', 'bossGreatMoth', 'duskOwl', 'bossShadowOwl',
     ].includes(k);
     const hoverY = c.airborne
       ? (c.highAltitude ? 5.6 : 4.0) + Math.sin(c.animPhase * 1.2) * 0.25
@@ -2692,7 +2695,7 @@ export class KanahebiGame {
       c.rig.animParts.forEach((seg, idx) => {
         seg.position.x = Math.sin(c.animPhase - idx * 0.7) * 0.14;
       });
-    } else if (['spider', 'venomSpider', 'bossGreatSpider', 'riverCrab', 'giantRiverCrab', 'nightSpider'].includes(k)) {
+    } else if (['spider', 'venomSpider', 'bossGreatSpider', 'riverCrab', 'giantRiverCrab', 'nightSpider', 'elderSpider', 'bossMoonSpider'].includes(k)) {
       c.rig.animParts.forEach((leg, idx) => {
         const s = idx % 2 === 0 ? 1 : -1;
         leg.rotation.y = Math.sin(c.animPhase + idx) * 0.25 * s;

@@ -103,6 +103,19 @@ export function updateBossAI(game, c, dt) {
     case 'bossVenomToad':
       updateVenomToad(game, c, tx, tz, dist, nx, nz, dt, spdMult);
       break;
+    // ワールド3 ボス群（PR 3: ⑪古木の迷路・⑫月の祭壇）
+    case 'elderSpider':
+      updateElderSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'bossMoonSpider':
+      updateMoonSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'duskOwl':
+      updateDuskOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'bossShadowOwl':
+      updateShadowOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
     default:
       break;
   }
@@ -1133,6 +1146,129 @@ function updateVenomToad(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     // 大跳躍プレス攻撃
     c.telegraphLeft = enraged ? 0.78 : 0.92;
     game.spawnEnemyTelegraph(c, tx, tz, 4.2, 0xc084fc);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.15 : 1.0), dt);
+}
+
+// ============================================================
+// ワールド3 ダンジョン⑪・⑫ 中ボス＆ボス（月影の大グモ・影のフクロウ）
+// ============================================================
+function updateElderSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  if (c.airborne) {
+    c.rig.setAlertState('hookTarget');
+    if (c.attackCd <= 0) {
+      c.attackCd = 1.9;
+      spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.82, 3, 0x818cf8);
+      soundEngine.play('bossWarning');
+    }
+    return;
+  }
+  if (c.bossTimer >= 6.5) {
+    c.airborne = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🕸️ 高い枝へ登った！舌フックで落とせ！', c.x, 3.4, c.z, '#f472b6', true);
+    return;
+  }
+  if (c.attackCd <= 0) {
+    c.telegraphLeft = 0.82;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.4, 0x6366f1);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
+}
+
+function updateMoonSpider(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  const enraged = c.hp <= c.maxHP * 0.5;
+  if (enraged && !c.enragedTriggered) {
+    c.enragedTriggered = true;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🕷️ 月影の大グモが激昂！『👅極・舌フック(Lv.3)』と『☀️太陽ビーム』で崩せ！');
+  }
+  if (c.airborne) {
+    c.rig.setAlertState(c.darkBarrier ? 'barrier' : 'hookTarget');
+    if (c.attackCd <= 0) {
+      c.attackCd = enraged ? 1.6 : 1.95;
+      spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.85, enraged ? 5 : 4, 0x818cf8);
+      soundEngine.play('bossWarning');
+    }
+    return;
+  }
+  c.rig.setAlertState(c.darkBarrier ? 'barrier' : null);
+  if (c.bossTimer >= (enraged ? 5.2 : 6.4)) {
+    c.airborne = true;
+    c.highAltitude = true;
+    c.requiresLv3Hook = true;
+    c.darkBarrier = true;
+    c.gimmickShield = true;
+    c.bossTimer = 0;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🕸️ 月影の大グモが月糸で吊り上がった！『👅極・舌フック(Lv.3)』で引き落とせ！');
+    return;
+  }
+  if (c.attackCd <= 0) {
+    c.telegraphLeft = enraged ? 0.72 : 0.85;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.8, 0x6366f1);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
+}
+
+function updateDuskOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  if (!c.shadowVeil && c.bossTimer >= 6.8) {
+    c.shadowVeil = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🌑 影に溶けた！光で照らせ！', c.x, 3.0, c.z, '#c4b5fd', true);
+  }
+  c.rig.setAlertState(c.shadowVeil ? 'barrier' : null);
+  if (c.attackCd <= 0) {
+    c.telegraphLeft = 0.78;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.5, 0x818cf8);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
+}
+
+function updateShadowOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  const enraged = c.hp <= c.maxHP * 0.5;
+  if (enraged && !c.enragedTriggered) {
+    c.enragedTriggered = true;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🦉 影のフクロウが激昂！光でベールを破り、『🌑極・脱皮(Lv.3)』で月蝕波をすり抜けろ！');
+  }
+  if (!c.shadowVeil && c.bossTimer >= (enraged ? 5.2 : 6.4)) {
+    c.shadowVeil = true;
+    c.gimmickShield = true;
+    c.bossTimer = 0;
+    soundEngine.play('moltStealth');
+    game.callbacks.onBanner('🌑 影のフクロウが闇のベールに消えた！『☀️極ビーム』か『☀️ひなた』で炙り出せ！');
+  }
+  c.rig.setAlertState(c.shadowVeil ? 'barrier' : null);
+
+  c.novaCd = Math.max(0, (c.novaCd ?? 10.0) - dt);
+  if (c.novaCd <= 0) {
+    c.novaCd = enraged ? 9.0 : 11.0;
+    game.spawnHazard(c.x, c.z, 9.4, 2.0, c.effectiveAttack * 1.25, 0x6366f1, { isDarkNova: true, requiresLv2Stealth: true });
+    soundEngine.play('windGust');
+    game.callbacks.onBanner('🌙 月蝕の衝撃波！『🌑極・脱皮ステルス(Lv.3)』ですり抜け、抜け殻大爆発を叩き込め！');
+    return;
+  }
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1) {
+      c.attackCd = enraged ? 1.65 : 2.0;
+      spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.88, enraged ? 5 : 4, 0x6366f1);
+      soundEngine.play('bossWarning');
+      return;
+    }
+    c.telegraphLeft = enraged ? 0.68 : 0.80;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.8, 0x818cf8);
     return;
   }
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.15 : 1.0), dt);

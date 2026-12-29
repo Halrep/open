@@ -995,6 +995,61 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       root.add(armorMesh);
       break;
     }
+    case 'elderSpider':
+    case 'bossMoonSpider': {
+      const isMain = kind === 'bossMoonSpider';
+      const g = new THREE.Group();
+      g.scale.setScalar(isMain ? 1.72 : 1.32);
+      body.add(g);
+      addPart(0.95, 0.65, 1.15, isMain ? 0x1e1b4b : 0x312e81, 0, 0.60, 0.30, g, { emissive: 0x4338ca, emissiveIntensity: 0.45 });
+      addPart(0.62, 0.48, 0.60, 0x312e81, 0, 0.56, -0.52, g);
+      addPart(0.38, 0.14, 0.38, 0xe0e7ff, 0, 0.96, 0.32, g, { emissive: 0xa5b4fc, emissiveIntensity: 1.1 });
+      for (const s of [-1, 1]) {
+        addPart(0.16, 0.16, 0.16, 0xfef08a, s * 0.16, 0.70, -0.84, g, { emissive: 0xfacc15, emissiveIntensity: 1.1 });
+        for (const z of [-0.36, -0.10, 0.16, 0.42]) {
+          const leg = addPart(0.76, 0.10, 0.10, 0x0f172a, s * 0.72, 0.42, z, g);
+          leg.rotation.z = s * -0.35;
+          animParts.push(leg);
+        }
+      }
+      if (isMain) {
+        darkBarrierMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(2.7, 18, 12),
+          getMaterial(0x818cf8, { opacity: 0.34, emissive: 0x4f46e5, emissiveIntensity: 1.15, unique: true, doubleSide: true })
+        );
+        darkBarrierMesh.position.y = 1.4;
+        darkBarrierMesh.visible = false;
+        root.add(darkBarrierMesh);
+      }
+      break;
+    }
+    case 'duskOwl':
+    case 'bossShadowOwl': {
+      const isMain = kind === 'bossShadowOwl';
+      const g = new THREE.Group();
+      g.scale.setScalar(isMain ? 1.85 : 1.38);
+      body.add(g);
+      addPart(0.86, 0.92, 0.88, isMain ? 0x1e1b4b : 0x334155, 0, 0.76, 0, g, { emissive: isMain ? 0x312e81 : 0x1e293b, emissiveIntensity: 0.45 });
+      addPart(0.76, 0.62, 0.68, isMain ? 0x312e81 : 0x475569, 0, 1.36, -0.12, g);
+      addPart(0.20, 0.18, 0.30, 0xfacc15, 0, 1.24, -0.52, g, { emissive: 0xca8a04, emissiveIntensity: 0.5 });
+      for (const s of [-1, 1]) {
+        // ミミズク風の羽角＆光る目
+        addPart(0.14, 0.32, 0.14, 0xc7d2fe, s * 0.32, 1.78, -0.10, g, { emissive: 0x818cf8, emissiveIntensity: 0.7 });
+        addPart(0.20, 0.20, 0.12, 0xfef08a, s * 0.20, 1.40, -0.46, g, { emissive: 0xfacc15, emissiveIntensity: 1.3 });
+        const wing = addPart(1.15, 0.14, 0.82, isMain ? 0x4338ca : 0x475569, s * 0.92, 0.92, 0.06, g, { emissive: 0x3730a3, emissiveIntensity: 0.4 });
+        animParts.push(wing);
+      }
+      if (isMain) {
+        darkBarrierMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(2.8, 18, 12),
+          getMaterial(0x6366f1, { opacity: 0.34, emissive: 0x4338ca, emissiveIntensity: 1.2, unique: true, doubleSide: true })
+        );
+        darkBarrierMesh.position.y = 1.6;
+        darkBarrierMesh.visible = false;
+        root.add(darkBarrierMesh);
+      }
+      break;
+    }
     default:
       addPart(0.5, 0.5, 0.5, 0x999999, 0, 0.25, 0);
   }
