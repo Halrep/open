@@ -2443,7 +2443,7 @@ export class KanahebiGame {
     const k = c.spec.kind;
     const isFlyer = [
       'crowScout', 'crowSentinel', 'bossTwinCrow', 'bossCrowKing', 'bossCrow',
-      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada',
+      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth',
     ].includes(k);
     const hoverY = c.airborne
       ? (c.highAltitude ? 5.6 : 4.0) + Math.sin(c.animPhase * 1.2) * 0.25
@@ -2490,7 +2490,7 @@ export class KanahebiGame {
       c.rig.animParts.forEach((seg, idx) => {
         seg.position.x = Math.sin(c.animPhase - idx * 0.7) * 0.14;
       });
-    } else if (['spider', 'venomSpider', 'bossGreatSpider', 'riverCrab', 'giantRiverCrab'].includes(k)) {
+    } else if (['spider', 'venomSpider', 'bossGreatSpider', 'riverCrab', 'giantRiverCrab', 'nightSpider'].includes(k)) {
       c.rig.animParts.forEach((leg, idx) => {
         const s = idx % 2 === 0 ? 1 : -1;
         leg.rotation.y = Math.sin(c.animPhase + idx) * 0.25 * s;
@@ -2504,7 +2504,7 @@ export class KanahebiGame {
           part.rotation.y = Math.sin(c.animPhase + idx) * 0.22 * s;
         }
       });
-    } else if (k === 'goldenBeetle' || k === 'rainbowBeetle' || k === 'bambooBeetle') {
+    } else if (k === 'goldenBeetle' || k === 'rainbowBeetle' || k === 'bambooBeetle' || k === 'glowBug') {
       c.rig.body.rotation.y = Math.sin(c.animPhase * 0.6) * 0.15;
     }
   }
