@@ -1050,6 +1050,42 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       }
       break;
     }
+    case 'bossOwlKing': {
+      const g = new THREE.Group();
+      g.scale.setScalar(2.35);
+      body.add(g);
+      // 荘厳な夜紺＋銀白の巨体
+      addPart(1.05, 1.15, 1.05, 0x0f172a, 0, 0.85, 0, g, { emissive: 0x1e1b4b, emissiveIntensity: 0.55 });
+      addPart(0.92, 0.72, 0.86, 0x1e1b4b, 0, 1.58, -0.10, g, { emissive: 0x312e81, emissiveIntensity: 0.5 });
+      // 胸の銀月紋様
+      addPart(0.56, 0.62, 0.14, 0xe0e7ff, 0, 0.86, -0.52, g, { emissive: 0xa5b4fc, emissiveIntensity: 0.9 });
+      // 鋭い黄金のクチバシ
+      addPart(0.24, 0.24, 0.36, 0xfacc15, 0, 1.44, -0.60, g, { emissive: 0xd97706, emissiveIntensity: 0.6 });
+      // 頭上の三日月王冠
+      addPart(0.74, 0.16, 0.18, 0xfef08a, 0, 2.04, -0.12, g, { emissive: 0xfacc15, emissiveIntensity: 1.25 });
+      for (const s of [-1, 1]) {
+        addPart(0.16, 0.44, 0.16, 0xfef08a, s * 0.36, 2.22, -0.12, g, { emissive: 0xfacc15, emissiveIntensity: 1.3 });
+        addPart(0.24, 0.24, 0.12, 0xfef08a, s * 0.24, 1.62, -0.54, g, { emissive: 0xfde047, emissiveIntensity: 1.5 });
+        const wing = addPart(1.55, 0.18, 1.05, 0x312e81, s * 1.18, 1.06, 0.06, g, { emissive: 0x6366f1, emissiveIntensity: 0.55 });
+        animParts.push(wing);
+        addPart(0.32, 0.10, 0.82, 0xe0e7ff, s * 1.72, 1.08, 0.08, g, { emissive: 0xa5b4fc, emissiveIntensity: 0.9 });
+      }
+      armorMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.3, 18, 12),
+        getMaterial(0xa5b4fc, { opacity: 0.32, emissive: 0x6366f1, emissiveIntensity: 1.0, unique: true, doubleSide: true })
+      );
+      armorMesh.position.y = 2.0;
+      armorMesh.visible = false;
+      root.add(armorMesh);
+      darkBarrierMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.7, 20, 14),
+        getMaterial(0x818cf8, { opacity: 0.38, emissive: 0x4338ca, emissiveIntensity: 1.3, unique: true, doubleSide: true })
+      );
+      darkBarrierMesh.position.y = 2.1;
+      darkBarrierMesh.visible = false;
+      root.add(darkBarrierMesh);
+      break;
+    }
     default:
       addPart(0.5, 0.5, 0.5, 0x999999, 0, 0.25, 0);
   }
@@ -1057,10 +1093,10 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
   // ボスオーラ＆舌フックターゲットリング
   let bossAuraMesh = null;
   if (isBoss) {
-    const auraRadius = kind === 'bossKiteKing' ? 2.95 : (kind === 'bossCrowKing' ? 2.75 : 2.15);
+    const auraRadius = kind === 'bossOwlKing' ? 3.15 : (kind === 'bossKiteKing' ? 2.95 : (kind === 'bossCrowKing' ? 2.75 : 2.15));
     const auraGeo = new THREE.TorusGeometry(auraRadius, 0.14, 8, 32);
-    const auraCol = kind === 'bossKiteKing' ? 0xf97316 : 0xc084fc;
-    const auraEmit = kind === 'bossKiteKing' ? 0xea580c : 0xa855f7;
+    const auraCol = kind === 'bossOwlKing' ? 0xa5b4fc : (kind === 'bossKiteKing' ? 0xf97316 : 0xc084fc);
+    const auraEmit = kind === 'bossOwlKing' ? 0x6366f1 : (kind === 'bossKiteKing' ? 0xea580c : 0xa855f7);
     const auraMat = getMaterial(auraCol, { opacity: 0.72, emissive: auraEmit, emissiveIntensity: 1.2, unique: true });
     bossAuraMesh = new THREE.Mesh(auraGeo, auraMat);
     bossAuraMesh.rotation.x = Math.PI / 2;

@@ -1359,7 +1359,13 @@ export class KanahebiGame {
 
   spawnFinalBossIfReady() {
     if (this.mapMode !== 'overworld') return;
-    if (this.currentWorldId === 'world3') return; // 大フクロウ王は PR4 で実装
+    if (this.currentWorldId === 'world3') {
+      if (this.state.world3Crests.length < WORLD3_CREST_ORDER.length || this.state.world3FinalBossDefeated) return;
+      if (this.creatures.some((c) => c.spec.isFinalBoss)) return;
+      this.finalBossSpawned = true;
+      this.spawnCreature('bossOwlKing', this.overworld.bossArenaCenter.x, this.overworld.bossArenaCenter.z, 0.2);
+      return;
+    }
     if (this.currentWorldId === 'world2') {
       if (this.state.world2Crests.length < WORLD2_CREST_ORDER.length || this.state.world2FinalBossDefeated) return;
       if (this.creatures.some((c) => c.spec.isFinalBoss)) return;
@@ -1437,8 +1443,10 @@ export class KanahebiGame {
       requiresLv3Tackle: kind === 'bossVenomToad',
       requiresLv2Beam: kind === 'bossGoldenSnake',
       darkBarrier: kind === 'bossGoldenSnake' || kind === 'bossMoonSpider',
-      shadowVeil: kind === 'bossGreatMoth' || kind === 'bossShadowOwl',
-      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || kind === 'bossMoonSpider' || kind === 'bossShadowOwl' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
+      shadowVeil: kind === 'bossGreatMoth' || kind === 'bossShadowOwl' || kind === 'bossOwlKing',
+      moonInvuln: false,
+      diveState: null,
+      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || kind === 'bossMoonSpider' || kind === 'bossShadowOwl' || kind === 'bossOwlKing' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
       darkBarrierTimer: 0,
       novaCd: 11.0,
       twinRole: opts.twinRole || 'swoop',
@@ -2636,7 +2644,7 @@ export class KanahebiGame {
     const k = c.spec.kind;
     const isFlyer = [
       'crowScout', 'crowSentinel', 'bossTwinCrow', 'bossCrowKing', 'bossCrow',
-      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth', 'lanternMoth', 'bossGreatMoth', 'duskOwl', 'bossShadowOwl',
+      'hornetScout', 'bossHornetQueen', 'falconGuard', 'falconTwin', 'bossEagleGeneral', 'bossKiteKing', 'thunderCicada', 'nightMoth', 'lanternMoth', 'bossGreatMoth', 'duskOwl', 'bossShadowOwl', 'bossOwlKing',
     ].includes(k);
     const hoverY = c.airborne
       ? (c.highAltitude ? 5.6 : 4.0) + Math.sin(c.animPhase * 1.2) * 0.25
@@ -2723,6 +2731,13 @@ export class KanahebiGame {
       return { hit: false, crit: false, backstab: false, defeated: false };
     }
     if (c.burrowed && !opts.allowBurrowed) {
+      return { hit: false, crit: false, backstab: false, defeated: false };
+    }
+
+    // 新月無敵バリア展開中（大フクロウ王 第2形態・新月時）は全攻撃無効
+    if (c.moonInvuln && !opts.breakGimmick) {
+      soundEngine.play('switchFail');
+      this.emitFloatingText('🌑 新月無敵！満月を待つか太陽ビームで水晶を砕け！', c.x, 3.8, c.z, '#a5b4fc', false);
       return { hit: false, crit: false, backstab: false, defeated: false };
     }
 

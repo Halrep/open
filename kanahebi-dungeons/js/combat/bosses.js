@@ -116,6 +116,9 @@ export function updateBossAI(game, c, dt) {
     case 'bossShadowOwl':
       updateShadowOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult);
       break;
+    case 'bossOwlKing':
+      updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
     default:
       break;
   }
@@ -139,6 +142,9 @@ function checkWorldBossReset(game, c) {
     c.bossTimer = 0;
     c.airborne = false;
     c.highAltitude = false;
+    c.moonInvuln = false;
+    c.diveState = null;
+    c.shadowVeil = c.spec.kind === 'bossOwlKing';
     c.darkBarrier = false;
     c.gimmickShield = false;
     c.armorActive = true;
@@ -1272,4 +1278,252 @@ function updateShadowOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     return;
   }
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.15 : 1.0), dt);
+}
+
+// ============================================================
+// ワールド3 最終ボス：大フクロウ王（全4段階・ゼロゴリ押しギミック戦）
+//   第1形態(100-75%): 闇のベール（☀️ひなた / ☀️極・太陽ビームで暴く）
+//   第2形態(75-50%):  月の羽根（🌑新月中無敵→🌕満月 or ☀️極ビームで月水晶破壊→👅極・舌フック撃墜）
+//   第3形態(50-25%):  爪の急降下（古木6本へ誘導激突で爪が刺さり大スタン→💥極タックル）
+//   第4形態(25-0%):   月蝕の嵐（闇ベール＋月蝕大波動(🌑極脱皮＆抜け殻爆発)＋急降下＋月水晶）
+// ============================================================
+function updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  if (checkWorldBossReset(game, c)) return;
+
+  const ratio = c.hp / Math.max(1, c.maxHP);
+  const bc = game.overworld.bossArenaCenter;
+  const elderTrees = game.overworld.elderTrees || [];
+
+  // フェーズ遷移：1 → 2 (<=75%) → 3 (<=50%) → 4 (<=25%)
+  if (ratio <= 0.25 && c.bossPhase < 4) {
+    c.bossPhase = 4;
+    c.airborne = false;
+    c.highAltitude = false;
+    c.moonInvuln = false;
+    c.diveState = null;
+    c.shadowVeil = true;
+    c.darkBarrier = true;
+    c.requiresLv2Beam = true;
+    c.armorActive = true;
+    c.requiresLv3Tackle = true;
+    c.gimmickShield = true;
+    c.bossTimer = 0;
+    c.novaCd = 7.0;
+    if (game.clearBossCrystals) game.clearBossCrystals();
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.cameraShake = 0.72;
+    game.spawnSlashEffect(8.5, 0xa5b4fc, c.x, c.z);
+    game.callbacks.onBanner('🌙 最終形態・月蝕の嵐！光・極フック・極タックル・極脱皮の全てで決着をつけろ！');
+    game.emitFloatingText('🌙 第4形態：月蝕の嵐！', c.x, 4.8, c.z, '#e0e7ff', true);
+  } else if (ratio <= 0.50 && c.bossPhase < 3) {
+    c.bossPhase = 3;
+    c.airborne = false;
+    c.highAltitude = false;
+    c.moonInvuln = false;
+    c.shadowVeil = false;
+    c.darkBarrier = false;
+    c.armorActive = true;
+    c.requiresLv3Tackle = true;
+    c.gimmickShield = false;
+    c.bossTimer = 0;
+    c.diveState = null;
+    if (game.clearBossCrystals) game.clearBossCrystals();
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.cameraShake = 0.55;
+    game.callbacks.onBanner('🌲 第3形態・爪の急降下！古木の陰へ誘導して爪を刺させ、『💥極タックル』を叩き込め！');
+    game.emitFloatingText('🦅 第3形態：爪の急降下！', c.x, 4.6, c.z, '#fef08a', true);
+  } else if (ratio <= 0.75 && c.bossPhase < 2) {
+    c.bossPhase = 2;
+    c.shadowVeil = false;
+    c.armorActive = false;
+    c.airborne = true;
+    c.highAltitude = true;
+    c.requiresLv3Hook = true;
+    c.gimmickShield = true;
+    c.bossTimer = 0;
+    c.diveState = null;
+    spawnArenaCrystals(game, bc.x, bc.z, true);
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.cameraShake = 0.5;
+    game.callbacks.onBanner('🌕 第2形態・月の羽根！新月中は無敵！満月＆『☀️極ビーム』で水晶を砕き『👅極フック』で落とせ！');
+    game.emitFloatingText('🌕 第2形態：月の羽根！', c.x, 4.8, c.z, '#c7d2fe', true);
+  }
+
+  // ===== 第1形態：闇のベール =====
+  if (c.bossPhase === 1) {
+    if (!c.shadowVeil) {
+      c.bossTimer += dt;
+      if (c.bossTimer >= 6.0) {
+        c.shadowVeil = true;
+        c.gimmickShield = true;
+        c.bossTimer = 0;
+        soundEngine.play('moltStealth');
+        game.callbacks.onBanner('🌑 大フクロウ王が闇のベールに消えた！『☀️ひなた』か『☀️極ビーム』で照らせ！');
+        game.emitFloatingText('🌑 闇のベール再展開！', c.x, 4.2, c.z, '#c4b5fd', true);
+      }
+    }
+    c.rig.setAlertState(c.shadowVeil ? 'barrier' : null);
+  }
+
+  // ===== 第2形態：月の羽根（新月無敵 / 満月・水晶破壊→極フック撃墜）=====
+  if (c.bossPhase === 2) {
+    c.bossTimer += dt;
+    const isNewMoon = game.state?.moonPhase === 'new';
+    const crystalCount = game.bossCrystals?.length || 0;
+    // 新月中は無敵バリア展開！満月かつ水晶0個でフック撃墜可能
+    c.moonInvuln = isNewMoon && crystalCount > 0;
+    c.darkBarrier = c.moonInvuln;
+
+    if (c.airborne) {
+      c.rig.setAlertState(crystalCount > 0 || c.moonInvuln ? 'barrier' : 'hookTarget');
+      const orbitA = game.animClock * 0.9;
+      c.x = bc.x + Math.cos(orbitA) * 5.2;
+      c.z = bc.z + Math.sin(orbitA) * 5.2;
+      if (c.attackCd <= 0) {
+        c.attackCd = isNewMoon ? 1.55 : 1.95;
+        spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.85, isNewMoon ? 6 : 4, isNewMoon ? 0x6366f1 : 0xe0e7ff);
+        soundEngine.play('bossWarning');
+      }
+      return;
+    }
+    if (c.bossTimer > 5.4) {
+      c.airborne = true;
+      c.highAltitude = true;
+      c.requiresLv3Hook = true;
+      c.bossTimer = 0;
+      spawnArenaCrystals(game, bc.x, bc.z, true);
+      game.callbacks.onBanner('🌕 大フクロウ王が再び月空へ！『☀️極ビーム』で水晶を砕き『👅極フック』で落とせ！');
+      return;
+    }
+    c.rig.setAlertState(null);
+  }
+
+  // ===== 第3形態＆第4形態の急降下ギミック（古木激突で爪が刺さり大スタン！）=====
+  if (c.bossPhase === 3 || c.bossPhase === 4) {
+    if (c.diveState) {
+      if (c.diveState.phase === 'windup') {
+        c.diveState.left -= dt;
+        c.facing = Math.atan2(-c.diveState.dx, -c.diveState.dz);
+        if (c.diveState.left <= 0) {
+          c.diveState.phase = 'rush';
+          c.diveState.left = 0.85;
+          soundEngine.play('bossEnrage');
+          game.emitFloatingText('🦅 爪の急降下！！', c.x, 3.8, c.z, '#fb7185', true);
+        }
+        return;
+      }
+      if (c.diveState.phase === 'rush') {
+        c.diveState.left -= dt;
+        const rushSpd = 18.5 * spdMult;
+        c.x += c.diveState.dx * rushSpd * dt;
+        c.z += c.diveState.dz * rushSpd * dt;
+
+        // 古木6本との激突判定！古木に爪が刺さって大スタン＆鎧粉砕！
+        for (const tree of elderTrees) {
+          if (Math.hypot(c.x - tree.x, c.z - tree.z) <= 2.45) {
+            c.diveState = null;
+            c.armorActive = false;
+            c.shadowVeil = false;
+            c.darkBarrier = false;
+            c.gimmickShield = false;
+            c.bossTimer = 0;
+            c.stunTimer = 6.5;
+            soundEngine.play('shatter');
+            game.cameraShake = 0.65;
+            game.spawnSlashEffect(5.6, 0xfef08a, c.x, c.z);
+            game.spawnVoxelBurst(tree.x, tree.z, 0x34d399, 20);
+            game.callbacks.onBanner('🌲 古木に爪が刺さった！大チャンス！『💥極・突進タックル』を叩き込め！');
+            game.emitFloatingText('🌲 古木激突＆大スタン！', c.x, 4.2, c.z, '#fde047', true);
+            return;
+          }
+        }
+        // プレイヤー命中判定
+        if (Math.hypot(c.x - game.playerPos.x, c.z - game.playerPos.z) <= c.spec.radius + 0.9 && !game.state.isMoltStealth) {
+          game.damagePlayer(c.effectiveAttack * 1.15, c.x, c.z);
+          c.diveState = null;
+          c.attackCd = 1.6;
+          return;
+        }
+        if (c.diveState.left <= 0 || Math.hypot(c.x - bc.x, c.z - bc.z) > 14.5) {
+          c.diveState = null;
+          c.attackCd = 1.4;
+        }
+        return;
+      }
+    }
+
+    // 第3形態の鎧再生＋急降下開始
+    if (c.bossPhase === 3) {
+      c.bossTimer += dt;
+      if (!c.armorActive && c.bossTimer >= 5.8) {
+        c.armorActive = true;
+        c.requiresLv3Tackle = true;
+        c.bossTimer = 0;
+        game.emitFloatingText('🛡 月羽の鎧再生！古木へ誘導か極タックル！', c.x, 4.2, c.z, '#c7d2fe', true);
+      }
+      c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+      if (c.attackCd <= 0) {
+        c.attackCd = 3.8;
+        c.diveState = { phase: 'windup', left: 0.95, dx: nx, dz: nz };
+        game.spawnEnemyTelegraph(c, tx, tz, 3.8, 0xf43f5e);
+        game.emitFloatingText('⚠️ 急降下予告！古木の陰へ！', c.x, 4.2, c.z, '#fb7185', true);
+        return;
+      }
+    }
+
+    // 第4形態（激昂・月蝕の嵐）：闇ベール＋月蝕大波動＋急降下の複合波状
+    if (c.bossPhase === 4) {
+      c.rig.setAlertState(c.shadowVeil || c.darkBarrier || c.armorActive ? 'barrier' : null);
+      if (!c.shadowVeil && !c.darkBarrier && !c.armorActive) {
+        c.bossTimer += dt;
+        if (c.bossTimer >= 6.0) {
+          c.shadowVeil = true;
+          c.darkBarrier = true;
+          c.requiresLv2Beam = true;
+          c.armorActive = true;
+          c.requiresLv3Tackle = true;
+          c.bossTimer = 0;
+          game.emitFloatingText('🌙 月蝕の守り再展開！光→古木or極タックル！', c.x, 4.4, c.z, '#e0e7ff', true);
+        }
+      }
+      c.novaCd = Math.max(0, (c.novaCd ?? 9.5) - dt);
+      if (c.novaCd <= 0) {
+        c.novaCd = 10.5;
+        game.spawnHazard(bc.x, bc.z, 10.4, 2.2, c.effectiveAttack * 1.45, 0x6366f1, { isDarkNova: true, requiresLv2Stealth: true });
+        soundEngine.play('windGust');
+        game.callbacks.onBanner('🌙 必殺・月蝕の大波動！『🌑極・脱皮ステルス(Lv.3)』ですり抜け抜け殻を爆破させろ！');
+        return;
+      }
+      if (c.attackCd <= 0) {
+        c.bossAttackCount++;
+        if (c.bossAttackCount % 3 === 0) {
+          c.attackCd = 3.6;
+          c.diveState = { phase: 'windup', left: 0.85, dx: nx, dz: nz };
+          game.emitFloatingText('⚠️ 月蝕急降下！古木へ誘導しろ！', c.x, 4.2, c.z, '#fb7185', true);
+          return;
+        }
+      }
+    }
+  }
+
+  // 通常攻撃（羽根弾ファン / 予告強打）
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1 && dist <= 16) {
+      c.attackCd = c.bossPhase === 4 ? 1.75 : 2.1;
+      spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.85, c.bossPhase >= 4 ? 6 : 5, 0x818cf8);
+      soundEngine.play('bossWarning');
+      game.emitFloatingText('🌙 月影の羽嵐！', c.x, 4.2, c.z, '#c7d2fe', false);
+      return;
+    }
+    if (dist <= c.spec.attackRange + 1.8) {
+      c.telegraphLeft = c.bossPhase >= 4 ? 0.65 : 0.82;
+      game.spawnEnemyTelegraph(c, tx, tz, 4.2, 0x6366f1);
+      return;
+    }
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (c.bossPhase >= 4 ? 1.2 : 1.0), dt);
 }
