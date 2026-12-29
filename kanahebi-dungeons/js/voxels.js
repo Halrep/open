@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 
 const matCache = new Map();
+const boxGeoCache = new Map();
 
 export function getMaterial(hex, opts = {}) {
   const { opacity = 1, emissive = 0x000000, emissiveIntensity = 0.65, roughness = 0.78, unique = false } = opts;
@@ -17,13 +18,45 @@ export function getMaterial(hex, opts = {}) {
     opacity,
     side: opacity < 1 ? THREE.DoubleSide : THREE.FrontSide,
   });
-  if (!unique) matCache.set(key, mat);
+  if (unique) {
+    mat.userData.unique = true;
+  } else {
+    matCache.set(key, mat);
+  }
   return mat;
+}
+
+function getBoxGeometry(w, h, l) {
+  const key = `${w.toFixed(3)}_${h.toFixed(3)}_${l.toFixed(3)}`;
+  let geo = boxGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.BoxGeometry(w, h, l);
+    geo.userData.cached = true;
+    boxGeoCache.set(key, geo);
+  }
+  return geo;
+}
+
+export function disposeObject(obj) {
+  if (!obj) return;
+  obj.traverse((child) => {
+    if (child.geometry && !child.geometry.userData?.cached) {
+      child.geometry.dispose();
+    }
+    if (child.material) {
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (m && m.userData?.unique) {
+          m.dispose();
+        }
+      }
+    }
+  });
 }
 
 export function makeBox(w, h, l, hex, opts = {}) {
   const { castShadow = true, receiveShadow = true } = opts;
-  const geo = new THREE.BoxGeometry(w, h, l);
+  const geo = getBoxGeometry(w, h, l);
   const mesh = new THREE.Mesh(geo, getMaterial(hex, opts));
   mesh.castShadow = castShadow;
   mesh.receiveShadow = receiveShadow;
@@ -364,13 +397,27 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       addPart(0.5, 0.5, 0.5, 0x999999, 0, 0.25, 0);
   }
 
-  // 天敵の頭上HPバー
+  // ボス第2形態オーラ
+  let bossAuraMesh = null;
+  if (isBoss) {
+    const auraGeo = new THREE.TorusGeometry(2.35, 0.14, 8, 32);
+    const auraMat = getMaterial(0xc084fc, { opacity: 0.72, emissive: 0xa855f7, emissiveIntensity: 1.2, unique: true });
+    bossAuraMesh = new THREE.Mesh(auraGeo, auraMat);
+    bossAuraMesh.rotation.x = Math.PI / 2;
+    bossAuraMesh.position.y = 0.14;
+    bossAuraMesh.visible = false;
+    root.add(bossAuraMesh);
+  }
+
+  // 天敵の頭上HPバー（左詰め減少）
   let hpBarGroup = null;
   let hpFillMesh = null;
+  let hpBarWidth = 0;
   if (!isPrey) {
     const bw = isBoss ? 2.6 : 1.15;
     const bh = isBoss ? 0.20 : 0.14;
     const yPos = isBoss ? 3.65 : 1.45;
+    hpBarWidth = bw;
     hpBarGroup = new THREE.Group();
     hpBarGroup.position.set(0, yPos, 0);
 
@@ -392,6 +439,13 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
     animParts,
     hpBarGroup,
     hpFillMesh,
+    bossAuraMesh,
+    setHP(ratio) {
+      if (!hpFillMesh || hpBarWidth <= 0) return;
+      const r = Math.max(0.01, Math.min(1, ratio));
+      hpFillMesh.scale.x = r;
+      hpFillMesh.position.x = -hpBarWidth * (1 - r) * 0.5;
+    },
     setFlash(active) {
       for (const item of flashMeshes) {
         if (active) {
@@ -418,9 +472,9 @@ export function buildXPOrb(isScaleGem) {
   return mesh;
 }
 
-export function buildTelegraphRing(radius) {
+export function buildTelegraphRing(radius, colorHex = 0xef4444) {
   const geo = new THREE.CylinderGeometry(radius, radius, 0.05, 32);
-  const mat = getMaterial(0xef4444, { opacity: 0.42, emissive: 0xdc2626, emissiveIntensity: 0.95, unique: true });
+  const mat = getMaterial(colorHex, { opacity: 0.42, emissive: colorHex, emissiveIntensity: 0.95, unique: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = 0.05;
   return mesh;
@@ -431,6 +485,36 @@ export function buildSlashRing(radius, colorHex) {
   const mat = getMaterial(colorHex, { opacity: 0.85, emissive: colorHex, emissiveIntensity: 1.0, unique: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = Math.PI / 2;
+  return mesh;
+}
+
+export function buildTargetRing() {
+  const geo = new THREE.TorusGeometry(0.85, 0.06, 8, 24);
+  const mat = getMaterial(0xfacc15, { opacity: 0.78, emissive: 0xf59e0b, emissiveIntensity: 1.0, unique: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.y = 0.06;
+  mesh.visible = false;
+  return mesh;
+}
+
+export function buildCompassArrow() {
+  const group = new THREE.Group();
+  const coneGeo = new THREE.ConeGeometry(0.26, 0.56, 4);
+  const mat = getMaterial(0xc084fc, { opacity: 0.9, emissive: 0xa855f7, emissiveIntensity: 1.1, unique: true });
+  const tip = new THREE.Mesh(coneGeo, mat);
+  tip.rotation.x = -Math.PI / 2;
+  tip.position.set(0, 0.55, -1.9);
+  group.add(tip);
+  group.visible = false;
+  return group;
+}
+
+export function buildAmbientMote() {
+  const mat = getMaterial(0xfef08a, { opacity: 0.65, emissive: 0xfacc15, emissiveIntensity: 1.0, unique: true });
+  const mesh = new THREE.Mesh(getBoxGeometry(0.12, 0.12, 0.12), mat);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
   return mesh;
 }
 
@@ -474,7 +558,13 @@ export function buildSunStoneSlab() {
   b.position.y = 0.16;
   const inner = makeBox(2.4, 0.22, 1.8, 0xe7dbc3);
   inner.position.y = 0.38;
-  g.add(b, inner);
+  const sunRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.05, 6, 24),
+    getMaterial(0xfacc15, { opacity: 0.72, emissive: 0xf59e0b, emissiveIntensity: 1.0 })
+  );
+  sunRing.rotation.x = Math.PI / 2;
+  sunRing.position.y = 0.52;
+  g.add(b, inner, sunRing);
   return g;
 }
 

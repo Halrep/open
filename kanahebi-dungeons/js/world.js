@@ -74,12 +74,13 @@ export function buildWorld() {
   }
 
   // 3. はじまりの草むら：浅いキラキラ池
-  const pond = new THREE.Mesh(
-    new THREE.BoxGeometry(6.5, 0.08, 5.0),
+  const pond = { x: -22, z: 20, halfW: 3.25, halfD: 2.5 };
+  const pondMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(pond.halfW * 2, 0.08, pond.halfD * 2),
     getMaterial(0x38bdf8, { opacity: 0.78, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.2 })
   );
-  pond.position.set(-22, 0.02, 20);
-  root.add(pond);
+  pondMesh.position.set(pond.x, 0.02, pond.z);
+  root.add(pondMesh);
 
   // 4. 外周の木々・岩壁
   const step = 4.2;
@@ -125,11 +126,13 @@ export function buildWorld() {
     obstacles.push({ x, z, radius: 0.95 });
   }
 
-  // 日向ぼっこ岩場
+  // 日向ぼっこ岩場（乗るとポカポカ自動回復＋スキル回復加速）
+  const sunSlabs = [];
   for (const [x, z] of [[15, 10], [24, 18], [12, 24]]) {
     const slab = buildSunStoneSlab();
     slab.position.set(x, 0, z);
     root.add(slab);
+    sunSlabs.push({ x, z, radius: 2.15 });
   }
   for (const [x, z, s] of [[28, 8, 1.25], [19, 28, 1.15], [9, 16, 1.0], [28, 26, 1.3]]) {
     const rock = buildMossyRock(s, 0x9c8973);
@@ -183,6 +186,8 @@ export function buildWorld() {
   return {
     root,
     obstacles,
+    sunSlabs,
+    pond,
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
   };
