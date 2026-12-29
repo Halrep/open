@@ -37,6 +37,11 @@ export const GAME_CONFIG = {
   potionMaxCharge: 3,
   potionHealRatio: 0.45,
 
+  // 💎 ウロコ強化（ウロコの加護）コスト推移
+  scaleUpgradeCost(count) {
+    return 5 + count * 3;
+  },
+
   xpRequired(level) {
     return 35 + (level - 1) * 30 + (level - 1) * (level - 1) * 8;
   },
@@ -61,24 +66,40 @@ export const BIOMES = {
     name: 'はじまりの草むら',
     subtitle: 'ダンゴムシやアリがいっぱい！',
     badgeColor: '#22c55e',
+    skyColor: 0x7dd3fc,
+    fogColor: 0xbae6fd,
+    sunColor: 0xfff7ed,
+    sunIntensity: 1.25,
   },
   stumpWoods: {
     id: 'stumpWoods',
     name: '切り株の森',
     subtitle: 'バッタやクモがかくれているぞ',
     badgeColor: '#65a30d',
+    skyColor: 0x6ee7b7,
+    fogColor: 0xa7f3d0,
+    sunColor: 0xecfdf5,
+    sunIntensity: 1.12,
   },
   sunRocks: {
     id: 'sunRocks',
     name: '日向ぼっこ岩場',
-    subtitle: 'ムカデやシマヘビに気をつけろ！',
+    subtitle: '温かい岩で回復！ムカデやヘビに注意',
     badgeColor: '#d97706',
+    skyColor: 0xfde68a,
+    fogColor: 0xfef3c7,
+    sunColor: 0xffedd5,
+    sunIntensity: 1.38,
   },
   crowTerritory: {
     id: 'crowTerritory',
     name: 'カラスのなわばり',
     subtitle: 'ボス『大カラス』のすみか',
     badgeColor: '#dc2626',
+    skyColor: 0x3b1d5e,
+    fogColor: 0x4c1d95,
+    sunColor: 0xe9d5ff,
+    sunIntensity: 1.05,
   },
 };
 
@@ -87,6 +108,8 @@ export const CREATURE_SPECS = {
   ant: {
     kind: 'ant',
     name: 'クロアリ',
+    icon: '🐜',
+    trivia: '庭じゅうを走りまわる小さな虫。まずはアリを食べてお腹を満たそう！',
     isPrey: true,
     isBoss: false,
     maxHP: 14,
@@ -102,6 +125,8 @@ export const CREATURE_SPECS = {
   pillbug: {
     kind: 'pillbug',
     name: 'ダンゴムシ',
+    icon: '🪲',
+    trivia: 'のんびり歩くカナヘビの大好物。まるまる前にパクリと食べよう！',
     isPrey: true,
     isBoss: false,
     maxHP: 22,
@@ -117,6 +142,8 @@ export const CREATURE_SPECS = {
   grasshopper: {
     kind: 'grasshopper',
     name: 'トノサマバッタ',
+    icon: '🦗',
+    trivia: 'ピョンピョン高くジャンプして逃げる！ダッシュで追いつこう。',
     isPrey: true,
     isBoss: false,
     maxHP: 30,
@@ -132,6 +159,8 @@ export const CREATURE_SPECS = {
   goldenBeetle: {
     kind: 'goldenBeetle',
     name: '黄金カナブン',
+    icon: '✨',
+    trivia: 'ピカピカ光るレアな虫！食べると経験値と💎ウロコがたくさん手に入る！',
     isPrey: true,
     isBoss: false,
     maxHP: 36,
@@ -149,6 +178,8 @@ export const CREATURE_SPECS = {
   spider: {
     kind: 'spider',
     name: 'ジョロウグモ',
+    icon: '🕷️',
+    trivia: '切り株の森にひそむ天敵。しっぽムチでまとめて吹き飛ばそう！',
     isPrey: false,
     isBoss: false,
     maxHP: 55,
@@ -164,6 +195,8 @@ export const CREATURE_SPECS = {
   centipede: {
     kind: 'centipede',
     name: 'オオムカデ',
+    icon: '🐛',
+    trivia: '長い体でじりじり追ってくる強敵。3段コンボで押し返せ！',
     isPrey: false,
     isBoss: false,
     maxHP: 85,
@@ -179,6 +212,8 @@ export const CREATURE_SPECS = {
   snake: {
     kind: 'snake',
     name: 'シマヘビ',
+    icon: '🐍',
+    trivia: '赤い予兆のあと素早く飛びかかってくる！回避やしっぽ切りが有効だ。',
     isPrey: false,
     isBoss: false,
     maxHP: 150,
@@ -194,6 +229,8 @@ export const CREATURE_SPECS = {
   bossCrow: {
     kind: 'bossCrow',
     name: 'ボス・大カラス',
+    icon: '🐦‍⬛',
+    trivia: '庭を支配する巨大なカラス！体力が半分になると黒い羽根の連続攻撃を放つぞ！',
     isPrey: false,
     isBoss: true,
     maxHP: 420,
