@@ -87,16 +87,7 @@ export function updateStealthEnemyAI(game, c, dt) {
   const isHidden = isPlayerStealthHidden(game);
   const targetPos = decoy ? { x: decoy.x, z: decoy.z } : game.playerPos;
 
-  // ワールド3の月位相による視界変化（満月: 視界広 / 新月: 暗闇で隠れやすい、ひなた発光中は見られやすい）
-  let moonVisionMult = 1.0;
-  if (game.currentWorldId === 'world3') {
-    if (game.state?.moonPhase === 'new') {
-      moonVisionMult = game.state?.isSunBasking ? 1.05 : 0.72;
-    } else {
-      moonVisionMult = 1.25;
-    }
-  }
-  const effectiveVisionMult = (diff.visionMult || 1.0) * moonVisionMult;
+  const effectiveVisionMult = diff.visionMult || 1.0;
 
   let sight = decoy
     ? { seen: Math.hypot(decoy.x - c.x, decoy.z - c.z) < 12, instant: true, dist: Math.hypot(decoy.x - c.x, decoy.z - c.z) }

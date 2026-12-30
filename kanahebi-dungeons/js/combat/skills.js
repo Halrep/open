@@ -22,6 +22,14 @@ function setSkillCd(game, skillId, val) {
   game.timers.specialCd = val;
 }
 
+function applyBreak(game, c, dur, opts = {}) {
+  if (typeof game.applyBossBreak === 'function') {
+    return game.applyBossBreak(c, dur, opts);
+  }
+  c.stunTimer = Math.max(c.stunTimer || 0, dur);
+  return true;
+}
+
 export function triggerSpecialSkill(game, skillIdArg = null) {
   const skillId = skillIdArg || game.state.activeSkill;
   if (!skillId || !SPECIAL_SKILLS[skillId] || game.grappleState) return;
@@ -213,7 +221,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     boss.airborne = false;
     boss.highAltitude = false;
     boss.gimmickShield = false;
-    boss.stunTimer = lv >= 3 ? 6.6 : (lv >= 2 ? 6.0 : 5.5);
+    applyBreak(game, boss, lv >= 3 ? 3.2 : (lv >= 2 ? 2.9 : 2.6), { brokeGimmick: true, forceExtend: true });
     boss.bossTimer = 0;
     boss.attackCd = 2.0;
     if (boss.rig.hookRingMesh) boss.rig.hookRingMesh.visible = false;
@@ -222,7 +230,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
       for (const other of game.creatures) {
         if (other.spec.kind === 'bossTwinCrow') {
           other.gimmickShield = false;
-          if (other !== boss) other.stunTimer = Math.max(other.stunTimer, 4.0);
+          if (other !== boss) applyBreak(game, other, 2.2, { brokeGimmick: true });
         }
       }
       game.callbacks.onBanner('💥 双子の連携を崩した！今が攻撃のチャンス！');
@@ -432,7 +440,7 @@ function activateSunBeam(game, spec, cf, lv = 1) {
           c.gimmickShield = false;
           c.bossTimer = 0;
           brokeShield = true;
-          c.stunTimer = Math.max(c.stunTimer, lv >= 3 ? 6.2 : 5.2);
+          applyBreak(game, c, lv >= 3 ? 3.0 : 2.5, { brokeGimmick: true });
           soundEngine.play('shatter');
           game.spawnSlashEffect(5.2, 0xfef08a, c.x, c.z);
           game.callbacks.onBanner('☀️ 光で闇のベールを剥いだ！今が総攻撃のチャンス！');
@@ -457,26 +465,26 @@ function activateSunBeam(game, spec, cf, lv = 1) {
             soundEngine.play('shatter');
             game.spawnSlashEffect(5.4, 0xfacc15, c.x, c.z);
             if (c.spec.isFinalBoss && c.armorActive) {
-              c.stunTimer = Math.max(c.stunTimer, 1.0);
+              applyBreak(game, c, 0.7, { brokeGimmick: true });
               game.callbacks.onBanner(c.requiresLv2Tackle
                 ? '💥 嵐の障壁を焼き切った！続けて『💥 真・突進タックル(Lv.2)』で鎧を砕け！'
                 : '💥 闇のバリアを砕いた！続けて『💥 突進タックル』で鎧を砕きブレイクしろ！');
               game.emitFloatingText('☀️ バリア破壊！次はタックル！', c.x, 3.6, c.z, '#fde047', true);
             } else {
-              c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 6.0 : 5.5);
+              applyBreak(game, c, lv >= 2 ? 3.0 : 2.6, { brokeGimmick: true });
               game.callbacks.onBanner('💥 障壁を焼き切りブレイク！今が総攻撃のチャンス！');
               game.emitFloatingText('☀️ 障壁破壊＆ブレイク！', c.x, 3.6, c.z, '#fde047', true);
             }
           }
         }
-        if ((c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') && !c.darkBarrier && (c.burrowed || c.gimmickShield || c.stunTimer <= 0)) {
+        if ((c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') && !c.darkBarrier && (c.burrowed || c.gimmickShield)) {
           c.burrowed = false;
           c.gimmickShield = false;
           c.bossTimer = 0;
           brokeShield = true;
           if (c.rig.moundMesh) c.rig.moundMesh.visible = false;
           c.rig.body.visible = true;
-          c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 6.0 : 5.5);
+          applyBreak(game, c, lv >= 2 ? 3.0 : 2.6, { brokeGimmick: true });
           soundEngine.play('shatter');
           game.emitFloatingText('☀️ 光でウロコ融解＆ブレイク！', c.x, 2.9, c.z, '#fde047', true);
         }
@@ -603,7 +611,7 @@ export function updateActiveSkills(game, dt) {
           c.armorActive = false;
           c.gimmickShield = false;
           c.bossTimer = 0;
-          c.stunTimer = lv >= 3 ? 6.4 : (lv >= 2 ? 6.0 : 5.5);
+          applyBreak(game, c, lv >= 3 ? 3.2 : (lv >= 2 ? 2.9 : 2.6), { brokeGimmick: true, forceExtend: true });
           brokeArmor = true;
           soundEngine.play('shatter');
           game.spawnSlashEffect(4.8, lv >= 3 ? 0xc084fc : 0xf59e0b, c.x, c.z);
@@ -612,12 +620,6 @@ export function updateActiveSkills(game, dt) {
             game.callbacks.onBanner('💥 鎧を粉砕してブレイク！今だ総攻撃を叩き込め！');
           }
         }
-      } else if (c.spec.isFinalBoss && c.bossPhase === 3 && !c.darkBarrier) {
-        c.stunTimer = Math.max(c.stunTimer, lv >= 2 ? 6.0 : 5.5);
-        brokeArmor = true;
-        soundEngine.play('shatter');
-        game.spawnSlashEffect(4.8, 0xf97316, c.x, c.z);
-        game.emitFloatingText('💥 ブレイク！総攻撃！', c.x, 3.6, c.z, '#fde047', true);
       } else if (!c.spec.isBoss) {
         c.stunTimer = lv >= 2 ? 1.8 : 1.4;
       }
