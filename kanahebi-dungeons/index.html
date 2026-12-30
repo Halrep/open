@@ -11,12 +11,22 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=20" />
+  <link rel="stylesheet" href="./styles.css?v=21" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
   <div id="damage-flash" aria-hidden="true"></div>
   <div id="fade-overlay" aria-hidden="true"></div>
+  <div id="cinematic-overlay" class="cinematic-overlay hidden" aria-hidden="true">
+    <div class="cinematic-bar top"></div>
+    <div class="cinematic-card">
+      <div id="cinematic-kicker" class="cinematic-kicker"></div>
+      <div id="cinematic-icon" class="cinematic-icon"></div>
+      <div id="cinematic-title" class="cinematic-title"></div>
+      <div id="cinematic-sub" class="cinematic-sub"></div>
+    </div>
+    <div class="cinematic-bar bottom"></div>
+  </div>
   <div id="floating-layer" aria-hidden="true"></div>
 
   <!-- プレイ中HUD（ミニマル＆クリア構成） -->
@@ -282,6 +292,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=20"></script>
+  <script type="module" src="./js/ui.js?v=21"></script>
 </body>
 </html>

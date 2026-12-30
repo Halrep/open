@@ -39,6 +39,42 @@ export function updateBossAI(game, c, dt) {
   const nz = dist > 0.01 ? dz / dist : -1;
   const spdMult = game.currentDifficulty.enemySpeedMult;
 
+  if (c.isOverworldRematch && !c.spec.isFinalBoss && game.mapMode === 'overworld') {
+    const homeDist = Math.hypot(game.playerPos.x - c.homeX, game.playerPos.z - c.homeZ);
+    const engaged = c.hp < c.maxHP || c.enragedTriggered;
+    if (!engaged && dist > 13.5) {
+      c.rig.setAlertState(c.armorActive || c.darkBarrier || c.shadowVeil ? 'barrier' : null);
+      return;
+    }
+    if (engaged && homeDist > 26) {
+      c.resetGraceTimer = (c.resetGraceTimer || 0) + dt;
+      if (c.resetGraceTimer >= 6.0) {
+        c.hp = c.maxHP;
+        c.x = c.homeX;
+        c.z = c.homeZ;
+        c.enragedTriggered = false;
+        c.airborne = ['bossGreatSpider', 'bossGiantToad', 'bossEagleGeneral', 'bossMoonSpider'].includes(c.spec.kind) || (c.spec.kind === 'bossTwinCrow' && c.twinRole === 'hover');
+        c.highAltitude = ['bossGiantToad', 'bossEagleGeneral', 'bossMoonSpider'].includes(c.spec.kind);
+        c.gimmickShield = ['bossBlueSnake', 'bossGiantToad', 'bossEagleGeneral', 'bossGreatMoth', 'bossMoonSpider', 'bossShadowOwl'].includes(c.spec.kind) || (c.spec.kind === 'bossTwinCrow' && c.twinRole !== 'hover');
+        c.darkBarrier = c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'bossMoonSpider';
+        c.shadowVeil = c.spec.kind === 'bossGreatMoth' || c.spec.kind === 'bossShadowOwl';
+        c.armorActive = c.spec.kind === 'bossQueenAnt' || c.spec.kind === 'bossHornetQueen' || c.spec.kind === 'bossVenomToad';
+        c.stunTimer = 0;
+        c.breakImmuneTimer = 0;
+        c.breakDamageTaken = 0;
+        c.resetGraceTimer = 0;
+        c.rig.setHP(1);
+        if (game.clearBossCrystals && c.spec.kind === 'bossGoldenSnake') game.clearBossCrystals();
+        c.crystalsInit = false;
+      }
+      c.rig.setAlertState(c.armorActive || c.darkBarrier || c.shadowVeil ? 'barrier' : null);
+      return;
+    }
+    if (homeDist <= 26) {
+      c.resetGraceTimer = 0;
+    }
+  }
+
   const isFinalEngaged = c.spec.isFinalBoss && (
     c.hp < c.maxHP || c.bossPhase > 1 || c.airborne || c.darkBarrier || (game.bossCrystals?.length || 0) > 0
   );
@@ -49,7 +85,7 @@ export function updateBossAI(game, c, dt) {
         c.rig.setAlertState(c.armorActive || c.darkBarrier ? 'barrier' : null);
         return;
       }
-    } else {
+    } else if (!c.isOverworldRematch) {
       c.rig.setAlertState(c.armorActive || c.darkBarrier ? 'barrier' : null);
       return;
     }
@@ -162,6 +198,15 @@ function chaseMove(game, c, nx, nz, speed, dt) {
     if (bd > WORLD_BOSS_LEASH_RADIUS) {
       c.x = bc.x + (bx / bd) * WORLD_BOSS_LEASH_RADIUS;
       c.z = bc.z + (bz / bd) * WORLD_BOSS_LEASH_RADIUS;
+      return;
+    }
+  } else if (c.isOverworldRematch && !c.spec.isFinalBoss && game.mapMode === 'overworld') {
+    const hx = next.x - c.homeX;
+    const hz = next.z - c.homeZ;
+    const hd = Math.hypot(hx, hz);
+    if (hd > 18) {
+      c.x = c.homeX + (hx / hd) * 18;
+      c.z = c.homeZ + (hz / hd) * 18;
       return;
     }
   }
@@ -336,10 +381,10 @@ function updateQueenAnt(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   }
   c.rig.setAlertState(c.armorActive ? 'barrier' : null);
 
-  // 兵隊アリを最大2体召喚
+  // 兵隊アリを最大2体召喚（地上ではプレイヤー接近時のみ）
   c.summonCd = (c.summonCd ?? 9.5) - dt;
   const minions = game.creatures.filter((m) => m.spec.kind === 'soldierAnt').length;
-  if (c.summonCd <= 0 && minions < 2 && c.summonCount < 5) {
+  if (c.summonCd <= 0 && minions < 2 && c.summonCount < 5 && (game.mapMode !== 'overworld' || dist <= 18)) {
     c.summonCd = 11.5;
     c.summonCount++;
     game.spawnCreature('soldierAnt', c.x + 2.5, c.z, 1.2);
@@ -811,7 +856,7 @@ function updateHornetQueen(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 
   c.summonCd = (c.summonCd ?? 9.5) - dt;
   const minions = game.creatures.filter((m) => m.spec.kind === 'hornetScout').length;
-  if (c.summonCd <= 0 && minions < 2 && c.summonCount < 5) {
+  if (c.summonCd <= 0 && minions < 2 && c.summonCount < 5 && (game.mapMode !== 'overworld' || dist <= 18)) {
     c.summonCd = 11.0;
     c.summonCount++;
     game.spawnCreature('hornetScout', c.x + 2.6, c.z, 1.2);
@@ -870,13 +915,18 @@ function updateGiantToad(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 }
 
 function updateGoldenSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  // 初回に部屋の呪い水晶を2基召喚（破壊しないと雷障壁が割れない！）
-  if (!c.crystalsInit && game.spawnBossCrystal) {
+  const cx1 = game.mapMode === 'overworld' ? c.homeX - 5.5 : -6.5;
+  const cz1 = game.mapMode === 'overworld' ? c.homeZ - 2.5 : -3.5;
+  const cx2 = game.mapMode === 'overworld' ? c.homeX + 5.5 : 6.5;
+  const cz2 = game.mapMode === 'overworld' ? c.homeZ - 2.5 : -3.5;
+
+  // 初回に呪い水晶を2基召喚（地上ではプレイヤー接近時のみ・homeX/Z基準）
+  if (!c.crystalsInit && game.spawnBossCrystal && (game.mapMode !== 'overworld' || dist <= 15)) {
     c.crystalsInit = true;
     c.darkBarrier = true;
     c.requiresLv2Beam = true;
-    game.spawnBossCrystal(-6.5, -3.5, { cursed: true });
-    game.spawnBossCrystal(6.5, -3.5, { cursed: true });
+    game.spawnBossCrystal(cx1, cz1, { cursed: true });
+    game.spawnBossCrystal(cx2, cz2, { cursed: true });
     game.callbacks.onBanner('🐉 黄金ヤマカガシが呪い水晶を展開！先に水晶2つを『☀️ 真・太陽ビーム(Lv.2)』で焼き切れ！');
   }
 
@@ -897,8 +947,8 @@ function updateGoldenSnake(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     c.requiresLv2Beam = true;
     c.bossTimer = 0;
     if ((game.bossCrystals?.length || 0) === 0 && game.spawnBossCrystal) {
-      game.spawnBossCrystal(-6.5, -3.5, { cursed: true });
-      game.spawnBossCrystal(6.5, -3.5, { cursed: true });
+      game.spawnBossCrystal(cx1, cz1, { cursed: true });
+      game.spawnBossCrystal(cx2, cz2, { cursed: true });
     }
     game.emitFloatingText('🛡 雷障壁＆呪い水晶再生！', c.x, 3.5, c.z, '#fde047', true);
   }
