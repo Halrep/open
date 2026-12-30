@@ -609,8 +609,8 @@ export class KanahebiGame {
       this.state.moonPhase = next;
       this.syncMoonVisual();
       this.callbacks.onBanner(next === 'full'
-        ? '🌕 満月！月光が森を照らし、敵の視界が広がった！'
-        : '🌑 新月… 暗闇が深まる。敵に見つかりにくいチャンス！');
+        ? '🌕 満月！月光が森を照らし、満月の扉・月の仕掛けが反応する！'
+        : '🌑 新月… 静かな闇が訪れ、新月の扉・極脱皮の力が強まる！');
       this.callbacks.onStateChange(this.state);
     }
   }
@@ -1451,6 +1451,8 @@ export class KanahebiGame {
       novaCd: 11.0,
       twinRole: opts.twinRole || 'swoop',
       stunTimer: 0,
+      breakImmuneTimer: 0,
+      breakDamageTaken: 0,
       hitFlashLeft: 0,
       animPhase: Math.random() * Math.PI * 2,
       hopY: 0,
@@ -1711,7 +1713,7 @@ export class KanahebiGame {
         c.shadowVeil = false;
         c.gimmickShield = false;
         c.bossTimer = 0;
-        c.stunTimer = Math.max(c.stunTimer, 5.2);
+        this.applyBossBreak(c, 2.6, { brokeGimmick: true });
         soundEngine.play('shatter');
         this.spawnSlashEffect(4.6, 0xfef08a, c.x, c.z);
         this.callbacks.onBanner(`☀️ ひなたの光で『${c.spec.name}』の闇のベールを暴いた！今だ！`);
@@ -1943,7 +1945,8 @@ export class KanahebiGame {
         if (c.shadowVeil && Math.hypot(c.x - this.playerPos.x, c.z - this.playerPos.z) <= 10.5) {
           c.shadowVeil = false;
           c.gimmickShield = false;
-          c.stunTimer = Math.max(c.stunTimer, 4.5);
+          c.bossTimer = 0;
+          this.applyBossBreak(c, 2.4, { brokeGimmick: true });
           soundEngine.play('shatter');
           this.emitFloatingText('☀️ 極光の残光で暴いた！', c.x, 3.2, c.z, '#fef08a', true);
         }
@@ -2353,7 +2356,13 @@ export class KanahebiGame {
             this.emitFloatingText('💥 抜け殻爆発でブレイク！', c.x, 3.4, c.z, '#fde047', true);
             this.callbacks.onBanner('💥 抜け殻爆発でボスの守りを吹き飛ばしブレイク！');
           }
-          c.stunTimer = Math.max(c.stunTimer, c.spec.isBoss ? (brokeShield ? (isLv3 ? 5.8 : 4.5) : (isLv3 ? 3.5 : 2.5)) : (isLv3 ? 4.0 : 2.8));
+          if (c.spec.isBoss) {
+            if (brokeShield) {
+              this.applyBossBreak(c, isLv3 ? 2.8 : 2.4, { brokeGimmick: true });
+            }
+          } else {
+            c.stunTimer = Math.max(c.stunTimer, isLv3 ? 4.0 : 2.8);
+          }
           const res = this.applyDamageToCreature(c, dmg, 12.0, {
             ignoreBackstab: true,
             breakGimmick: true,
@@ -2618,9 +2627,14 @@ export class KanahebiGame {
       if (hitPillar) {
         c.armorActive = false;
         c.bossTimer = 0;
-        c.stunTimer = 6.0;
-        const crashDmg = Math.max(180, Math.round(this.effectiveAttack * 2.5));
+        this.applyBossBreak(c, 3.2, { brokeGimmick: true, forceExtend: true });
+        const crashDmg = Math.max(Math.round(c.maxHP * 0.06), Math.round(this.effectiveAttack * 3.5));
+        const gateHP = Math.max(1, Math.floor(c.maxHP * 0.66));
+        const prevHP = c.hp;
         c.hp = Math.max(1, c.hp - crashDmg);
+        if (prevHP > gateHP && c.hp <= gateHP) {
+          c.hp = gateHP;
+        }
         c.rig.setHP(c.hp / c.maxHP);
         soundEngine.play('shatter');
         this.spawnSlashEffect(5.2, 0xfacc15, hitPillar.x, hitPillar.z);
@@ -2725,6 +2739,23 @@ export class KanahebiGame {
   // ============================================================
   // ヒット・撃破・紋章・ドロップ・成長
   // ============================================================
+  applyBossBreak(c, baseDuration, opts = {}) {
+    if (!c) return false;
+    if (!c.spec?.isBoss) {
+      c.stunTimer = Math.max(c.stunTimer || 0, baseDuration);
+      return true;
+    }
+    if ((c.stunTimer || 0) > 0 && !opts.forceExtend) {
+      return false;
+    }
+    if ((c.breakImmuneTimer || 0) > 0 && !opts.brokeGimmick) {
+      return false;
+    }
+    c.stunTimer = Math.max(0.7, baseDuration);
+    c.breakDamageTaken = 0;
+    return true;
+  }
+
   applyDamageToCreature(c, rawDmg, kbStrength = 4.5, opts = {}) {
     if (c.airborne && !opts.allowAirborne) {
       this.emitFloatingText(c.highAltitude ? '高空で届かない！真・舌フック(Lv.2)！' : '空中で届かない！舌フック！', c.x, c.y + 2.2, c.z, '#f472b6', false);
@@ -2779,7 +2810,7 @@ export class KanahebiGame {
     }
 
     let mult = 1.0;
-    const isBackstab = !opts.ignoreBackstab && isBackstabHit(c, this.playerPos);
+    const isBackstab = !opts.ignoreBackstab && !(c.spec.isBoss && c.stunTimer > 0) && isBackstabHit(c, this.playerPos);
     if (isBackstab) mult *= GAME_CONFIG.backstabMultiplier;
     if (opts.fromShadow) mult *= GAME_CONFIG.shadowAmbushMultiplier;
 
@@ -2812,13 +2843,53 @@ export class KanahebiGame {
     }
     const isBreakHit = isMajorBoss && c.stunTimer > 0;
     if (isBreakHit) {
-      mult *= 1.85;
+      mult *= 1.40;
     } else if (c.stunTimer > 0) {
-      mult *= 1.35;
+      mult *= 1.25;
     }
 
     const damage = Math.max(1, Math.floor(rawDmg * mult * (0.90 + Math.random() * 0.20)));
+    const prevHP = c.hp;
     c.hp -= damage;
+
+    // 最終ボスのフェーズゲート（1ブレイク・一撃オーバーキルでフェーズを飛ばさせない）
+    let forcedRecoveryMsg = null;
+    if (c.spec.isFinalBoss) {
+      let gateRatio = 0;
+      if (c.spec.kind === 'bossOwlKing') {
+        gateRatio = c.bossPhase === 1 ? 0.75 : (c.bossPhase === 2 ? 0.50 : (c.bossPhase === 3 ? 0.25 : 0));
+      } else if (c.spec.kind === 'bossCrowKing' || c.spec.kind === 'bossKiteKing') {
+        gateRatio = c.bossPhase === 1 ? 0.66 : (c.bossPhase === 2 ? 0.33 : 0);
+      }
+      if (gateRatio > 0) {
+        const gateHP = Math.max(1, Math.floor(c.maxHP * gateRatio));
+        if (prevHP > gateHP && c.hp <= gateHP) {
+          c.hp = gateHP;
+          c.stunTimer = 0;
+          c.breakImmuneTimer = 2.8;
+          c.breakDamageTaken = 0;
+          forcedRecoveryMsg = '💢 フェーズ移行！態勢を立て直した！';
+        }
+      }
+    }
+    // 1ブレイクあたりのダメージ上限（達したら即復帰して次ターンへ）
+    if (!forcedRecoveryMsg && c.spec.isBoss && c.stunTimer > 0 && c.hp > 0) {
+      c.breakDamageTaken = (c.breakDamageTaken || 0) + damage;
+      const capRatio = c.spec.isFinalBoss ? 0.26 : (c.spec.isMidBoss ? 0.40 : 0.30);
+      if (c.breakDamageTaken >= c.maxHP * capRatio) {
+        c.stunTimer = 0;
+        c.breakImmuneTimer = 2.5;
+        c.breakDamageTaken = 0;
+        c.bossTimer = Math.max(c.bossTimer || 0, 3.5);
+        forcedRecoveryMsg = '💢 ブレイク復帰！';
+      }
+    }
+    if (forcedRecoveryMsg) {
+      this.spawnSlashEffect(4.0, 0xfb7185, c.x, c.z);
+      this.emitFloatingText(forcedRecoveryMsg, c.x, 3.9, c.z, '#fb923c', true);
+      soundEngine.play('bossWarning');
+    }
+
     c.hitFlashLeft = 0.14;
     c.rig.setFlash(true);
 
@@ -3483,7 +3554,7 @@ export class KanahebiGame {
     if (this.currentWorldId === 'world3') {
       const w3Count = this.state.world3Crests.length;
       if (w3Count < WORLD3_CREST_ORDER.length) {
-        this.state.questText = '月影の樹海を探索しよう！（満月/新月で視界が変化）';
+        this.state.questText = '月影の樹海の4ダンジョンで極覚醒＆紋章を集めよう';
         this.state.questProgress = `W3紋章: ${w3Count} / 4`;
       } else if (!this.state.world3FinalBossDefeated) {
         this.state.questText = '北東『月の祭壇』で大フクロウ王をたおせ！';

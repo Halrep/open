@@ -8,9 +8,23 @@ function lerpAngle(a, b, t) {
   return a + diff * t;
 }
 
+function setBossBreak(game, c, dur, forceExtend = false) {
+  if (typeof game.applyBossBreak === 'function') {
+    return game.applyBossBreak(c, dur, { brokeGimmick: true, forceExtend });
+  }
+  c.stunTimer = Math.max(c.stunTimer || 0, dur);
+  return true;
+}
+
 export function updateBossAI(game, c, dt) {
+  c.breakImmuneTimer = Math.max(0, (c.breakImmuneTimer || 0) - dt);
   if (c.stunTimer > 0) {
     c.stunTimer = Math.max(0, c.stunTimer - dt);
+    if (c.stunTimer === 0) {
+      c.breakImmuneTimer = Math.max(c.breakImmuneTimer || 0, 2.5);
+      c.breakDamageTaken = 0;
+      c.bossTimer = Math.max(c.bossTimer || 0, 3.2);
+    }
     c.rig.setAlertState('stunned');
     return;
   }
@@ -146,8 +160,11 @@ function checkWorldBossReset(game, c) {
     c.diveState = null;
     c.shadowVeil = c.spec.kind === 'bossOwlKing';
     c.darkBarrier = false;
-    c.gimmickShield = false;
-    c.armorActive = true;
+    c.gimmickShield = c.spec.kind === 'bossOwlKing';
+    c.armorActive = c.spec.kind !== 'bossOwlKing';
+    c.stunTimer = 0;
+    c.breakImmuneTimer = 0;
+    c.breakDamageTaken = 0;
     c.requiresLv2Tackle = c.spec.kind === 'bossKiteKing';
     c.requiresLv2Beam = false;
     c.enragedTriggered = false;
@@ -378,7 +395,7 @@ function updateTwinCrow(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     const hd = Math.hypot(c.x - game.moltHusk.x, c.z - game.moltHusk.z);
     if (hd <= 2.6) {
       c.gimmickShield = false;
-      c.stunTimer = Math.max(c.stunTimer, 4.5);
+      setBossBreak(game, c, 2.4);
       c.bossTimer = 0;
       soundEngine.play('shatter');
       game.spawnSlashEffect(4.0, 0xc084fc, c.x, c.z);
@@ -493,9 +510,9 @@ function updateCrowKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     if (c.airborne) {
       const crystalCount = game.bossCrystals?.length || 0;
       c.rig.setAlertState(crystalCount > 0 ? 'barrier' : 'hookTarget');
-      // 水晶が残っている間は毎秒HP18回復
+      // 水晶が残っている間は最大HPに応じた速度で回復
       if (crystalCount > 0 && c.hp < c.maxHP) {
-        c.hp = Math.min(c.maxHP, c.hp + 18 * dt);
+        c.hp = Math.min(c.maxHP, c.hp + Math.max(18, Math.round(c.maxHP * 0.008)) * dt);
         c.rig.setHP(c.hp / c.maxHP);
       }
       const orbitA = game.animClock * 0.72;
@@ -526,7 +543,7 @@ function updateCrowKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
       const hd = Math.hypot(c.x - game.moltHusk.x, c.z - game.moltHusk.z);
       if (hd <= 2.7) {
         c.armorActive = false;
-        c.stunTimer = Math.max(c.stunTimer, 3.8);
+        setBossBreak(game, c, 2.4);
         c.bossTimer = 0;
         soundEngine.play('shatter');
         game.spawnSlashEffect(4.4, 0xc084fc, c.x, c.z);
@@ -1430,7 +1447,7 @@ function updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
             c.darkBarrier = false;
             c.gimmickShield = false;
             c.bossTimer = 0;
-            c.stunTimer = 6.5;
+            setBossBreak(game, c, 3.5, true);
             soundEngine.play('shatter');
             game.cameraShake = 0.65;
             game.spawnSlashEffect(5.6, 0xfef08a, c.x, c.z);
