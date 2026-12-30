@@ -8,6 +8,8 @@ export function drawMinimap(minimapCanvas, ctx, mm) {
 
   if (mm.mode === 'dungeon') {
     drawDungeonMinimap(ctx, w, h, mm);
+  } else if (mm.mode === 'bossArena') {
+    drawBossArenaMinimap(ctx, w, h, mm);
   } else {
     drawOverworldMinimap(ctx, w, h, mm);
   }
@@ -228,6 +230,110 @@ function drawOverworldMinimap(ctx, w, h, mm) {
   const rx = -fz;
   const rz = fx;
 
+  ctx.beginPath();
+  ctx.moveTo(ux + fx * 11, uz + fz * 11);
+  ctx.lineTo(ux - fx * 6 + rx * 7, uz - fz * 6 + rz * 7);
+  ctx.lineTo(ux - fx * 6 - rx * 7, uz - fz * 6 - rz * 7);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#15803d';
+  ctx.lineWidth = 3;
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawBossArenaMinimap(ctx, w, h, mm) {
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = w / 2;
+  const cy = h / 2;
+  const mapR = Math.min(w, h) * 0.41;
+  const toX = (nx) => cx + nx * mapR;
+  const toZ = (nz) => cy + nz * mapR;
+
+  // 円形アリーナ床＆外周リング
+  ctx.beginPath();
+  ctx.arc(cx, cy, mapR, 0, Math.PI * 2);
+  ctx.fillStyle = '#1e293b';
+  ctx.fill();
+  ctx.strokeStyle = mm.accent || '#a855f7';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // 内側バトルリング
+  ctx.beginPath();
+  ctx.arc(cx, cy, mapR * 0.5, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // 日向石3基
+  ctx.fillStyle = '#fde047';
+  for (const s of mm.sunSlabs || []) {
+    ctx.beginPath();
+    ctx.arc(toX(s.x), toZ(s.z), 4.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ギミック石柱／古木6本
+  ctx.fillStyle = '#94a3b8';
+  for (const p of mm.pillars || []) {
+    ctx.beginPath();
+    ctx.arc(toX(p.x), toZ(p.z), 4.0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 闇・呪い水晶
+  ctx.fillStyle = '#e879f9';
+  for (const cr of mm.crystals || []) {
+    const crx = toX(cr.x);
+    const crz = toZ(cr.z);
+    ctx.fillRect(crx - 3.5, crz - 3.5, 7, 7);
+  }
+
+  // 南の帰還ポータル
+  if (mm.exitPortal) {
+    const ex = toX(mm.exitPortal.x);
+    const ez = toZ(mm.exitPortal.z);
+    ctx.fillStyle = mm.cleared ? '#facc15' : '#38bdf8';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.fillRect(ex - 7.5, ez - 5, 15, 10);
+    ctx.strokeRect(ex - 7.5, ez - 5, 15, 10);
+  }
+
+  // ボス＆雑魚ドット
+  for (const d of mm.dots || []) {
+    const px = toX(d.x);
+    const pz = toZ(d.z);
+    ctx.beginPath();
+    if (d.kind === 'boss') {
+      ctx.fillStyle = '#c084fc';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.arc(px, pz, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (d.kind === 'decoy') {
+      ctx.fillStyle = '#facc15';
+      ctx.arc(px, pz, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#fb7185';
+      ctx.arc(px, pz, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // プレイヤー矢印
+  const ux = toX(mm.playerX || 0);
+  const uz = toZ(mm.playerZ || 0);
+  const facing = mm.playerFacing || 0;
+  const fx = -Math.sin(facing);
+  const fz = -Math.cos(facing);
+  const rx = -fz;
+  const rz = fx;
   ctx.beginPath();
   ctx.moveTo(ux + fx * 11, uz + fz * 11);
   ctx.lineTo(ux - fx * 6 + rx * 7, uz - fz * 6 + rz * 7);
