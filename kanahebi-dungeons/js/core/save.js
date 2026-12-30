@@ -97,6 +97,7 @@ export function loadMeta(storageArg) {
     world3BestClearSeconds: null,
     world3BestClearDifficulty: null,
     highestLevel: 1,
+    heroSkin: 'kanahebi',
     encyclopedia: {},
   };
   if (!storage) return fallback;
@@ -120,6 +121,7 @@ export function loadMeta(storageArg) {
       world3BestClearSeconds: typeof parsed.world3BestClearSeconds === 'number' ? parsed.world3BestClearSeconds : null,
       world3BestClearDifficulty: typeof parsed.world3BestClearDifficulty === 'string' ? parsed.world3BestClearDifficulty : null,
       highestLevel: typeof parsed.highestLevel === 'number' ? parsed.highestLevel : 1,
+      heroSkin: parsed.heroSkin === 'swordsman' ? 'swordsman' : 'kanahebi',
       encyclopedia: parsed.encyclopedia && typeof parsed.encyclopedia === 'object' ? { ...parsed.encyclopedia } : {},
     };
     if (!storage.getItem(META_KEY) || parsed.schemaVersion !== CURRENT_SCHEMA_VERSION) {

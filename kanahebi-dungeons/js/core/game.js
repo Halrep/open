@@ -2,6 +2,7 @@ import * as THREE from '../../vendor/three.module.js';
 import {
   GAME_CONFIG,
   DIFFICULTIES,
+  HERO_SKINS,
   SPECIAL_SKILLS,
   SPECIAL_SKILL_ORDER,
   CRESTS,
@@ -20,7 +21,9 @@ import {
 import { soundEngine } from '../sound.js';
 import {
   buildKanahebiRig,
+  buildBlockHeroRig,
   buildTailDecoy,
+  buildScarecrowDecoy,
   buildCreatureRig,
   buildXPOrb,
   buildTelegraphRing,
@@ -64,6 +67,7 @@ export class KanahebiGame {
     this.callbacks = callbacks;
     this.meta = loadMeta();
     this.selectedDifficulty = 'normal';
+    this.selectedHeroSkin = this.meta.heroSkin === 'swordsman' ? 'swordsman' : 'kanahebi';
 
     // 拡張モジュール接続（ダンジョン・スペシャル技・ボスAI）
     this.extensions = {
@@ -139,8 +143,8 @@ export class KanahebiGame {
     this.dynamicRoot = new THREE.Group();
     this.scene.add(this.dynamicRoot);
 
-    // 主人公カナヘビ＆インジケーター
-    this.playerRig = buildKanahebiRig();
+    // 主人公モデル＆インジケーター（カナヘビ / ブロック剣士）
+    this.playerRig = this.selectedHeroSkin === 'swordsman' ? buildBlockHeroRig() : buildKanahebiRig();
     this.dynamicRoot.add(this.playerRig.root);
 
     this.targetRing = buildTargetRing();
@@ -302,6 +306,7 @@ export class KanahebiGame {
     return {
       phase: 'title',
       difficulty: DIFFICULTIES[difficultyId] ? difficultyId : 'normal',
+      heroSkin: this.selectedHeroSkin || 'kanahebi',
       worldId: 'world1',
       world2Unlocked: false,
       world2FinalBossDefeated: false,
@@ -462,6 +467,55 @@ export class KanahebiGame {
     this.state.difficulty = diffId;
     soundEngine.play('uiClick');
     this.callbacks.onStateChange(this.state);
+  }
+
+  setHeroSkin(skinId, opts = {}) {
+    if (!HERO_SKINS[skinId]) return;
+    const changed = this.selectedHeroSkin !== skinId || this.playerRig?.kind !== skinId;
+    this.selectedHeroSkin = skinId;
+    this.meta.heroSkin = skinId;
+    saveMeta(this.meta);
+    if (this.state) {
+      this.state.heroSkin = skinId;
+    }
+
+    if (changed) {
+      if (this.playerRig?.root) {
+        this.dynamicRoot.remove(this.playerRig.root);
+        disposeObject(this.playerRig.root);
+      }
+      this.playerRig = skinId === 'swordsman' ? buildBlockHeroRig() : buildKanahebiRig();
+      this.dynamicRoot.add(this.playerRig.root);
+      this.playerRig.root.position.set(this.playerPos.x, (this.state?.onSunSlab ? 0.48 : 0) + (this.playerY || 0), this.playerPos.z);
+      this.playerRig.root.rotation.set(0, this.playerFacing || 0, 0);
+      if (this.state?.evolution) this.playerRig.applyEvolution(this.state.evolution);
+      this.playerRig.setTailHidden(!!this.state?.isTailDropped);
+      if (this.state?.isMoltStealth) {
+        this.playerRig.setOpacity(0.28, 0xa855f7);
+      } else if (this.state?.isHidden) {
+        this.playerRig.setOpacity(0.42, 0x166534);
+      } else {
+        this.playerRig.setOpacity(1, null);
+      }
+    }
+
+    const skin = HERO_SKINS[skinId];
+    if (!opts.silent) {
+      if (this.phase === 'playing' || this.phase === 'paused') {
+        soundEngine.play('skillUpgrade');
+        this.spawnSlashEffect(3.4, skinId === 'swordsman' ? 0x38bdf8 : 0x4ade80, this.playerPos.x, this.playerPos.z);
+        this.spawnVoxelBurst(this.playerPos.x, this.playerPos.z, skinId === 'swordsman' ? 0x38bdf8 : 0x86efac, 14);
+        this.callbacks.onBanner(`${skin.icon} 主人公を『${skin.name}』にチェンジした！`);
+      } else {
+        soundEngine.play('uiClick');
+      }
+    }
+    this.callbacks.onStateChange(this.state);
+  }
+
+  toggleHeroSkin() {
+    const next = this.selectedHeroSkin === 'swordsman' ? 'kanahebi' : 'swordsman';
+    this.setHeroSkin(next);
   }
 
   clearDynamicEntities() {
@@ -1706,7 +1760,13 @@ export class KanahebiGame {
     this.state.isSunBasking = true;
     soundEngine.play('sunBask');
     this.spawnSlashEffect(2.8, 0xfacc15, this.playerPos.x, this.playerPos.z);
-    this.emitFloatingText(sunlit ? '☀️ ひなた大強化！' : '☀️ ひなたぼっこ！', this.playerPos.x, 1.8, this.playerPos.z, '#facc15', true);
+    const isSword = this.state.heroSkin === 'swordsman';
+    this.emitFloatingText(
+      isSword
+        ? (sunlit ? '✨ 聖剣フルチャージ！' : '✨ 剣に光をチャージ！')
+        : (sunlit ? '☀️ ひなた大強化！' : '☀️ ひなたぼっこ！'),
+      this.playerPos.x, 1.8, this.playerPos.z, '#facc15', true
+    );
     // 周囲の闇のベール（ステルス中のボス等）を光で暴く！
     for (const c of this.creatures) {
       if (c.shadowVeil && Math.hypot(c.x - this.playerPos.x, c.z - this.playerPos.z) <= 9.5) {
@@ -1716,7 +1776,7 @@ export class KanahebiGame {
         this.applyBossBreak(c, 2.6, { brokeGimmick: true });
         soundEngine.play('shatter');
         this.spawnSlashEffect(4.6, 0xfef08a, c.x, c.z);
-        this.callbacks.onBanner(`☀️ ひなたの光で『${c.spec.name}』の闇のベールを暴いた！今だ！`);
+        this.callbacks.onBanner(`☀️ 光の力で『${c.spec.name}』の闇のベールを暴いた！今だ！`);
         this.emitFloatingText('☀️ 姿が暴かれた！', c.x, 3.2, c.z, '#fef08a', true);
       }
     }
@@ -1733,7 +1793,8 @@ export class KanahebiGame {
       this.dynamicRoot.remove(this.activeDecoy.mesh);
       disposeObject(this.activeDecoy.mesh);
     }
-    const decoyMesh = buildTailDecoy();
+    const isSword = this.state.heroSkin === 'swordsman';
+    const decoyMesh = isSword ? buildScarecrowDecoy() : buildTailDecoy();
     decoyMesh.position.set(this.playerPos.x, 0, this.playerPos.z);
     this.dynamicRoot.add(decoyMesh);
     this.activeDecoy = {
@@ -1748,8 +1809,8 @@ export class KanahebiGame {
     this.timers.dodgeActive = 0.22;
     this.timers.invuln = Math.max(this.timers.invuln, 1.4);
     soundEngine.play('tailDrop');
-    this.spawnVoxelBurst(this.playerPos.x, this.playerPos.z, 0xd4b483, 8);
-    this.emitFloatingText('✂️ しっぽ切り！おとり設置', this.playerPos.x, 1.8, this.playerPos.z, '#fde047', true);
+    this.spawnVoxelBurst(this.playerPos.x, this.playerPos.z, isSword ? 0xf97316 : 0xd4b483, 8);
+    this.emitFloatingText(isSword ? '🪵 かかしデコイ設置！' : '✂️ しっぽ切り！おとり設置', this.playerPos.x, 1.8, this.playerPos.z, '#fde047', true);
   }
 
   endMoltStealth() {
@@ -2277,26 +2338,70 @@ export class KanahebiGame {
       ? Math.sin((this.timers.dodgeActive / GAME_CONFIG.dodgeDuration) * Math.PI) * 0.65
       : 0;
 
-    this.playerRig.body.position.y = 0.34 + hop;
-    this.playerRig.body.rotation.y = Math.sin(this.animClock * freq) * 0.10 * amp;
-    this.playerRig.body.rotation.z = this.timers.dodgeActive > 0 ? this.animClock * 20 : 0;
+    if (this.playerRig.kind === 'swordsman') {
+      const walkBob = isMoving ? Math.abs(Math.sin(this.animClock * freq)) * 0.065 : Math.sin(this.animClock * 3.0) * 0.018;
+      this.playerRig.body.position.y = 0.96 + hop + walkBob;
+      this.playerRig.body.rotation.x = this.timers.dodgeActive > 0 ? -0.42 : (isMoving ? -0.09 : 0);
+      this.playerRig.body.rotation.z = 0;
 
-    this.playerRig.legs.forEach((leg, idx) => {
-      const phase = (idx === 0 || idx === 3) ? 0 : Math.PI;
-      leg.rotation.y = Math.sin(this.animClock * freq + phase) * 0.48 * amp;
-    });
+      // マイクラ風のキビキビ両脚スイング
+      const swing = Math.sin(this.animClock * freq) * 0.72 * amp;
+      if (this.playerRig.legs[0]) this.playerRig.legs[0].rotation.x = swing;
+      if (this.playerRig.legs[1]) this.playerRig.legs[1].rotation.x = -swing;
+      if (this.playerRig.leftArm) {
+        this.playerRig.leftArm.rotation.set(-swing * 0.85, 0, 0.08);
+      }
 
-    this.playerRig.tailSegments.forEach((seg, idx) => {
-      seg.rotation.y = Math.sin(this.animClock * freq - idx * 0.65) * (0.18 + idx * 0.04) * amp;
-    });
-
-    if (this.timers.biteAnim > 0) {
-      const open = Math.sin((this.timers.biteAnim / 0.22) * Math.PI) * 0.72;
-      this.playerRig.jaw.rotation.x = -open;
-      this.playerRig.head.position.set(0, 0.08, -0.78);
+      if (this.timers.spinAnim > 0) {
+        // 360° 回転斬り・3段フィニッシャー：剣を水平に突き出して高速回転！
+        this.playerRig.body.rotation.y = 0;
+        this.playerRig.rightArm.rotation.set(1.48, 0.25, -0.45);
+        this.playerRig.swordGroup.rotation.set(0.08, 0.35, -0.4);
+      } else if (this.timers.biteAnim > 0) {
+        // 1段目: 横薙ぎ / 2段目: 逆袈裟斬り上げ
+        const p = Math.min(1, Math.max(0, 1 - this.timers.biteAnim / 0.22));
+        const ease = Math.sin(p * Math.PI * 0.5);
+        if (this.state.comboStep === 2) {
+          this.playerRig.body.rotation.y = -0.24 + ease * 0.52;
+          this.playerRig.rightArm.rotation.set(0.4 + ease * 1.55, -0.55 + ease * 1.25, -0.3 + ease * 0.55);
+          this.playerRig.swordGroup.rotation.set(0.15, 0, -0.35);
+        } else {
+          this.playerRig.body.rotation.y = 0.28 - ease * 0.58;
+          this.playerRig.rightArm.rotation.set(1.28, -0.95 + ease * 2.05, 0.18);
+          this.playerRig.swordGroup.rotation.set(0.08, 0, 0.35);
+        }
+      } else if (this.state.isSunBasking && !isMoving) {
+        this.playerRig.body.rotation.y = 0;
+        this.playerRig.rightArm.rotation.set(2.35 + Math.sin(this.animClock * 6) * 0.08, 0, -0.15);
+        this.playerRig.swordGroup.rotation.set(0.25, 0, 0);
+      } else {
+        this.playerRig.body.rotation.y = Math.sin(this.animClock * freq) * 0.06 * amp;
+        this.playerRig.rightArm.rotation.set(0.32 + swing * 0.5, 0, -0.08);
+        this.playerRig.swordGroup.rotation.set(0.25, 0, 0);
+      }
     } else {
-      this.playerRig.jaw.rotation.x = 0;
-      this.playerRig.head.position.set(0, 0.06, -0.68);
+      this.playerRig.body.position.y = 0.34 + hop;
+      this.playerRig.body.rotation.x = 0;
+      this.playerRig.body.rotation.y = Math.sin(this.animClock * freq) * 0.10 * amp;
+      this.playerRig.body.rotation.z = this.timers.dodgeActive > 0 ? this.animClock * 20 : 0;
+
+      this.playerRig.legs.forEach((leg, idx) => {
+        const phase = (idx === 0 || idx === 3) ? 0 : Math.PI;
+        leg.rotation.y = Math.sin(this.animClock * freq + phase) * 0.48 * amp;
+      });
+
+      this.playerRig.tailSegments.forEach((seg, idx) => {
+        seg.rotation.y = Math.sin(this.animClock * freq - idx * 0.65) * (0.18 + idx * 0.04) * amp;
+      });
+
+      if (this.timers.biteAnim > 0) {
+        const open = Math.sin((this.timers.biteAnim / 0.22) * Math.PI) * 0.72;
+        this.playerRig.jaw.rotation.x = -open;
+        this.playerRig.head.position.set(0, 0.08, -0.78);
+      } else {
+        this.playerRig.jaw.rotation.x = 0;
+        this.playerRig.head.position.set(0, 0.06, -0.68);
+      }
     }
 
     const aura = this.playerRig.auraMesh;
@@ -3698,11 +3803,17 @@ export class KanahebiGame {
   }
 
   spawnBiteArcEffect(fwdX, fwdZ) {
-    const mesh = makeBox(1.5, 0.16, 0.45, 0xfef08a, { castShadow: false, emissive: 0xfacc15, unique: true, opacity: 0.9 });
-    mesh.position.set(this.playerPos.x + fwdX * 1.1, 0.55, this.playerPos.z + fwdZ * 1.1);
+    const isSword = this.state?.heroSkin === 'swordsman';
+    const mesh = isSword
+      ? makeBox(2.25, 0.14, 0.56, 0x7dd3fc, { castShadow: false, emissive: 0x38bdf8, emissiveIntensity: 0.9, unique: true, opacity: 0.92 })
+      : makeBox(1.5, 0.16, 0.45, 0xfef08a, { castShadow: false, emissive: 0xfacc15, unique: true, opacity: 0.9 });
+    mesh.position.set(this.playerPos.x + fwdX * (isSword ? 1.35 : 1.1), isSword ? 0.95 : 0.55, this.playerPos.z + fwdZ * (isSword ? 1.35 : 1.1));
     mesh.rotation.y = this.playerFacing;
+    if (isSword) {
+      mesh.rotation.z = this.state.comboStep === 2 ? 0.34 : -0.22;
+    }
     this.dynamicRoot.add(mesh);
-    this.effects.push({ mesh, age: 0, dur: 0.15, type: 'bite' });
+    this.effects.push({ mesh, age: 0, dur: 0.16, type: 'bite' });
   }
 
   spawnBeamEffect(x1, z1, x2, z2, colorHex = 0xfde047, width = 0.28, dur = 0.42) {

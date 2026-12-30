@@ -9,6 +9,8 @@ import {
   WORLD3_CREST_ORDER,
   DIFFICULTIES,
   DIFFICULTY_ORDER,
+  HERO_SKINS,
+  HERO_SKIN_ORDER,
   ENCHANTMENTS,
   GAME_CONFIG,
   SPECIAL_SKILLS,
@@ -22,6 +24,23 @@ export function formatPlayTime(sec) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return m > 0 ? `${m}分${r}秒` : `${r}秒`;
+}
+
+export function renderHeroSelector(selectedId, onSelect) {
+  const container = $('hero-selector');
+  if (!container) return;
+  container.innerHTML = '';
+  for (const id of HERO_SKIN_ORDER) {
+    const h = HERO_SKINS[id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.heroSkin = id;
+    btn.className = `hero-pill ${selectedId === id ? 'active' : ''}`;
+    btn.style.borderColor = selectedId === id ? h.color : 'rgba(255,255,255,0.28)';
+    btn.innerHTML = `<span>${h.icon} ${h.name}</span><small>${h.desc}</small>`;
+    btn.addEventListener('click', () => onSelect(id));
+    container.appendChild(btn);
+  }
 }
 
 export function renderDifficultySelector(selectedId, onSelect) {
@@ -201,7 +220,14 @@ export function renderPauseModal(state) {
     }
   }
 
-  // セーブ＆ダンジョン脱出＆ワールド切替ボタン
+  // 主人公スタイル切替・セーブ・ダンジョン脱出・ワールド切替ボタン
+  const heroBtn = $('btn-pause-hero');
+  if (heroBtn) {
+    heroBtn.textContent = state.heroSkin === 'swordsman'
+      ? '🦎 カナヘビにチェンジ'
+      : '🗡️ ブロック剣士にチェンジ';
+  }
+
   const saveBtn = $('btn-pause-save');
   saveBtn.disabled = !state.canManualSave;
   saveBtn.textContent = state.canManualSave ? '💾 セーブする' : '💾 ボス戦中は不可';

@@ -14,6 +14,7 @@ import { soundEngine } from './sound.js';
 import { drawMinimap } from './ui/minimap.js';
 import {
   formatPlayTime,
+  renderHeroSelector,
   renderDifficultySelector,
   renderContinueButtons,
   renderStats,
@@ -124,7 +125,18 @@ function syncSpecialSkillUI(state) {
           ? `linear-gradient(180deg, rgba(250, 204, 21, 0.92), ${sk.color})`
           : `linear-gradient(180deg, ${sk.color}, rgba(15, 23, 42, 0.88))`);
       if (iconEl) iconEl.textContent = sk.icon;
-      if (labelEl) labelEl.textContent = lv >= 3 ? (sk.lv3ShortName || sk.lv2ShortName) : (lv >= 2 ? sk.lv2ShortName : sk.shortName);
+      const isSword = state.heroSkin === 'swordsman';
+      const swordShort = {
+        tackle: lv >= 3 ? '極突進斬' : (lv >= 2 ? '真突進斬' : '突進斬り'),
+        tongueHook: lv >= 3 ? '極フック' : (lv >= 2 ? '真フック' : 'フック'),
+        sunBeam: lv >= 3 ? '極剣気' : (lv >= 2 ? '真剣気' : '剣気波'),
+        moltStealth: lv >= 3 ? '極透明化' : (lv >= 2 ? '真透明化' : '透明化'),
+      };
+      if (labelEl) {
+        labelEl.textContent = isSword
+          ? (swordShort[sid] || sk.shortName)
+          : (lv >= 3 ? (sk.lv3ShortName || sk.lv2ShortName) : (lv >= 2 ? sk.lv2ShortName : sk.shortName));
+      }
       const cd = cds[sid] || { ratio: 0, left: 0 };
       updateCooldownButton(`cd-sp-${sid}`, `cd-text-sp-${sid}`, cd.ratio || 0, cd.left || 0);
     }
@@ -159,6 +171,7 @@ function syncUI(state) {
     } else {
       recEl.classList.add('hidden');
     }
+    renderHeroSelector(state.heroSkin || 'kanahebi', (skinId) => game.setHeroSkin(skinId));
     renderDifficultySelector(state.difficulty, (diffId) => game.setDifficulty(diffId));
     renderContinueButtons(state.saveSummaries, (slot) => game.loadFromSlot(slot));
   }
@@ -316,9 +329,14 @@ function syncUI(state) {
   updateCooldownButton('cd-taildrop', 'cd-text-taildrop', state.tailDropCdRatio, state.tailDropCdLeft);
   syncSpecialSkillUI(state);
 
+  const isSword = state.heroSkin === 'swordsman';
   $('btn-sunbask').classList.toggle('highlighted', state.isSunBasking);
   $('btn-taildrop').classList.toggle('highlighted', state.isTailDropped);
-  $('label-taildrop').textContent = state.isTailDropped ? '再生中' : 'しっぽ';
+  if ($('label-tailwhip')) $('label-tailwhip').textContent = isSword ? '回転斬り' : 'ムチ';
+  if ($('icon-sunbask')) $('icon-sunbask').textContent = isSword ? '✨' : '☀️';
+  if ($('label-sunbask')) $('label-sunbask').textContent = isSword ? '光溜め' : 'ひなた';
+  if ($('icon-taildrop')) $('icon-taildrop').textContent = isSword ? '🪵' : '✂️';
+  $('label-taildrop').textContent = state.isTailDropped ? (isSword ? '準備中' : '再生中') : (isSword ? 'デコイ' : 'しっぽ');
 
   const potionBtn = $('btn-potion');
   potionBtn.classList.toggle('empty', state.potionCharge <= 0);
@@ -326,8 +344,8 @@ function syncUI(state) {
 
   const atkBtn = $('btn-attack');
   atkBtn.classList.toggle('finisher', state.comboStep === 3);
-  $('icon-attack').textContent = state.comboStep === 3 ? '🔥' : '⚡';
-  $('label-attack').textContent = state.comboStep === 3 ? 'フィニッシュ' : 'かみつく';
+  $('icon-attack').textContent = state.comboStep === 3 ? (isSword ? '💥' : '🔥') : (isSword ? '⚔️' : '⚡');
+  $('label-attack').textContent = state.comboStep === 3 ? (isSword ? '大回転斬り' : 'フィニッシュ') : (isSword ? '剣で斬る' : 'かみつく');
 
   drawMinimap(minimapCanvas, minimapCtx, state.minimap);
 }
@@ -496,6 +514,8 @@ function closeEncyclopedia() {
 $('btn-start').addEventListener('click', () => game.startNewGame());
 $('btn-title-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-resume').addEventListener('click', () => game.resumeGame());
+const pauseHeroBtn = $('btn-pause-hero');
+if (pauseHeroBtn) pauseHeroBtn.addEventListener('click', () => game.toggleHeroSkin());
 $('btn-pause-save').addEventListener('click', () => game.saveManual());
 $('btn-pause-switch-world').addEventListener('click', () => game.switchWorldFromPause());
 $('btn-pause-exit-dungeon').addEventListener('click', () => game.exitDungeonFromPause());

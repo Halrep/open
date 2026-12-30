@@ -44,6 +44,25 @@ export const DIFFICULTIES = {
 
 export const DIFFICULTY_ORDER = ['easy', 'normal', 'hard'];
 
+export const HERO_SKINS = {
+  kanahebi: {
+    id: 'kanahebi',
+    name: 'カナヘビ',
+    icon: '🦎',
+    desc: '素早いトカゲの定番スタイル',
+    color: '#4ade80',
+  },
+  swordsman: {
+    id: 'swordsman',
+    name: 'ブロック剣士',
+    icon: '🗡️',
+    desc: 'マイクラ風の剣で戦う冒険者！',
+    color: '#38bdf8',
+  },
+};
+
+export const HERO_SKIN_ORDER = ['kanahebi', 'swordsman'];
+
 export const GAME_CONFIG = {
   // フィールド設定
   worldHalfSize: 36,

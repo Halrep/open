@@ -278,6 +278,7 @@ export function buildKanahebiRig() {
   let currentTint = null;
 
   const rig = {
+    kind: 'kanahebi',
     root,
     visual,
     body,
@@ -347,6 +348,253 @@ export function buildKanahebiRig() {
   return rig;
 }
 
+// マイクラ風ブロック冒険者（剣で戦う主人公スタイル）
+export function buildBlockHeroRig() {
+  const root = new THREE.Group();
+  const visual = new THREE.Group();
+  root.add(visual);
+  const playerMaterials = [];
+
+  const pBox = (w, h, l, hex, opts = {}) => {
+    const m = makeBox(w, h, l, hex, { ...opts, unique: true });
+    m.material.userData.baseColor = hex;
+    m.material.userData.baseEmissive = opts.emissive || 0x000000;
+    m.material.userData.baseEmissiveIntensity = opts.emissive ? (opts.emissiveIntensity ?? 0.65) : 0;
+    playerMaterials.push(m.material);
+    return m;
+  };
+
+  // 足元オーラ
+  const auraGeo = new THREE.TorusGeometry(0.95, 0.065, 8, 28);
+  const auraMat = getMaterial(0x38bdf8, { opacity: 0.45, emissive: 0x38bdf8, emissiveIntensity: 0.9, unique: true });
+  const auraMesh = new THREE.Mesh(auraGeo, auraMat);
+  auraMesh.rotation.x = Math.PI / 2;
+  auraMesh.position.y = 0.08;
+  auraMesh.visible = false;
+  visual.add(auraMesh);
+
+  // 胴体（腰の少し上を基準に上下にパーツ配置）
+  const body = new THREE.Group();
+  body.position.set(0, 0.96, 0);
+  visual.add(body);
+
+  // 水色シャツ胴体（-Zが正面）
+  const torso = pBox(0.64, 0.72, 0.34, 0x0ea5b7);
+  body.add(torso);
+  // 首元のVネック肌色アクセント
+  const neckV = pBox(0.22, 0.10, 0.04, 0xd4a373);
+  neckV.position.set(0, 0.31, -0.175);
+  body.add(neckV);
+  // ベルト
+  const belt = pBox(0.66, 0.10, 0.36, 0x334155);
+  belt.position.set(0, -0.32, 0);
+  body.add(belt);
+  // 背中のマント（進化Lv2+で解放・デコイ設置中は一時非表示）
+  const cape = pBox(0.56, 0.62, 0.06, 0x0284c7, { emissive: 0x0369a1, emissiveIntensity: 0.25 });
+  cape.position.set(0, -0.02, 0.21);
+  cape.rotation.x = 0.16;
+  cape.visible = false;
+  body.add(cape);
+
+  // 頭（四角いボクセルヘッド）
+  const head = new THREE.Group();
+  head.position.set(0, 0.64, 0);
+  body.add(head);
+
+  const face = pBox(0.56, 0.56, 0.56, 0xd4a373);
+  head.add(face);
+  // 茶色のブロックヘア（頭頂部＋後頭部＋もみあげ）
+  const hairTop = pBox(0.59, 0.15, 0.59, 0x4a321f);
+  hairTop.position.set(0, 0.23, 0);
+  head.add(hairTop);
+  const hairBack = pBox(0.59, 0.44, 0.18, 0x4a321f);
+  hairBack.position.set(0, 0.06, 0.21);
+  head.add(hairBack);
+  for (const side of [-1, 1]) {
+    const sideHair = pBox(0.08, 0.22, 0.46, 0x4a321f);
+    sideHair.position.set(side * 0.27, 0.14, 0.04);
+    head.add(sideHair);
+    // 目（白目＋青い瞳）
+    const eyeW = pBox(0.11, 0.08, 0.04, 0xf8fafc);
+    eyeW.position.set(side * 0.15, 0.02, -0.285);
+    head.add(eyeW);
+    const pupil = pBox(0.07, 0.08, 0.05, 0x2563eb);
+    pupil.position.set(side * 0.12, 0.02, -0.29);
+    head.add(pupil);
+  }
+  // 鼻＆ひげ風口元
+  const nose = pBox(0.12, 0.07, 0.05, 0xb5835a);
+  nose.position.set(0, -0.05, -0.285);
+  head.add(nose);
+  const mouth = pBox(0.22, 0.07, 0.04, 0x6b442a);
+  mouth.position.set(0, -0.15, -0.285);
+  head.add(mouth);
+
+  // 進化用クラウン（Lv10+）
+  const crown = new THREE.Group();
+  crown.visible = false;
+  const crownBand = pBox(0.60, 0.10, 0.60, 0xfacc15, { emissive: 0xca8a04, emissiveIntensity: 0.7 });
+  crownBand.position.set(0, 0.34, 0);
+  crown.add(crownBand);
+  for (const side of [-0.18, 0, 0.18]) {
+    const gem = pBox(0.10, 0.12, 0.08, 0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.9 });
+    gem.position.set(side, 0.42, -0.26);
+    crown.add(gem);
+  }
+  head.add(crown);
+
+  // 左腕（肩ピボット）
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.44, 0.28, 0);
+  body.add(leftArm);
+  const lSleeve = pBox(0.24, 0.28, 0.24, 0x0ea5b7);
+  lSleeve.position.set(0, -0.12, 0);
+  const lForearm = pBox(0.22, 0.42, 0.22, 0xd4a373);
+  lForearm.position.set(0, -0.44, 0);
+  leftArm.add(lSleeve, lForearm);
+
+  // 右腕（肩ピボット＋ボクセル剣を装備！）
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.44, 0.28, 0);
+  body.add(rightArm);
+  const rSleeve = pBox(0.24, 0.28, 0.24, 0x0ea5b7);
+  rSleeve.position.set(0, -0.12, 0);
+  const rForearm = pBox(0.22, 0.42, 0.22, 0xd4a373);
+  rForearm.position.set(0, -0.44, 0);
+  rightArm.add(rSleeve, rForearm);
+
+  // ボクセル剣（右手の先に装備・-Z前方へ構える）
+  const swordGroup = new THREE.Group();
+  swordGroup.position.set(0.02, -0.56, -0.18);
+  swordGroup.rotation.set(0.25, 0, 0);
+  rightArm.add(swordGroup);
+
+  const hilt = pBox(0.09, 0.09, 0.30, 0x78350f);
+  hilt.position.set(0, 0, 0.08);
+  const guard = pBox(0.36, 0.11, 0.11, 0x475569);
+  guard.position.set(0, 0, -0.09);
+  const blade = pBox(0.14, 0.08, 1.02, 0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.45 });
+  blade.position.set(0, 0, -0.64);
+  const bladeTip = pBox(0.10, 0.07, 0.22, 0x7dd3fc, { emissive: 0x38bdf8, emissiveIntensity: 0.65 });
+  bladeTip.position.set(0, 0, -1.20);
+  swordGroup.add(hilt, guard, blade, bladeTip);
+
+  // 進化で色が変わる肩当てパーツ
+  const shoulderPads = [];
+  for (const [arm, sx] of [[leftArm, -0.02], [rightArm, 0.02]]) {
+    const pad = pBox(0.29, 0.14, 0.29, 0x94a3b8);
+    pad.position.set(sx, 0.02, 0);
+    pad.visible = false;
+    arm.add(pad);
+    shoulderPads.push(pad);
+  }
+
+  // 両脚（腰ピボット）
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side * 0.17, -0.36, 0);
+    body.add(legPivot);
+    const pants = pBox(0.28, 0.48, 0.28, 0x2f3b8c);
+    pants.position.set(0, -0.24, 0);
+    const boot = pBox(0.29, 0.16, 0.30, 0x475569);
+    boot.position.set(0, -0.52, -0.01);
+    legPivot.add(pants, boot);
+    legs.push(legPivot);
+  }
+
+  let currentOpacity = 1;
+  let currentTint = null;
+  let capeUnlocked = false;
+
+  const rig = {
+    kind: 'swordsman',
+    root,
+    visual,
+    body,
+    head,
+    jaw: null,
+    legs,
+    leftArm,
+    rightArm,
+    swordGroup,
+    tailSegments: [],
+    auraMesh,
+    crown,
+    playerMaterials,
+    applyEvolution(stage) {
+      // 人型は縦に大きいので控えめにスケールアップ（視認性＆迫力バランス）
+      const s = 0.86 + (stage.scale - 0.90) * 0.48;
+      visual.scale.setScalar(s);
+
+      // 進化段階に応じた剣アップグレード（木→石→鉄→ダイヤ→エンチャント→雷鳴→黄金聖剣）
+      const swordTiers = {
+        1: { blade: 0xb45309, tip: 0xd97706, emissive: 0x000000, ei: 0, guard: 0x78350f, len: 0.92, pad: 0x94a3b8 },
+        2: { blade: 0x94a3b8, tip: 0xcbd5e1, emissive: 0x000000, ei: 0, guard: 0x475569, len: 1.00, pad: 0x94a3b8 },
+        3: { blade: 0xe2e8f0, tip: 0xffffff, emissive: 0x38bdf8, ei: 0.25, guard: 0x64748b, len: 1.08, pad: 0xcbd5e1 },
+        4: { blade: 0x38bdf8, tip: 0xa5f3fc, emissive: 0x0284c7, ei: 0.72, guard: 0x0f172a, len: 1.15, pad: 0x38bdf8 },
+        5: { blade: 0xc084fc, tip: 0xf5d0fe, emissive: 0x9333ea, ei: 0.85, guard: 0xfacc15, len: 1.22, pad: 0xc084fc },
+        6: { blade: 0x38bdf8, tip: 0xe0f2fe, emissive: 0x2563eb, ei: 0.95, guard: 0x1e293b, len: 1.28, pad: 0x38bdf8 },
+        7: { blade: 0xfef08a, tip: 0xffffff, emissive: 0xf59e0b, ei: 1.05, guard: 0xfacc15, len: 1.35, pad: 0xfacc15 },
+      };
+      const st = swordTiers[stage.tier] || swordTiers[4];
+      swordGroup.scale.set(1, 1, st.len);
+
+      const applyMat = (mesh, hex, emHex, ei) => {
+        mesh.material.userData.baseColor = hex;
+        mesh.material.userData.baseEmissive = emHex;
+        mesh.material.userData.baseEmissiveIntensity = ei;
+        mesh.material.color.setHex(hex);
+        mesh.material.emissive.setHex(currentTint ?? emHex);
+        mesh.material.emissiveIntensity = currentTint != null ? 0.75 : ei;
+      };
+      applyMat(blade, st.blade, st.emissive, st.ei);
+      applyMat(bladeTip, st.tip, st.emissive, Math.min(1.2, st.ei + 0.15));
+      applyMat(guard, st.guard, 0x000000, 0);
+
+      shoulderPads.forEach((p) => {
+        p.visible = stage.tier >= 3;
+        applyMat(p, st.pad, stage.tier >= 4 ? st.emissive : 0x000000, stage.tier >= 4 ? 0.45 : 0);
+      });
+      capeUnlocked = stage.tier >= 2;
+      cape.visible = capeUnlocked;
+      crown.visible = stage.tier >= 4;
+
+      if (stage.auraColor) {
+        auraMesh.visible = true;
+        auraMesh.material.color.setHex(stage.auraColor);
+        auraMesh.material.emissive.setHex(stage.auraColor);
+      } else {
+        auraMesh.visible = false;
+      }
+    },
+    setTailHidden(hidden) {
+      cape.visible = capeUnlocked && !hidden;
+    },
+    setOpacity(alpha, tintHex = null) {
+      if (Math.abs(currentOpacity - alpha) < 0.01 && currentTint === tintHex) return;
+      currentOpacity = alpha;
+      currentTint = tintHex;
+      const isTransparent = alpha < 0.99;
+      for (const m of playerMaterials) {
+        m.transparent = isTransparent;
+        m.opacity = alpha;
+        m.depthWrite = !isTransparent;
+        if (tintHex != null) {
+          m.emissive.setHex(tintHex);
+          m.emissiveIntensity = 0.72;
+        } else {
+          m.emissive.setHex(m.userData.baseEmissive || 0x000000);
+          m.emissiveIntensity = m.userData.baseEmissiveIntensity || 0;
+        }
+        m.needsUpdate = true;
+      }
+    },
+  };
+
+  return rig;
+}
+
 export function buildTailDecoy() {
   const root = new THREE.Group();
   const widths = [0.28, 0.22, 0.16, 0.10];
@@ -367,6 +615,29 @@ export function buildTailDecoy() {
   return root;
 }
 
+// ブロック剣士用のデコイ（防具立て風かかし）
+export function buildScarecrowDecoy() {
+  const root = new THREE.Group();
+  const base = makeBox(0.72, 0.12, 0.72, 0x64748b);
+  base.position.y = 0.06;
+  const post = makeBox(0.16, 1.05, 0.16, 0x92400e);
+  post.position.y = 0.62;
+  const arms = makeBox(0.95, 0.16, 0.16, 0x92400e);
+  arms.position.y = 1.02;
+  const shirt = makeBox(0.52, 0.52, 0.28, 0x0ea5b7);
+  shirt.position.y = 0.90;
+  const pumpkinHead = makeBox(0.46, 0.46, 0.46, 0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.45 });
+  pumpkinHead.position.y = 1.42;
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.82, 0.055, 8, 24),
+    getMaterial(0xfacc15, { opacity: 0.8, emissive: 0xfacc15, emissiveIntensity: 1.0 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.08;
+  root.add(base, post, arms, shirt, pumpkinHead, ring);
+  return root;
+}
+
 export function buildMoltHusk() {
   const g = new THREE.Group();
   const body = makeBox(0.54, 0.30, 1.0, 0xc4b5fd, { opacity: 0.55, emissive: 0x7c3aed, emissiveIntensity: 0.7 });
@@ -380,6 +651,27 @@ export function buildMoltHusk() {
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 0.08;
   g.add(body, head, ring);
+  return g;
+}
+
+// ブロック剣士用の透明化デコイ（ホログラム残像）
+export function buildHeroHusk() {
+  const g = new THREE.Group();
+  const torso = makeBox(0.58, 0.68, 0.30, 0xc4b5fd, { opacity: 0.52, emissive: 0x7c3aed, emissiveIntensity: 0.75 });
+  torso.position.y = 0.92;
+  const head = makeBox(0.50, 0.50, 0.50, 0xddd6fe, { opacity: 0.55, emissive: 0x8b5cf6, emissiveIntensity: 0.8 });
+  head.position.y = 1.54;
+  const legs = makeBox(0.52, 0.56, 0.26, 0xa78bfa, { opacity: 0.48, emissive: 0x6d28d9, emissiveIntensity: 0.65 });
+  legs.position.y = 0.30;
+  const sword = makeBox(0.12, 0.08, 0.95, 0x38bdf8, { opacity: 0.68, emissive: 0x38bdf8, emissiveIntensity: 1.0 });
+  sword.position.set(0.42, 0.86, -0.58);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.85, 0.06, 8, 24),
+    getMaterial(0xa855f7, { opacity: 0.8, emissive: 0x9333ea, emissiveIntensity: 1.0 })
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.08;
+  g.add(torso, head, legs, sword, ring);
   return g;
 }
 

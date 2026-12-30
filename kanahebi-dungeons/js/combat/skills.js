@@ -1,7 +1,7 @@
 // 4つのスペシャル技（Lv.1習得 → Lv.2真覚醒）の実装
 import { GAME_CONFIG, SPECIAL_SKILLS } from '../config.js';
 import { soundEngine } from '../sound.js';
-import { buildMoltHusk, disposeObject } from '../voxels.js';
+import { buildMoltHusk, buildHeroHusk, disposeObject } from '../voxels.js';
 
 function getSkillLv(game, skillId) {
   if (typeof game.getSkillLevel === 'function') return game.getSkillLevel(skillId);
@@ -539,7 +539,7 @@ function activateMoltStealth(game, spec, cf, lv = 1) {
     game.dynamicRoot.remove(game.moltHusk.mesh);
     disposeObject(game.moltHusk.mesh);
   }
-  const mesh = buildMoltHusk();
+  const mesh = game.state?.heroSkin === 'swordsman' ? buildHeroHusk() : buildMoltHusk();
   mesh.position.set(game.playerPos.x, 0, game.playerPos.z);
   mesh.rotation.y = game.playerFacing;
   game.dynamicRoot.add(mesh);
