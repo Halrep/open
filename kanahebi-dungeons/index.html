@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=18" />
+  <link rel="stylesheet" href="./styles.css?v=19" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -100,21 +100,21 @@
           <div class="cd-curtain" id="cd-tailwhip"></div>
           <span class="cd-text hidden" id="cd-text-tailwhip"></span>
           <span class="key-hint">1</span>
-          <span class="btn-icon">🌀</span>
-          <span class="btn-label">ムチ</span>
+          <span class="btn-icon" id="icon-tailwhip">🌀</span>
+          <span class="btn-label" id="label-tailwhip">ムチ</span>
         </button>
         <button id="btn-sunbask" class="skill-btn arc-btn basic-arc-btn sk-sun pos-sun" type="button" title="ひなたぼっこ（2 / K）">
           <div class="cd-curtain" id="cd-sunbask"></div>
           <span class="cd-text hidden" id="cd-text-sunbask"></span>
           <span class="key-hint">2</span>
-          <span class="btn-icon">☀️</span>
-          <span class="btn-label">ひなた</span>
+          <span class="btn-icon" id="icon-sunbask">☀️</span>
+          <span class="btn-label" id="label-sunbask">ひなた</span>
         </button>
         <button id="btn-taildrop" class="skill-btn arc-btn basic-arc-btn sk-drop pos-drop" type="button" title="しっぽ切り（3 / L）">
           <div class="cd-curtain" id="cd-taildrop"></div>
           <span class="cd-text hidden" id="cd-text-taildrop"></span>
           <span class="key-hint">3</span>
-          <span class="btn-icon">✂️</span>
+          <span class="btn-icon" id="icon-taildrop">✂️</span>
           <span class="btn-label" id="label-taildrop">しっぽ</span>
         </button>
 
@@ -207,6 +207,7 @@
       </div>
       <div class="btn-row">
         <button id="btn-pause-resume" class="primary-btn small" type="button">▶ 冒険にもどる</button>
+        <button id="btn-pause-hero" class="secondary-btn" type="button">🗡️ ブロック剣士にチェンジ</button>
         <button id="btn-pause-save" class="secondary-btn" type="button">💾 セーブする</button>
         <button id="btn-pause-switch-world" class="secondary-btn hidden" type="button">⛰️ W2の渓谷へ</button>
         <button id="btn-pause-exit-dungeon" class="secondary-btn hidden" type="button">🚪 ダンジョンを出る</button>
@@ -234,6 +235,8 @@
       <p class="game-subtitle">〜 はじまりの庭・大渓谷、そして月影の樹海へ 〜</p>
 
       <div id="title-record" class="record-pill hidden"></div>
+
+      <div id="hero-selector" class="hero-row" aria-label="主人公スタイル選択"></div>
 
       <div id="difficulty-selector" class="difficulty-row" aria-label="難易度選択"></div>
 
@@ -279,6 +282,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=18"></script>
+  <script type="module" src="./js/ui.js?v=19"></script>
 </body>
 </html>
