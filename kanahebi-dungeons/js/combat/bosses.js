@@ -39,10 +39,20 @@ export function updateBossAI(game, c, dt) {
   const nz = dist > 0.01 ? dz / dist : -1;
   const spdMult = game.currentDifficulty.enemySpeedMult;
 
+  const isFinalEngaged = c.spec.isFinalBoss && (
+    c.hp < c.maxHP || c.bossPhase > 1 || c.airborne || c.darkBarrier || (game.bossCrystals?.length || 0) > 0
+  );
   if (dist > c.spec.aggroRadius + 4 && !c.spec.isMidBoss && game.mapMode === 'overworld') {
-    if (c.spec.isFinalBoss) checkWorldBossReset(game, c);
-    c.rig.setAlertState(c.armorActive || c.darkBarrier ? 'barrier' : null);
-    return;
+    if (c.spec.isFinalBoss) {
+      if (checkWorldBossReset(game, c, dt)) return;
+      if (!isFinalEngaged) {
+        c.rig.setAlertState(c.armorActive || c.darkBarrier ? 'barrier' : null);
+        return;
+      }
+    } else {
+      c.rig.setAlertState(c.armorActive || c.darkBarrier ? 'barrier' : null);
+      return;
+    }
   }
 
   c.facing = lerpAngle(c.facing, Math.atan2(-nx, -nz), Math.min(1, dt * 8));
@@ -138,45 +148,92 @@ export function updateBossAI(game, c, dt) {
   }
 }
 
+const WORLD_BOSS_RESET_DIST = 36;
+const WORLD_BOSS_RESET_GRACE = 8.0;
+const WORLD_BOSS_LEASH_RADIUS = 24;
+
 function chaseMove(game, c, nx, nz, speed, dt) {
   const next = game.resolveMovement(c.x, c.z, nx * speed * dt, nz * speed * dt, c.spec.radius);
+  if (c.spec.isFinalBoss && game.mapMode === 'overworld' && game.overworld?.bossArenaCenter) {
+    const bc = game.overworld.bossArenaCenter;
+    const bx = next.x - bc.x;
+    const bz = next.z - bc.z;
+    const bd = Math.hypot(bx, bz);
+    if (bd > WORLD_BOSS_LEASH_RADIUS) {
+      c.x = bc.x + (bx / bd) * WORLD_BOSS_LEASH_RADIUS;
+      c.z = bc.z + (bz / bd) * WORLD_BOSS_LEASH_RADIUS;
+      return;
+    }
+  }
   c.x = next.x;
   c.z = next.z;
 }
 
-function checkWorldBossReset(game, c) {
+function checkWorldBossReset(game, c, dt = 0) {
   if (game.mapMode !== 'overworld' || !game.overworld?.bossArenaCenter) return false;
   const bc = game.overworld.bossArenaCenter;
   const pDist = Math.hypot(game.playerPos.x - bc.x, game.playerPos.z - bc.z);
-  if (pDist <= 22) return false;
-
-  if (c.hp < c.maxHP || c.bossPhase > 1 || c.airborne || c.darkBarrier || (game.bossCrystals?.length || 0) > 0) {
-    c.hp = c.maxHP;
-    c.bossPhase = 1;
-    c.bossTimer = 0;
-    c.airborne = false;
-    c.highAltitude = false;
-    c.moonInvuln = false;
-    c.diveState = null;
-    c.shadowVeil = c.spec.kind === 'bossOwlKing';
-    c.darkBarrier = false;
-    c.gimmickShield = c.spec.kind === 'bossOwlKing';
-    c.armorActive = c.spec.kind !== 'bossOwlKing';
-    c.stunTimer = 0;
-    c.breakImmuneTimer = 0;
-    c.breakDamageTaken = 0;
-    c.requiresLv2Tackle = c.spec.kind === 'bossKiteKing';
-    c.requiresLv2Beam = false;
-    c.enragedTriggered = false;
-    c.x = bc.x;
-    c.z = bc.z;
-    c.rig.setHP(1);
-    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = false;
-    if (game.clearBossCrystals) game.clearBossCrystals();
-    game.clearAllHazards();
-    game.callbacks.onBanner('⚠️ アリーナから離れたため、ボスの体力が全快した！');
+  if (pDist <= WORLD_BOSS_RESET_DIST) {
+    c.resetGraceTimer = 0;
+    c.resetWarned = false;
+    return false;
   }
-  c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+
+  const isEngaged = c.hp < c.maxHP || c.bossPhase > 1 || c.airborne || c.darkBarrier || (game.bossCrystals?.length || 0) > 0;
+  if (!isEngaged) {
+    c.resetGraceTimer = 0;
+    c.resetWarned = false;
+    c.rig.setAlertState(c.armorActive || c.shadowVeil ? 'barrier' : null);
+    return true;
+  }
+
+  c.resetGraceTimer = (c.resetGraceTimer || 0) + dt;
+  if (!c.resetWarned) {
+    c.resetWarned = true;
+    game.callbacks.onBanner('⚠️ ボスから離れすぎています！8秒以内に戻らないと体力が回復します');
+  }
+
+  // 猶予中は即全快させず、アリーナ中央へゆっくり戻りながら待機
+  if (c.resetGraceTimer < WORLD_BOSS_RESET_GRACE) {
+    const toCx = bc.x - c.x;
+    const toCz = bc.z - c.z;
+    const cd = Math.hypot(toCx, toCz);
+    if (cd > 1.2 && !c.airborne) {
+      const step = Math.min(cd, 4.0 * dt);
+      c.x += (toCx / cd) * step;
+      c.z += (toCz / cd) * step;
+    }
+    c.rig.setAlertState(c.armorActive || c.darkBarrier || c.shadowVeil ? 'barrier' : null);
+    return true;
+  }
+
+  c.hp = c.maxHP;
+  c.bossPhase = 1;
+  c.bossTimer = 0;
+  c.resetGraceTimer = 0;
+  c.resetWarned = false;
+  c.airborne = false;
+  c.highAltitude = false;
+  c.moonInvuln = false;
+  c.diveState = null;
+  c.shadowVeil = c.spec.kind === 'bossOwlKing';
+  c.darkBarrier = false;
+  c.gimmickShield = c.spec.kind === 'bossOwlKing';
+  c.armorActive = c.spec.kind !== 'bossOwlKing';
+  c.stunTimer = 0;
+  c.breakImmuneTimer = 0;
+  c.breakDamageTaken = 0;
+  c.requiresLv2Tackle = c.spec.kind === 'bossKiteKing';
+  c.requiresLv2Beam = false;
+  c.enragedTriggered = false;
+  c.x = bc.x;
+  c.z = bc.z;
+  c.rig.setHP(1);
+  if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = false;
+  if (game.clearBossCrystals) game.clearBossCrystals();
+  game.clearAllHazards();
+  game.callbacks.onBanner('⚠️ 長時間アリーナから離れたため、ボスの体力が全快した！');
+  c.rig.setAlertState(c.armorActive || c.shadowVeil ? 'barrier' : null);
   return true;
 }
 
@@ -457,7 +514,7 @@ function updateTwinCrow(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 // ワールド1 最終ボス：大カラス王（4技総動員＋石柱激突＋闇水晶）
 // ============================================================
 function updateCrowKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  if (checkWorldBossReset(game, c)) return;
+  if (checkWorldBossReset(game, c, dt)) return;
 
   const ratio = c.hp / Math.max(1, c.maxHP);
   const bc = game.overworld.bossArenaCenter;
@@ -923,7 +980,7 @@ function updateEagleGeneral(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 // ワールド2 最終ボス：大トンビ王（全4種Lv.2技＋石柱激突＋呪い水晶）
 // ============================================================
 function updateKiteKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  if (checkWorldBossReset(game, c)) return;
+  if (checkWorldBossReset(game, c, dt)) return;
 
   const ratio = c.hp / Math.max(1, c.maxHP);
   const bc = game.overworld.bossArenaCenter;
@@ -1305,7 +1362,7 @@ function updateShadowOwl(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
 //   第4形態(25-0%):   月蝕の嵐（闇ベール＋月蝕大波動(🌑極脱皮＆抜け殻爆発)＋急降下＋月水晶）
 // ============================================================
 function updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
-  if (checkWorldBossReset(game, c)) return;
+  if (checkWorldBossReset(game, c, dt)) return;
 
   const ratio = c.hp / Math.max(1, c.maxHP);
   const bc = game.overworld.bossArenaCenter;

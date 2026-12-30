@@ -3524,7 +3524,10 @@ export class KanahebiGame {
     const boss = this.creatures.find((c) => c.spec.isFinalBoss);
     if (boss) {
       const dist = Math.hypot(boss.x - this.playerPos.x, boss.z - this.playerPos.z);
-      const visible = dist < 19;
+      const bc = this.overworld?.bossArenaCenter;
+      const pDist = bc ? Math.hypot(this.playerPos.x - bc.x, this.playerPos.z - bc.z) : dist;
+      const engaged = boss.hp < boss.maxHP || (boss.bossPhase || 1) > 1;
+      const visible = engaged ? pDist < 36 : dist < 22;
       this.state.bossVisible = visible;
       this.state.bossEnraged = boss.bossPhase >= 2;
       this.state.bossPhase = boss.bossPhase || 1;
