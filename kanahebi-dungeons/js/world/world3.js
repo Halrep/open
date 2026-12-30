@@ -266,12 +266,27 @@ export function buildWorld3Overworld() {
     crestPedestals[cid] = orb;
   });
 
+  const bossArenaPortalMesh = buildDungeonPortal(0x818cf8, '🦉 大フクロウ王の月光殿へ');
+  bossArenaPortalMesh.position.set(bossArenaCenter.x, 0, bossArenaCenter.z);
+  bossArenaPortalMesh.rotation.y = -Math.PI * 0.25;
+  bossArenaPortalMesh.visible = false;
+  root.add(bossArenaPortalMesh);
+  const bossArenaPortal = {
+    x: bossArenaCenter.x,
+    z: bossArenaCenter.z,
+    radius: 2.4,
+    exitPos: { x: 16.5, z: -11.0 },
+    mesh: bossArenaPortalMesh,
+  };
+
   function updateBossSeal(collected) {
     const list = Array.isArray(collected) ? collected : [];
     for (const cid of WORLD3_CREST_ORDER) {
       if (crestPedestals[cid]) crestPedestals[cid].visible = list.includes(cid);
     }
-    sealBarrierMesh.visible = list.length < WORLD3_CREST_ORDER.length;
+    const unlocked = list.length >= WORLD3_CREST_ORDER.length;
+    sealBarrierMesh.visible = !unlocked;
+    bossArenaPortalMesh.visible = unlocked;
   }
 
   function updateWorldGate() {
@@ -316,6 +331,7 @@ export function buildWorld3Overworld() {
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
     bossArenaRadius,
+    bossArenaPortal,
     sealBarrierMesh,
     elderTrees,
     updateBossSeal,

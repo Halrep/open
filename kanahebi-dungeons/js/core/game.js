@@ -39,6 +39,7 @@ import {
 import { buildOverworld, getBiomeAt } from '../world/overworld.js';
 import { buildWorld2Overworld, getWorld2BiomeAt } from '../world/world2.js';
 import { buildWorld3Overworld, getWorld3BiomeAt, MOON_CYCLE } from '../world/world3.js';
+import { buildWorldBossArena, BOSS_ARENA_CONFIGS } from '../world/bossArena.js';
 import { findActiveHidingSpot, isPlayerStealthHidden } from '../world/hiding.js';
 import { updateStealthEnemyAI, isBackstabHit } from '../combat/stealthAI.js';
 import * as skillsMod from '../combat/skills.js';
@@ -151,10 +152,11 @@ export class KanahebiGame {
     this.overworld = this.overworlds.world1;
 
     // 現在アクティブなマップ参照
-    this.mapMode = 'overworld'; // 'overworld' | 'dungeon'
+    this.mapMode = 'overworld'; // 'overworld' | 'dungeon' | 'bossArena'
     this.currentDungeonId = null;
     this.currentRoomIndex = 0;
     this.dungeonCtx = null;
+    this.bossArenaCtx = null;
 
     this.obstacles = this.overworld.obstacles;
     this.aabbObstacles = [];
@@ -674,9 +676,13 @@ export class KanahebiGame {
   }
 
   syncMoonVisual() {
+    const isFull = this.state?.moonPhase !== 'new';
     const ow3 = this.overworlds?.world3;
     if (ow3 && ow3.updateMoonPhase) {
-      ow3.updateMoonPhase(this.state?.moonPhase !== 'new');
+      ow3.updateMoonPhase(isFull);
+    }
+    if (this.bossArenaCtx?.updateMoonPhase) {
+      this.bossArenaCtx.updateMoonPhase(isFull);
     }
   }
 
@@ -714,6 +720,7 @@ export class KanahebiGame {
 
     const doSwitch = () => {
       this.clearDungeonScene();
+      this.clearBossArenaScene();
       this.clearDynamicEntities();
       this.mapMode = 'overworld';
       this.currentDungeonId = null;
@@ -726,7 +733,7 @@ export class KanahebiGame {
       this.setActiveWorld(wid);
 
       let sp = { x: -14, z: 16 };
-      if (wid === 'world1' && opts.toGate) sp = { x: 21, z: -22.5 };
+      if (wid === 'world1' && opts.toGate) sp = { x: 17.5, z: -25.5 };
       if (wid === 'world2' && opts.toGate && prevWorldId === 'world3') sp = { x: -3, z: -27.5 };
       if (wid === 'world3') {
         this.state.moonPhase = 'full';
@@ -836,6 +843,7 @@ export class KanahebiGame {
     soundEngine.unlock();
     this.selectedDifficulty = DIFFICULTIES[difficultyId] ? difficultyId : 'normal';
     this.clearDungeonScene();
+    this.clearBossArenaScene();
     this.clearDynamicEntities();
 
     this.state = this.createInitialState(this.selectedDifficulty);
@@ -879,9 +887,13 @@ export class KanahebiGame {
   }
 
   buildSaveSnapshot() {
-    const locLabel = this.mapMode === 'dungeon'
-      ? (this.state.currentDungeonName || 'ダンジョン')
-      : this.state.currentArea.name;
+    const inBossArena = this.mapMode === 'bossArena';
+    const altarExit = this.overworld?.bossArenaPortal?.exitPos || { x: 16.5, z: -11.0 };
+    const locLabel = inBossArena
+      ? 'ボス祭壇前'
+      : (this.mapMode === 'dungeon'
+        ? (this.state.currentDungeonName || 'ダンジョン')
+        : this.state.currentArea.name);
     return {
       difficulty: this.state.difficulty,
       playSeconds: Math.floor(this.playElapsed),
@@ -910,11 +922,11 @@ export class KanahebiGame {
       dungeonProgress: this.state.dungeonProgress,
       location: {
         worldId: this.currentWorldId,
-        mode: this.mapMode,
-        dungeonId: this.currentDungeonId,
-        roomIndex: this.currentRoomIndex,
-        x: this.playerPos.x,
-        z: this.playerPos.z,
+        mode: inBossArena ? 'overworld' : this.mapMode,
+        dungeonId: inBossArena ? null : this.currentDungeonId,
+        roomIndex: inBossArena ? 0 : this.currentRoomIndex,
+        x: inBossArena ? altarExit.x : this.playerPos.x,
+        z: inBossArena ? altarExit.z : this.playerPos.z,
         label: locLabel,
       },
       lastShrine: { ...this.state.lastShrine },
@@ -952,6 +964,7 @@ export class KanahebiGame {
     }
     soundEngine.unlock();
     this.clearDungeonScene();
+    this.clearBossArenaScene();
     this.clearDynamicEntities();
 
     this.selectedDifficulty = DIFFICULTIES[data.difficulty] ? data.difficulty : 'normal';
@@ -1042,6 +1055,7 @@ export class KanahebiGame {
   respawnAtLastShrine() {
     const sh = this.state.lastShrine || { worldId: 'world1', mode: 'overworld', x: -12, z: 22, label: '草むらの祠' };
     this.clearDungeonScene();
+    this.clearBossArenaScene();
     this.clearDynamicEntities();
     this.resetTimers();
     this.moveInput = { x: 0, z: 0 };
@@ -1098,6 +1112,7 @@ export class KanahebiGame {
 
   returnToTitle() {
     this.clearDungeonScene();
+    this.clearBossArenaScene();
     this.clearDynamicEntities();
     this.mapMode = 'overworld';
     this.currentDungeonId = null;
@@ -1138,9 +1153,23 @@ export class KanahebiGame {
     this.dungeonCtx = null;
   }
 
+  clearBossArenaScene() {
+    if (this.bossArenaCtx && this.bossArenaCtx.root) {
+      this.scene.remove(this.bossArenaCtx.root);
+      disposeObject(this.bossArenaCtx.root);
+    }
+    this.bossArenaCtx = null;
+  }
+
+  getActiveBossArenaCenter() {
+    return this.mapMode === 'bossArena' && this.bossArenaCtx
+      ? this.bossArenaCtx.center
+      : this.overworld?.bossArenaCenter;
+  }
+
   isBossFightActive() {
     if (this.state.bossVisible) return true;
-    if (this.mapMode === 'dungeon' && this.creatures.some((c) => c.spec.isBoss)) return true;
+    if ((this.mapMode === 'dungeon' || this.mapMode === 'bossArena') && this.creatures.some((c) => c.spec.isBoss)) return true;
     return false;
   }
 
@@ -1171,6 +1200,9 @@ export class KanahebiGame {
     this.phase = 'playing';
     this.state.phase = 'playing';
     this.lastTime = performance.now();
+    if (this.mapMode === 'bossArena') {
+      this.exitWorldBossArena({ immediate: true, skipCinematic: true });
+    }
     const isW3 = this.currentWorldId === 'world3';
     const isW2 = this.currentWorldId === 'world2';
     soundEngine.setBgmMode(this.fieldBgmFor());
@@ -1246,6 +1278,7 @@ export class KanahebiGame {
     const engine = this.extensions.dungeonEngine;
     if (!engine) return;
     this.clearDungeonScene();
+    this.clearBossArenaScene();
     this.clearDynamicEntities();
     this.overworlds.world1.root.visible = false;
     this.overworlds.world2.root.visible = false;
@@ -1388,9 +1421,211 @@ export class KanahebiGame {
   }
 
   exitDungeonFromPause() {
+    if (this.mapMode === 'bossArena') {
+      this.resumeGame();
+      this.exitWorldBossArena();
+      return;
+    }
     if (this.mapMode !== 'dungeon' || this.isBossFightActive()) return;
     this.resumeGame();
     this.exitDungeon();
+  }
+
+  // ============================================================
+  // ワールド最終ボス専用アリーナ遷移（乱入ゼロ・完全タイマン決戦）
+  // ============================================================
+  enterWorldBossArena(worldId = this.currentWorldId) {
+    if (this.timers.transitionLock > 0) return;
+    const wid = ['world2', 'world3'].includes(worldId) ? worldId : 'world1';
+    const cfg = BOSS_ARENA_CONFIGS[wid] || BOSS_ARENA_CONFIGS.world1;
+    const isRematch = this.isFinalDefeatedIn(wid);
+    const portalColor = parseInt(cfg.accent.replace('#', ''), 16) || 0xa855f7;
+    this.timers.transitionLock = 1.05;
+    this.cameraZoomOffset = -4.2;
+    soundEngine.play('worldWarp');
+    soundEngine.play('bossWarning');
+    this.spawnSlashEffect(4.6, portalColor, this.playerPos.x, this.playerPos.z);
+    this.spawnVoxelBurst(this.playerPos.x, this.playerPos.z, portalColor, 22);
+    if (this.callbacks.onCinematic) {
+      this.callbacks.onCinematic({
+        theme: 'boss',
+        kicker: isRematch ? 'REMATCH ARENA' : 'FINAL BOSS ARENA',
+        icon: cfg.icon,
+        title: cfg.name,
+        sub: cfg.subtitle,
+        accent: cfg.accent,
+        durationMs: 1650,
+      });
+    }
+    setTimeout(() => {
+      if (this.callbacks.onFade) this.callbacks.onFade(true, 'portal');
+    }, 240);
+    setTimeout(() => {
+      this.enterWorldBossArenaImmediate(wid);
+      this.cameraZoomOffset = 3.2;
+      const sp = this.bossArenaCtx?.playerSpawn || { x: 0, z: 15.5 };
+      this.spawnSlashEffect(4.0, portalColor, sp.x, sp.z);
+      this.spawnVoxelBurst(sp.x, sp.z, portalColor, 16);
+      if (this.callbacks.onFade) this.callbacks.onFade(false);
+    }, 440);
+  }
+
+  enterWorldBossArenaImmediate(worldId = this.currentWorldId) {
+    const wid = ['world2', 'world3'].includes(worldId) ? worldId : 'world1';
+    const cfg = BOSS_ARENA_CONFIGS[wid] || BOSS_ARENA_CONFIGS.world1;
+    const isRematch = this.isFinalDefeatedIn(wid);
+
+    this.clearDungeonScene();
+    this.clearBossArenaScene();
+    this.clearDynamicEntities();
+    this.overworlds.world1.root.visible = false;
+    this.overworlds.world2.root.visible = false;
+    this.overworlds.world3.root.visible = false;
+    this.compassArrow.visible = false;
+
+    if (wid !== this.currentWorldId) {
+      this.currentWorldId = wid;
+      this.state.worldId = wid;
+      this.overworld = this.overworlds[wid];
+    }
+
+    const ctx = buildWorldBossArena(wid);
+    this.bossArenaCtx = ctx;
+    this.scene.add(ctx.root);
+
+    this.mapMode = 'bossArena';
+    this.currentDungeonId = null;
+    this.currentRoomIndex = 0;
+    this.state.mapMode = 'bossArena';
+    this.state.currentDungeonId = null;
+    this.state.currentDungeonName = cfg.name;
+    this.state.currentArea = {
+      id: `bossArena_${wid}`,
+      name: cfg.name,
+      subtitle: cfg.subtitle,
+      badgeColor: cfg.badgeColor,
+      skyColor: cfg.skyColor,
+      fogColor: cfg.fogColor,
+      sunColor: cfg.sunColor,
+      sunIntensity: cfg.sunIntensity,
+    };
+
+    this.obstacles = ctx.obstacles;
+    this.aabbObstacles = [];
+    this.sunSlabs = ctx.sunSlabs;
+    this.sunTiles = [];
+    this.pond = null;
+    this.hidingSpots = [];
+    this.saveShrines = [];
+
+    this.playerPos = { x: ctx.playerSpawn.x, z: ctx.playerSpawn.z };
+    this.playerY = 0;
+    this.playerFacing = 0;
+    this.moveInput = { x: 0, z: 0 };
+    this.playerRig.root.position.set(ctx.playerSpawn.x, 0, ctx.playerSpawn.z);
+    this.playerRig.root.rotation.set(0, 0, 0);
+    this.timers.portalCooldown = 1.6;
+    this.bossIntroShown = true;
+
+    this.applyAtmosphereImmediate(this.state.currentArea);
+    this.syncMoonVisual();
+    this.updateCameraImmediate();
+
+    this.spawnCreature(cfg.bossKind, ctx.bossSpawn.x, ctx.bossSpawn.z, 0.2, {
+      isOverworldRematch: isRematch,
+    });
+    soundEngine.setBgmMode('boss');
+    this.callbacks.onBanner(
+      wid === 'world3'
+        ? '🦉 最終ボス『大フクロウ王』との1対1決戦！光と月影、全4つの技を総動員しろ！'
+        : (wid === 'world2'
+          ? '🦅 最終ボス『大トンビ王』との1対1決戦！真覚醒した4つの技で挑め！'
+          : '👑 最終ボス『大カラス王』との1対1決戦！4つの技と石柱を総動員しろ！')
+    );
+    this.updateQuestDisplay();
+    this.updateDungeonBossHud();
+    this.syncStateStats();
+    this.syncMinimap();
+    this.callbacks.onStateChange(this.state);
+  }
+
+  exitWorldBossArena(opts = {}) {
+    if (this.mapMode !== 'bossArena') return;
+    if (this.timers.transitionLock > 0 && !opts.immediate) return;
+
+    const exitPos = this.overworld?.bossArenaPortal?.exitPos || { x: 16.5, z: -11.0 };
+    const defeatedBoss = this.creatures.every((c) => !c.spec.isFinalBoss);
+
+    const doExit = () => {
+      this.clearBossArenaScene();
+      this.clearDynamicEntities();
+      this.mapMode = 'overworld';
+      this.currentDungeonId = null;
+      this.currentRoomIndex = 0;
+      this.state.mapMode = 'overworld';
+      this.state.currentDungeonId = null;
+      this.state.currentDungeonName = null;
+      this.state.bossVisible = false;
+      this.state.bossEnraged = false;
+      this.setActiveWorld(this.currentWorldId);
+
+      this.playerPos = { x: exitPos.x, z: exitPos.z };
+      this.playerY = 0;
+      this.playerRig.root.position.set(exitPos.x, 0, exitPos.z);
+      this.timers.portalCooldown = 1.6;
+      this.timers.worldHazardCd = 4.0;
+      this.timers.windGustCd = 5.5;
+      this.populateInitialCreatures();
+      const area = this.getBiomeAtPos(exitPos.x, exitPos.z);
+      this.state.currentArea = area;
+      this.applyAtmosphereImmediate(area);
+      this.updateCameraImmediate();
+      this.cameraZoomOffset = opts.immediate ? 0 : 4.0;
+      if (!opts.immediate) {
+        this.spawnSlashEffect(4.6, 0xfef08a, exitPos.x, exitPos.z);
+        this.spawnVoxelBurst(exitPos.x, exitPos.z, 0xfacc15, 22);
+      }
+      this.saveAuto();
+      soundEngine.setBgmMode(this.fieldBgmFor());
+      this.updateQuestDisplay();
+      this.syncStateStats();
+      this.syncMinimap();
+      this.callbacks.onStateChange(this.state);
+      if (!opts.immediate && this.callbacks.onFade) this.callbacks.onFade(false);
+
+      if (!opts.skipCinematic && this.callbacks.onCinematic) {
+        const worldIcon = this.currentWorldId === 'world3' ? '🌙' : (this.currentWorldId === 'world2' ? '⛰️' : '🏡');
+        const worldTitle = this.currentWorldId === 'world3'
+          ? 'W3 月影の樹海'
+          : (this.currentWorldId === 'world2' ? 'W2 裏山と大渓谷' : 'W1 はじまりの庭');
+        const sub = defeatedBoss
+          ? '🏆 決戦アリーナを制して帰還！祭壇からいつでも再戦できる！'
+          : `${area.name} へ帰還した！態勢を整えて再挑戦しよう！`;
+        this.callbacks.onCinematic({
+          theme: 'return',
+          kicker: 'RETURN TO WORLD',
+          icon: worldIcon,
+          title: worldTitle,
+          sub,
+          accent: area.badgeColor || '#4ade80',
+          durationMs: 1700,
+        });
+      }
+    };
+
+    if (opts.immediate) {
+      doExit();
+      return;
+    }
+
+    this.timers.transitionLock = 0.95;
+    this.cameraZoomOffset = 3.6;
+    soundEngine.play('worldWarp');
+    soundEngine.play('shrine');
+    this.spawnSlashEffect(4.6, 0xfacc15, this.playerPos.x, this.playerPos.z);
+    this.spawnVoxelBurst(this.playerPos.x, this.playerPos.z, 0xfde047, 22);
+    if (this.callbacks.onFade) this.callbacks.onFade(true, 'light');
+    setTimeout(doExit, 320);
   }
 
   // ============================================================
@@ -1521,38 +1756,10 @@ export class KanahebiGame {
         });
       }
     }
-
-    if (this.isFinalDefeatedIn() && !this.creatures.some((c) => c.spec.isFinalBoss)) {
-      const bc = this.overworld?.bossArenaCenter;
-      if (bc && Math.hypot(this.playerPos.x - bc.x, this.playerPos.z - bc.z) > 10) {
-        const fKind = this.currentWorldId === 'world3'
-          ? 'bossOwlKing'
-          : (this.currentWorldId === 'world2' ? 'bossKiteKing' : 'bossCrowKing');
-        this.spawnCreature(fKind, bc.x, bc.z, 0.2, { isOverworldRematch: true });
-      }
-    }
   }
 
   spawnFinalBossIfReady() {
-    if (this.mapMode !== 'overworld') return;
-    if (this.currentWorldId === 'world3') {
-      if (this.state.world3Crests.length < WORLD3_CREST_ORDER.length || this.state.world3FinalBossDefeated) return;
-      if (this.creatures.some((c) => c.spec.isFinalBoss)) return;
-      this.finalBossSpawned = true;
-      this.spawnCreature('bossOwlKing', this.overworld.bossArenaCenter.x, this.overworld.bossArenaCenter.z, 0.2);
-      return;
-    }
-    if (this.currentWorldId === 'world2') {
-      if (this.state.world2Crests.length < WORLD2_CREST_ORDER.length || this.state.world2FinalBossDefeated) return;
-      if (this.creatures.some((c) => c.spec.isFinalBoss)) return;
-      this.finalBossSpawned = true;
-      this.spawnCreature('bossKiteKing', this.overworld.bossArenaCenter.x, this.overworld.bossArenaCenter.z, 0.2);
-      return;
-    }
-    if (this.state.crests.length < CREST_ORDER.length || this.state.finalBossDefeated) return;
-    if (this.creatures.some((c) => c.spec.isFinalBoss)) return;
-    this.finalBossSpawned = true;
-    this.spawnCreature('bossCrowKing', this.overworld.bossArenaCenter.x, this.overworld.bossArenaCenter.z, 0.2);
+    // ワールド最終ボスは専用アリーナ（bossArena）内に出現する
   }
 
   spawnCreature(kind, cx, cz, spread = 0, opts = {}) {
@@ -2084,6 +2291,23 @@ export class KanahebiGame {
         }
         this.updateRespawns(dt);
         this.updateAreaAndBoss(dt);
+      } else if (this.mapMode === 'bossArena') {
+        if (this.currentWorldId === 'world3' && this.state.currentArea) {
+          const lerpRate = Math.min(1, dt * 2.2);
+          const isNew = this.state.moonPhase === 'new';
+          const moonSunMult = isNew ? (this.state.isSunBasking ? 0.85 : 0.48) : 1.25;
+          const targetSunInt = this.state.currentArea.sunIntensity * moonSunMult;
+          this.sunLight.intensity += (targetSunInt - this.sunLight.intensity) * lerpRate;
+          if (this.ambientLight) {
+            const targetAmb = isNew ? (this.state.isSunBasking ? 0.56 : 0.38) : 0.62;
+            this.ambientLight.intensity += (targetAmb - this.ambientLight.intensity) * lerpRate;
+          }
+        }
+        this.updateDungeonBossHud();
+        if (this.timers.victoryDelay <= 0) {
+          const hasBoss = this.creatures.some((c) => c.spec.isBoss);
+          soundEngine.setBgmMode(hasBoss ? 'boss' : this.fieldBgmFor());
+        }
       } else {
         this.updateDungeonBossHud();
       }
@@ -2367,6 +2591,18 @@ export class KanahebiGame {
             soundEngine.play('switchFail');
             this.callbacks.onBanner(`🔒 4つのダンジョンの紋章を集めよう！（現在 ${curCrests.length}/4）`);
           }
+        }
+      } else if (this.timers.portalCooldown <= 0 && this.timers.transitionLock <= 0) {
+        const bp = this.overworld.bossArenaPortal;
+        if (bp && Math.hypot(this.playerPos.x - bp.x, this.playerPos.z - bp.z) <= bp.radius) {
+          this.enterWorldBossArena(this.currentWorldId);
+        }
+      }
+    } else if (this.mapMode === 'bossArena' && this.bossArenaCtx?.exitPortal) {
+      if (this.timers.portalCooldown <= 0 && this.timers.transitionLock <= 0) {
+        const ep = this.bossArenaCtx.exitPortal;
+        if (Math.hypot(this.playerPos.x - ep.x, this.playerPos.z - ep.z) <= ep.radius) {
+          this.exitWorldBossArena();
         }
       }
     }
@@ -2852,32 +3088,34 @@ export class KanahebiGame {
     }
 
     // ワールド最終ボス（第1形態・鎧展開中）：急降下をアリーナの石柱へ誘導すると激突して鎧粉砕＆ブレイク！
-    if (c.spec.isFinalBoss && c.bossPhase === 1 && c.armorActive && this.mapMode === 'overworld' && this.overworld?.bossArenaCenter) {
-      const bc = this.overworld.bossArenaCenter;
-      const hitPillar = this.obstacles.find((obs) => {
-        const fromCenter = Math.hypot(obs.x - bc.x, obs.z - bc.z);
-        if (fromCenter > 12.0 || fromCenter < 7.5) return false;
-        return Math.hypot(c.x - obs.x, c.z - obs.z) <= 2.35 || Math.hypot(sx - obs.x, sz - obs.z) <= 2.25;
-      });
-      if (hitPillar) {
-        c.armorActive = false;
-        c.bossTimer = 0;
-        this.applyBossBreak(c, 3.2, { brokeGimmick: true, forceExtend: true });
-        const crashDmg = Math.max(Math.round(c.maxHP * 0.08), Math.round(this.effectiveAttack * 4.5));
-        const gateHP = Math.max(1, Math.floor(c.maxHP * 0.66));
-        const prevHP = c.hp;
-        c.hp = Math.max(1, c.hp - crashDmg);
-        if (prevHP > gateHP && c.hp <= gateHP) {
-          c.hp = gateHP;
+    if (c.spec.isFinalBoss && c.bossPhase === 1 && c.armorActive && (this.mapMode === 'bossArena' || this.mapMode === 'overworld')) {
+      const bc = this.getActiveBossArenaCenter();
+      if (bc) {
+        const hitPillar = this.obstacles.find((obs) => {
+          const fromCenter = Math.hypot(obs.x - bc.x, obs.z - bc.z);
+          if (fromCenter > 13.0 || fromCenter < 7.5) return false;
+          return Math.hypot(c.x - obs.x, c.z - obs.z) <= 2.35 || Math.hypot(sx - obs.x, sz - obs.z) <= 2.25;
+        });
+        if (hitPillar) {
+          c.armorActive = false;
+          c.bossTimer = 0;
+          this.applyBossBreak(c, 3.2, { brokeGimmick: true, forceExtend: true });
+          const crashDmg = Math.max(Math.round(c.maxHP * 0.08), Math.round(this.effectiveAttack * 4.5));
+          const gateHP = Math.max(1, Math.floor(c.maxHP * 0.66));
+          const prevHP = c.hp;
+          c.hp = Math.max(1, c.hp - crashDmg);
+          if (prevHP > gateHP && c.hp <= gateHP) {
+            c.hp = gateHP;
+          }
+          c.rig.setHP(c.hp / c.maxHP);
+          soundEngine.play('shatter');
+          this.spawnSlashEffect(5.2, 0xfacc15, hitPillar.x, hitPillar.z);
+          this.spawnVoxelBurst(hitPillar.x, hitPillar.z, 0xfacc15, 18);
+          this.cameraShake = 0.55;
+          this.emitFloatingText(`💥 石柱激突！-${crashDmg} ブレイク！`, c.x, 4.0, c.z, '#fde047', true);
+          this.callbacks.onBanner('💥 ボスが石柱に激突して鎧が砕けた！今だ総攻撃！');
+          return;
         }
-        c.rig.setHP(c.hp / c.maxHP);
-        soundEngine.play('shatter');
-        this.spawnSlashEffect(5.2, 0xfacc15, hitPillar.x, hitPillar.z);
-        this.spawnVoxelBurst(hitPillar.x, hitPillar.z, 0xfacc15, 18);
-        this.cameraShake = 0.55;
-        this.emitFloatingText(`💥 石柱激突！-${crashDmg} ブレイク！`, c.x, 4.0, c.z, '#fde047', true);
-        this.callbacks.onBanner('💥 ボスが石柱に激突して鎧が砕けた！今だ総攻撃！');
-        return;
       }
     }
 
@@ -3243,6 +3481,7 @@ export class KanahebiGame {
     // 中ボス・ダンジョンボス・最終ボスの撃破処理
     if (c.spec.isFinalBoss) {
       this.clearAllHazards();
+      this.bossArenaCtx?.setCleared?.(true);
       this.state.bossVisible = false;
       this.state.bossEnraged = false;
       this.state.bossHP = 0;
@@ -3262,14 +3501,14 @@ export class KanahebiGame {
         saveMeta(this.meta);
         this.state.records = { ...this.meta, encyclopedia: { ...this.meta.encyclopedia } };
         soundEngine.setBgmMode(this.fieldBgmFor());
-        this.callbacks.onBanner(`🏆 ワールド強敵『${c.spec.name}』を再撃破！大量の経験値とウロコをゲット！`);
+        this.callbacks.onBanner(`🏆 『${c.spec.name}』を再撃破！南のポータルからワールドへ戻ろう！`);
         if (this.callbacks.onCinematic) {
           this.callbacks.onCinematic({
             theme: 'boss',
-            kicker: 'FIELD BOSS DEFEATED!',
+            kicker: 'REMATCH VICTORY!',
             icon: c.spec.icon || '👑',
             title: `${c.spec.name} を再撃破！`,
-            sub: '大量の経験値とウロコをゲット！',
+            sub: '南のポータルからワールドへ戻ろう！',
             accent: '#fde047',
             durationMs: 2100,
           });
@@ -3704,10 +3943,10 @@ export class KanahebiGame {
   applyAtmosphereImmediate(area) {
     this.scene.background.setHex(area.skyColor);
     this.scene.fog.color.setHex(area.fogColor);
-    this.scene.fog.near = this.mapMode === 'dungeon' ? 38 : 28;
-    this.scene.fog.far = this.mapMode === 'dungeon' ? 88 : 62;
+    this.scene.fog.near = this.mapMode === 'overworld' ? 28 : 34;
+    this.scene.fog.far = this.mapMode === 'overworld' ? 62 : 86;
     this.sunLight.color.setHex(area.sunColor);
-    const isW3 = this.currentWorldId === 'world3' && this.mapMode === 'overworld';
+    const isW3 = this.currentWorldId === 'world3' && (this.mapMode === 'overworld' || this.mapMode === 'bossArena');
     const moonMult = isW3 ? (this.state.moonPhase === 'new' ? 0.48 : 1.25) : 1.0;
     this.sunLight.intensity = area.sunIntensity * moonMult;
     if (this.ambientLight) {
@@ -3746,14 +3985,7 @@ export class KanahebiGame {
     }
 
     const isW2 = this.currentWorldId === 'world2';
-    const curCrests = this.getCurrentCrests();
-    const curOrder = this.getCurrentCrestOrder();
-    const finalDefeated = this.isFinalDefeatedIn();
     const fieldBgm = this.fieldBgmFor();
-
-    if (curCrests.length >= curOrder.length && !finalDefeated) {
-      this.spawnFinalBossIfReady();
-    }
 
     const bosses = this.creatures.filter((c) => c.hp > 0 && (c.spec.isFinalBoss || c.isOverworldRematch));
     const bc = this.overworld?.bossArenaCenter;
@@ -3820,11 +4052,12 @@ export class KanahebiGame {
     if (bosses.length > 0) {
       const totalHP = bosses.reduce((acc, b) => acc + Math.max(0, b.hp), 0);
       const totalMax = bosses.reduce((acc, b) => acc + b.maxHP, 0);
+      const rawName = bosses.length > 1 ? `${bosses[0].spec.name}（${bosses.length}体）` : bosses[0].spec.name;
       this.state.bossVisible = true;
-      this.state.bossName = bosses.length > 1 ? `${bosses[0].spec.name}（${bosses.length}体）` : bosses[0].spec.name;
+      this.state.bossName = bosses[0].isOverworldRematch ? `🔁 ${rawName}` : rawName;
       this.state.bossHP = totalHP;
       this.state.bossMaxHP = totalMax;
-      this.state.bossEnraged = bosses.some((b) => b.enragedTriggered || b.hp <= b.maxHP * 0.5);
+      this.state.bossEnraged = bosses.some((b) => (b.bossPhase || 1) >= 2 || b.enragedTriggered || b.hp <= b.maxHP * 0.5);
       this.state.bossPhase = bosses[0].bossPhase || 1;
     } else {
       this.state.bossVisible = false;
@@ -3881,6 +4114,11 @@ export class KanahebiGame {
       } else {
         this.compassArrow.visible = false;
       }
+    } else if (this.mapMode === 'bossArena' && this.bossArenaCtx?.exitPortal && !this.creatures.some((c) => c.spec.isFinalBoss)) {
+      const ep = this.bossArenaCtx.exitPortal;
+      this.compassArrow.visible = true;
+      this.compassArrow.position.set(this.playerPos.x, 0, this.playerPos.z);
+      this.compassArrow.rotation.y = Math.atan2(-(ep.x - this.playerPos.x), -(ep.z - this.playerPos.z));
     } else {
       this.compassArrow.visible = false;
     }
@@ -3914,6 +4152,13 @@ export class KanahebiGame {
   }
 
   updateQuestDisplay() {
+    if (this.mapMode === 'bossArena' && this.bossArenaCtx) {
+      const cfg = this.bossArenaCtx.config;
+      const alive = this.creatures.some((c) => c.spec.isFinalBoss);
+      this.state.questText = cfg.name;
+      this.state.questProgress = alive ? '1対1 決戦中！' : '南のポータルで帰還';
+      return;
+    }
     if (this.mapMode === 'dungeon' && this.dungeonCtx) {
       const d = this.dungeonCtx.dungeon;
       const r = this.dungeonCtx.room;
@@ -3978,6 +4223,34 @@ export class KanahebiGame {
       this.state.minimap = this.extensions.dungeonEngine.buildDungeonMinimap(this);
       return;
     }
+    if (this.mapMode === 'bossArena' && this.bossArenaCtx) {
+      const ctx = this.bossArenaCtx;
+      const R = ctx.arenaRadius || 24;
+      const dots = this.creatures.map((c) => ({
+        x: c.x / R,
+        z: c.z / R,
+        kind: c.spec.isBoss ? 'boss' : (c.spec.isPrey ? 'prey' : 'enemy'),
+        aiState: c.aiState || 'chase',
+      }));
+      if (this.activeDecoy) {
+        dots.push({ x: this.activeDecoy.x / R, z: this.activeDecoy.z / R, kind: 'decoy' });
+      }
+      this.state.minimap = {
+        mode: 'bossArena',
+        arenaRadius: R,
+        accent: ctx.config.accent,
+        cleared: !this.creatures.some((c) => c.spec.isFinalBoss),
+        playerX: this.playerPos.x / R,
+        playerZ: this.playerPos.z / R,
+        playerFacing: this.playerFacing,
+        pillars: ctx.elderTrees.map((p) => ({ x: p.x / R, z: p.z / R })),
+        sunSlabs: ctx.sunSlabs.map((s) => ({ x: s.x / R, z: s.z / R })),
+        exitPortal: { x: ctx.exitPortal.x / R, z: ctx.exitPortal.z / R },
+        crystals: (this.bossCrystals || []).map((cr) => ({ x: cr.x / R, z: cr.z / R })),
+        dots,
+      };
+      return;
+    }
     const half = GAME_CONFIG.worldHalfSize;
     const dots = this.creatures.map((c) => ({
       x: c.x / half,
@@ -4008,6 +4281,12 @@ export class KanahebiGame {
       this.camera.lookAt(lx, 0.25, lz);
       this.sunLight.position.set(lx + 12, 28, lz + 12);
       this.sunLight.target.position.set(lx, 0, lz);
+    } else if (this.mapMode === 'bossArena') {
+      const off = GAME_CONFIG.cameraOffset;
+      this.camera.position.set(this.playerPos.x + off.x, off.y + 1.8, this.playerPos.z + off.z + 1.5);
+      this.camera.lookAt(this.playerPos.x, 0.35, this.playerPos.z);
+      this.sunLight.position.set(this.playerPos.x + 14, 30, this.playerPos.z + 12);
+      this.sunLight.target.position.set(this.playerPos.x, 0, this.playerPos.z);
     } else {
       const off = GAME_CONFIG.cameraOffset;
       this.camera.position.set(this.playerPos.x + off.x, off.y, this.playerPos.z + off.z);
@@ -4037,6 +4316,13 @@ export class KanahebiGame {
       tz = fz + off.z + zoomOff * 0.62;
       lx = fx * 0.92;
       lz = fz * 0.92;
+    } else if (this.mapMode === 'bossArena') {
+      const off = GAME_CONFIG.cameraOffset;
+      tx = this.playerPos.x + off.x;
+      ty = off.y + 1.8 + zoomOff * 0.72;
+      tz = this.playerPos.z + off.z + 1.5 + zoomOff * 0.62;
+      lx = this.playerPos.x;
+      lz = this.playerPos.z;
     } else {
       const off = GAME_CONFIG.cameraOffset;
       tx = this.playerPos.x + off.x;
@@ -4173,11 +4459,23 @@ export class KanahebiGame {
   }
 
   clampWorld(v) {
-    const limit = this.mapMode === 'dungeon' ? GAME_CONFIG.dungeonRoomHalfW - 0.9 : GAME_CONFIG.worldHalfSize - 1.2;
+    const limit = this.mapMode === 'dungeon'
+      ? GAME_CONFIG.dungeonRoomHalfW - 0.9
+      : (this.mapMode === 'bossArena'
+        ? (this.bossArenaCtx?.arenaRadius || 24) - 1.2
+        : GAME_CONFIG.worldHalfSize - 1.2);
     return Math.max(-limit, Math.min(limit, v));
   }
 
   clampBounds(x, z, radius = 0.65) {
+    if (this.mapMode === 'bossArena') {
+      const maxR = Math.max(1, (this.bossArenaCtx?.arenaRadius || 24) - radius);
+      const d = Math.hypot(x, z);
+      if (d > maxR && d > 0.0001) {
+        return { x: (x / d) * maxR, z: (z / d) * maxR };
+      }
+      return { x, z };
+    }
     if (this.mapMode === 'dungeon') {
       const hw = GAME_CONFIG.dungeonRoomHalfW - radius;
       const hd = GAME_CONFIG.dungeonRoomHalfD - radius;

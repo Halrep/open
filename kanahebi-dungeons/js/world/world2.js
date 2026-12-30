@@ -322,6 +322,19 @@ export function buildWorld2Overworld() {
     crestPedestals[cid] = orb;
   });
 
+  const bossArenaPortalMesh = buildDungeonPortal(0xf97316, '🦅 大トンビ王の断崖へ');
+  bossArenaPortalMesh.position.set(bossArenaCenter.x, 0, bossArenaCenter.z);
+  bossArenaPortalMesh.rotation.y = -Math.PI * 0.25;
+  bossArenaPortalMesh.visible = false;
+  root.add(bossArenaPortalMesh);
+  const bossArenaPortal = {
+    x: bossArenaCenter.x,
+    z: bossArenaCenter.z,
+    radius: 2.4,
+    exitPos: { x: 16.5, z: -11.0 },
+    mesh: bossArenaPortalMesh,
+  };
+
   function updateBossSeal(collectedW2Crests) {
     const list = Array.isArray(collectedW2Crests) ? collectedW2Crests : [];
     for (const cid of WORLD2_CREST_ORDER) {
@@ -329,7 +342,9 @@ export function buildWorld2Overworld() {
         crestPedestals[cid].visible = list.includes(cid);
       }
     }
-    sealBarrierMesh.visible = list.length < WORLD2_CREST_ORDER.length;
+    const unlocked = list.length >= WORLD2_CREST_ORDER.length;
+    sealBarrierMesh.visible = !unlocked;
+    bossArenaPortalMesh.visible = unlocked;
   }
 
   function updateWorldGate() {
@@ -372,6 +387,7 @@ export function buildWorld2Overworld() {
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
     bossArenaRadius,
+    bossArenaPortal,
     sealBarrierMesh,
     updateBossSeal,
     updateWorldGate,

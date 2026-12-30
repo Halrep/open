@@ -296,6 +296,19 @@ export function buildOverworld() {
     crestPedestals[cid] = orb;
   });
 
+  const bossArenaPortalMesh = buildDungeonPortal(0x9333ea, '👑 大カラス王の玉座へ');
+  bossArenaPortalMesh.position.set(bossArenaCenter.x, 0, bossArenaCenter.z);
+  bossArenaPortalMesh.rotation.y = -Math.PI * 0.25;
+  bossArenaPortalMesh.visible = false;
+  root.add(bossArenaPortalMesh);
+  const bossArenaPortal = {
+    x: bossArenaCenter.x,
+    z: bossArenaCenter.z,
+    radius: 2.4,
+    exitPos: { x: 16.5, z: -11.0 },
+    mesh: bossArenaPortalMesh,
+  };
+
   function updateBossSeal(collectedCrests) {
     const list = Array.isArray(collectedCrests) ? collectedCrests : [];
     for (const cid of CREST_ORDER) {
@@ -303,7 +316,9 @@ export function buildOverworld() {
         crestPedestals[cid].visible = list.includes(cid);
       }
     }
-    sealBarrierMesh.visible = list.length < CREST_ORDER.length;
+    const unlocked = list.length >= CREST_ORDER.length;
+    sealBarrierMesh.visible = !unlocked;
+    bossArenaPortalMesh.visible = unlocked;
   }
 
   // 10. 花＆草むらの装飾
@@ -361,6 +376,7 @@ export function buildOverworld() {
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
     bossArenaRadius,
+    bossArenaPortal,
     sealBarrierMesh,
     updateBossSeal,
     updateWorldGate,

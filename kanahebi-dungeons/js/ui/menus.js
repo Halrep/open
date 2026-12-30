@@ -233,7 +233,11 @@ export function renderPauseModal(state) {
   saveBtn.textContent = state.canManualSave ? '💾 セーブする' : '💾 ボス戦中は不可';
 
   const exitBtn = $('btn-pause-exit-dungeon');
-  exitBtn.classList.toggle('hidden', state.mapMode !== 'dungeon' || !state.canManualSave);
+  const canExitHere = (state.mapMode === 'dungeon' && state.canManualSave) || state.mapMode === 'bossArena';
+  exitBtn.classList.toggle('hidden', !canExitHere);
+  exitBtn.textContent = state.mapMode === 'bossArena'
+    ? (state.canManualSave ? '🌍 ワールドへ戻る' : '🏃 ワールドへ退却')
+    : '🚪 ダンジョンを出る';
 
   const warpBtn = $('btn-pause-switch-world');
   if (warpBtn) {

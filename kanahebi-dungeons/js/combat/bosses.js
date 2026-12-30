@@ -16,6 +16,18 @@ function setBossBreak(game, c, dur, forceExtend = false) {
   return true;
 }
 
+function getBossArenaCenter(game) {
+  return game.mapMode === 'bossArena' && game.bossArenaCtx
+    ? game.bossArenaCtx.center
+    : game.overworld?.bossArenaCenter;
+}
+
+function getBossElderTrees(game) {
+  return game.mapMode === 'bossArena' && game.bossArenaCtx
+    ? game.bossArenaCtx.elderTrees
+    : (game.overworld?.elderTrees || []);
+}
+
 export function updateBossAI(game, c, dt) {
   c.breakImmuneTimer = Math.max(0, (c.breakImmuneTimer || 0) - dt);
   if (c.stunTimer > 0) {
@@ -562,7 +574,7 @@ function updateCrowKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   if (checkWorldBossReset(game, c, dt)) return;
 
   const ratio = c.hp / Math.max(1, c.maxHP);
-  const bc = game.overworld.bossArenaCenter;
+  const bc = getBossArenaCenter(game);
 
   // フェーズ判定：第1 (100-66%) → 第2 (66-33%) → 第3 (33-0%)
   if (ratio <= 0.33 && c.bossPhase < 3) {
@@ -1033,7 +1045,7 @@ function updateKiteKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   if (checkWorldBossReset(game, c, dt)) return;
 
   const ratio = c.hp / Math.max(1, c.maxHP);
-  const bc = game.overworld.bossArenaCenter;
+  const bc = getBossArenaCenter(game);
 
   // フェーズ判定：第1 (100-66%) → 第2 (66-33%) → 第3 (33-0%)
   if (ratio <= 0.33 && c.bossPhase < 3) {
@@ -1415,8 +1427,8 @@ function updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
   if (checkWorldBossReset(game, c, dt)) return;
 
   const ratio = c.hp / Math.max(1, c.maxHP);
-  const bc = game.overworld.bossArenaCenter;
-  const elderTrees = game.overworld.elderTrees || [];
+  const bc = getBossArenaCenter(game);
+  const elderTrees = getBossElderTrees(game);
 
   // フェーズ遷移：1 → 2 (<=75%) → 3 (<=50%) → 4 (<=25%)
   if (ratio <= 0.25 && c.bossPhase < 4) {
@@ -1571,7 +1583,8 @@ function updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
           c.attackCd = 1.6;
           return;
         }
-        if (c.diveState.left <= 0 || Math.hypot(c.x - bc.x, c.z - bc.z) > 14.5) {
+        const maxDiveDist = game.mapMode === 'bossArena' ? 21.5 : 14.5;
+        if (c.diveState.left <= 0 || Math.hypot(c.x - bc.x, c.z - bc.z) > maxDiveDist) {
           c.diveState = null;
           c.attackCd = 1.4;
         }
