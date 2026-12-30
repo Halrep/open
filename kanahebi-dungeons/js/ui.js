@@ -27,6 +27,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game-canvas');
 const damageFlashEl = $('damage-flash');
 const fadeOverlayEl = $('fade-overlay');
+const cinematicOverlayEl = $('cinematic-overlay');
 const floatingLayer = $('floating-layer');
 const hud = $('hud');
 const titleOverlay = $('title-overlay');
@@ -41,6 +42,8 @@ const minimapCtx = minimapCanvas.getContext('2d');
 
 let bannerTimer = null;
 let flashTimer = null;
+let cinematicTimer = null;
+let cinematicHideTimer = null;
 let currentState = null;
 
 function showBanner(msg) {
@@ -60,9 +63,46 @@ function triggerDamageFlash() {
   }, 140);
 }
 
-function setFade(active) {
+function setFade(active, mode = null) {
   if (!fadeOverlayEl) return;
-  fadeOverlayEl.classList.toggle('active', !!active);
+  if (active) {
+    fadeOverlayEl.classList.remove('fade-portal', 'fade-light');
+    if (mode === 'portal') fadeOverlayEl.classList.add('fade-portal');
+    else if (mode === 'light') fadeOverlayEl.classList.add('fade-light');
+    fadeOverlayEl.classList.add('active');
+  } else {
+    fadeOverlayEl.classList.remove('active');
+  }
+}
+
+function showCinematic(payload) {
+  if (!cinematicOverlayEl || !payload) return;
+  clearTimeout(cinematicTimer);
+  clearTimeout(cinematicHideTimer);
+  const {
+    theme = 'enter',
+    kicker = '',
+    icon = '',
+    title = '',
+    sub = '',
+    accent = '#facc15',
+    durationMs = 1500,
+  } = payload;
+  cinematicOverlayEl.className = `cinematic-overlay theme-${theme}`;
+  const card = cinematicOverlayEl.querySelector('.cinematic-card');
+  if (card) card.style.borderColor = accent;
+  const kEl = $('cinematic-kicker'); if (kEl) kEl.textContent = kicker;
+  const iEl = $('cinematic-icon'); if (iEl) iEl.textContent = icon;
+  const tEl = $('cinematic-title'); if (tEl) tEl.textContent = title;
+  const sEl = $('cinematic-sub'); if (sEl) sEl.textContent = sub;
+  void cinematicOverlayEl.offsetWidth;
+  cinematicOverlayEl.classList.add('show');
+  cinematicTimer = setTimeout(() => {
+    cinematicOverlayEl.classList.remove('show');
+    cinematicHideTimer = setTimeout(() => {
+      cinematicOverlayEl.classList.add('hidden');
+    }, 300);
+  }, Math.max(600, durationMs));
 }
 
 function addFloatingText({ text, x, y, color, isLarge }) {
@@ -357,6 +397,7 @@ const game = new KanahebiGame(canvas, {
   onFloatingText: addFloatingText,
   onDamageFlash: triggerDamageFlash,
   onFade: setFade,
+  onCinematic: showCinematic,
 });
 
 // ============================================================
