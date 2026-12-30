@@ -90,7 +90,7 @@ function showCinematic(payload) {
   } = payload;
   cinematicOverlayEl.className = `cinematic-overlay theme-${theme}`;
   const card = cinematicOverlayEl.querySelector('.cinematic-card');
-  if (card) card.style.borderColor = accent;
+  if (card) card.style.borderTopColor = accent;
   const kEl = $('cinematic-kicker'); if (kEl) kEl.textContent = kicker;
   const iEl = $('cinematic-icon'); if (iEl) iEl.textContent = icon;
   const tEl = $('cinematic-title'); if (tEl) tEl.textContent = title;
@@ -160,10 +160,10 @@ function syncSpecialSkillUI(state) {
       btn.classList.toggle('lv2', lv === 2);
       btn.classList.toggle('lv3', lv >= 3);
       btn.style.background = lv >= 3
-        ? `linear-gradient(180deg, rgba(224, 231, 255, 0.96), ${sk.color}, rgba(99, 102, 241, 0.92))`
+        ? `linear-gradient(180deg, #b8c4e8, ${sk.color} 45%, #343866)`
         : (lv >= 2
-          ? `linear-gradient(180deg, rgba(250, 204, 21, 0.92), ${sk.color})`
-          : `linear-gradient(180deg, ${sk.color}, rgba(15, 23, 42, 0.88))`);
+          ? `linear-gradient(180deg, #f2c94c, ${sk.color} 55%, #3a2d18)`
+          : `linear-gradient(180deg, ${sk.color}, #2a241e)`);
       if (iconEl) iconEl.textContent = sk.icon;
       const isSword = state.heroSkin === 'swordsman';
       const swordShort = {
@@ -218,11 +218,11 @@ function syncUI(state) {
 
   if (state.phase === 'levelUpSelection' && lastPhase !== 'levelUpSelection') {
     if (state.levelUpReason === 'scale') {
-      $('levelup-title').textContent = '💎 ウロコ覚醒！ 💎';
-      $('levelup-sub').textContent = '集めたウロコの力で パワーアップを 1つ えらぼう！';
+      $('levelup-title').textContent = 'ウロコ覚醒！';
+      $('levelup-sub').textContent = '集めたウロコの力で パワーアップを 1つ えらぼう';
     } else {
-      $('levelup-title').textContent = `✨ レベルアップ！ Lv.${state.level} ✨`;
-      $('levelup-sub').textContent = 'カナヘビのパワーアップを 1つ えらぼう！';
+      $('levelup-title').textContent = `レベルアップ！ Lv.${state.level}`;
+      $('levelup-sub').textContent = 'パワーアップを 1つ えらぼう';
     }
     const container = $('levelup-cards');
     container.innerHTML = '';
@@ -231,7 +231,7 @@ function syncUI(state) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'enchant-card';
-      btn.style.borderColor = enc.accent;
+      btn.style.borderTopColor = enc.accent;
       btn.innerHTML = `
         <span class="key-hint">${idx + 1}</span>
         <span class="enc-icon">${enc.icon}</span>
@@ -256,18 +256,18 @@ function syncUI(state) {
     const w2Btn = $('btn-goto-world2');
     const w3Btn = $('btn-goto-world3');
     if (isW3Win) {
-      if (vTitle) vTitle.textContent = '🦉 大フクロウ王をたおした！ 🦉';
-      if (vSub) vSub.textContent = '月影の樹海に朝が来た！3つの世界を制覇した伝説のカナヘビだ！';
+      if (vTitle) vTitle.textContent = '大フクロウ王をたおした！';
+      if (vSub) vSub.textContent = '月影の樹海に朝が来た！3つの世界を制覇した伝説の勇者だ！';
       if (w2Btn) w2Btn.classList.add('hidden');
       if (w3Btn) w3Btn.classList.add('hidden');
     } else if (isW2Win) {
-      if (vTitle) vTitle.textContent = '🦅 大トンビ王をたおした！ 🦅';
-      if (vSub) vSub.textContent = '新たな世界『月影の樹海（ワールド3）』への月のゲートが開いたぞ！';
+      if (vTitle) vTitle.textContent = '大トンビ王をたおした！';
+      if (vSub) vSub.textContent = '新たな世界『月影の樹海（ワールド3）』への月のゲートが開いた！';
       if (w2Btn) w2Btn.classList.add('hidden');
       if (w3Btn) w3Btn.classList.remove('hidden');
     } else {
-      if (vTitle) vTitle.textContent = '👑 大カラス王をたおした！ 👑';
-      if (vSub) vSub.textContent = '新たな世界『裏山と大渓谷（ワールド2）』へのゲートが開いたぞ！';
+      if (vTitle) vTitle.textContent = '大カラス王をたおした！';
+      if (vSub) vSub.textContent = '新たな世界『裏山と大渓谷（ワールド2）』へのゲートが開いた！';
       if (w2Btn) w2Btn.classList.remove('hidden');
       if (w3Btn) w3Btn.classList.add('hidden');
     }
@@ -290,7 +290,7 @@ function syncUI(state) {
   if (moonBadge) {
     if (state.worldId === 'world3') {
       const isNew = state.moonPhase === 'new';
-      moonBadge.textContent = isNew ? '🌑新月' : '🌕満月';
+      moonBadge.textContent = isNew ? '新月' : '満月';
       moonBadge.className = `buff-badge ${isNew ? 'buff-moon-new' : 'buff-moon-full'}`;
     } else {
       moonBadge.className = 'buff-badge hidden';
@@ -299,10 +299,10 @@ function syncUI(state) {
 
   const hideBadge = $('hud-hide-badge');
   if (state.isMoltStealth) {
-    hideBadge.textContent = '🌑とうめい';
+    hideBadge.textContent = 'とうめい';
     hideBadge.className = 'buff-badge buff-molt';
   } else if (state.isHidden) {
-    hideBadge.textContent = '🌿かくれ中';
+    hideBadge.textContent = 'かくれ中';
     hideBadge.className = 'buff-badge buff-hide';
   } else {
     hideBadge.className = 'buff-badge hidden';
@@ -327,7 +327,7 @@ function syncUI(state) {
     const owned = isW3 ? (state.world3Crests || []) : (isW2 ? (state.world2Crests || []) : (state.crests || []));
     crestEl.innerHTML = order.map((cid) => {
       const has = owned.includes(cid);
-      return `<span class="crest-dot ${has ? 'got' : ''}" title="${dict[cid].name}">${has ? dict[cid].icon : '◇'}</span>`;
+      return `<span class="crest-dot ${has ? 'got' : ''}" title="${dict[cid].name}">${has ? dict[cid].icon : '・'}</span>`;
     }).join('');
   }
 
@@ -349,7 +349,7 @@ function syncUI(state) {
   const areaBadge = $('hud-area-badge');
   const wPrefix = state.worldId === 'world3' ? 'W3 ' : (state.worldId === 'world2' ? 'W2 ' : '');
   areaBadge.textContent = `${wPrefix}${state.currentArea.name}`;
-  areaBadge.style.borderColor = state.currentArea.badgeColor;
+  areaBadge.style.borderBottomColor = state.currentArea.badgeColor;
 
   // ボスHPバー
   const bossBar = $('boss-bar');
@@ -357,7 +357,7 @@ function syncUI(state) {
   bossBar.classList.toggle('enraged', !!state.bossEnraged);
   if (state.bossVisible) {
     const phaseTag = state.bossPhase >= 2 ? `（第${state.bossPhase}形態）` : '';
-    $('boss-name').textContent = `👑 ${state.bossName}${phaseTag}`;
+    $('boss-name').textContent = `${state.bossName}${phaseTag}`;
     const bRatio = Math.max(0, Math.min(1, state.bossHP / Math.max(1, state.bossMaxHP)));
     $('boss-hp-fill').style.width = `${bRatio * 100}%`;
   }
@@ -534,7 +534,10 @@ const soundBtn = $('btn-sound');
 const bgmBtn = $('btn-bgm');
 bindInstantTap('btn-sound', () => {
   soundEngine.setEnabled(!soundEngine.enabled);
-  soundBtn.textContent = soundEngine.enabled ? '🔊' : '🔇';
+  const onIcon = soundBtn.querySelector('.px-sound-on');
+  const offIcon = soundBtn.querySelector('.px-sound-off');
+  if (onIcon) onIcon.classList.toggle('hidden', !soundEngine.enabled);
+  if (offIcon) offIcon.classList.toggle('hidden', soundEngine.enabled);
   soundBtn.classList.toggle('muted', !soundEngine.enabled);
 });
 bindInstantTap('btn-bgm', () => {
@@ -542,14 +545,35 @@ bindInstantTap('btn-bgm', () => {
   bgmBtn.classList.toggle('muted', !soundEngine.bgmEnabled);
 });
 
+let bookWorldFilter = 'all';
+function syncBookTabs() {
+  document.querySelectorAll('#book-tabs .book-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.world === bookWorldFilter);
+  });
+}
 function openEncyclopedia() {
   soundEngine.play('uiClick');
-  renderEncyclopedia(currentState?.records);
+  syncBookTabs();
+  renderEncyclopedia(currentState?.records, bookWorldFilter);
   encyclopediaModal.classList.remove('hidden');
 }
 function closeEncyclopedia() {
   soundEngine.play('uiClick');
   encyclopediaModal.classList.add('hidden');
+}
+
+const bookTabsEl = $('book-tabs');
+if (bookTabsEl) {
+  bookTabsEl.addEventListener('click', (e) => {
+    const tab = e.target.closest('.book-tab');
+    if (!tab || !tab.dataset.world) return;
+    soundEngine.play('uiClick');
+    bookWorldFilter = tab.dataset.world;
+    syncBookTabs();
+    renderEncyclopedia(currentState?.records, bookWorldFilter);
+    const scroller = encyclopediaModal.querySelector('.book-scroll');
+    if (scroller) scroller.scrollTop = 0;
+  });
 }
 
 $('btn-start').addEventListener('click', () => game.startNewGame());
@@ -563,6 +587,8 @@ $('btn-pause-exit-dungeon').addEventListener('click', () => game.exitDungeonFrom
 $('btn-pause-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-title').addEventListener('click', () => game.returnToTitle());
 $('btn-book-close').addEventListener('click', closeEncyclopedia);
+const bookCloseX = $('btn-book-close-x');
+if (bookCloseX) bookCloseX.addEventListener('click', closeEncyclopedia);
 $('btn-goto-world2').addEventListener('click', () => game.enterWorld2FromVictory());
 const gotoW3Btn = $('btn-goto-world3');
 if (gotoW3Btn) gotoW3Btn.addEventListener('click', () => game.enterWorld3FromVictory());

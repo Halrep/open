@@ -3,15 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="3Dボクセルの庭・大渓谷・月影の樹海を冒険するピクセルアクションRPG『カナヘビ・ダンジョンズ』。ダンジョン探索とボス攻略を楽しもう。" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="カナヘビダンジョンズ" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#2a241e" />
   <title>カナヘビ・ダンジョンズ 〜3つの世界と月影の樹海〜</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=22" />
+  <link rel="stylesheet" href="./styles.css?v=23" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -29,7 +33,7 @@
   </div>
   <div id="floating-layer" aria-hidden="true"></div>
 
-  <!-- プレイ中HUD（ミニマル＆クリア構成） -->
+  <!-- プレイ中HUD（ピクセル・クラフト構成） -->
   <div id="hud" class="hidden">
     <div class="hud-top">
       <div class="hud-left">
@@ -49,19 +53,32 @@
           <div class="meta-row">
             <span class="c-crests" id="hud-crests" aria-label="紋章">◇◇◇◇</span>
             <button id="btn-scale-upgrade" class="scale-btn" type="button" title="ウロコ覚醒強化（Eキー）">
-              💎<b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
+              <svg class="px-svg px-gem" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+                <rect x="4" y="1" width="4" height="2" fill="#bae6fd"/>
+                <rect x="2" y="3" width="8" height="3" fill="#38bdf8"/>
+                <rect x="3" y="6" width="6" height="2" fill="#0284c7"/>
+                <rect x="4" y="8" width="4" height="2" fill="#0369a1"/>
+                <rect x="5" y="10" width="2" height="1" fill="#075985"/>
+                <rect x="4" y="3" width="2" height="2" fill="#e0f2fe"/>
+              </svg>
+              <b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
               <span class="scale-ready-tag hidden" id="hud-scale-ready">覚醒!</span>
             </button>
-            <span id="hud-moon-badge" class="buff-badge hidden">🌕満月</span>
-            <span id="hud-hide-badge" class="buff-badge hidden">🌿かくれ中</span>
-            <span id="hud-sun-badge" class="buff-badge buff-sun hidden">☀️強化</span>
-            <span id="hud-slab-badge" class="buff-badge buff-slab hidden">🪨回復</span>
-            <span id="hud-water-badge" class="buff-badge buff-water hidden">💧加速</span>
+            <span id="hud-moon-badge" class="buff-badge hidden">満月</span>
+            <span id="hud-hide-badge" class="buff-badge hidden">かくれ中</span>
+            <span id="hud-sun-badge" class="buff-badge buff-sun hidden">太陽強化</span>
+            <span id="hud-slab-badge" class="buff-badge buff-slab hidden">日向回復</span>
+            <span id="hud-water-badge" class="buff-badge buff-water hidden">水加速</span>
           </div>
         </div>
 
         <div id="hud-quest-bar" class="quest-strip">
-          <span class="quest-flag">🚩</span>
+          <svg class="px-svg quest-flag" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="1" width="2" height="10" fill="#d6c7ae"/>
+            <rect x="4" y="1" width="6" height="2" fill="#e05a3a"/>
+            <rect x="4" y="3" width="5" height="2" fill="#c0392b"/>
+            <rect x="4" y="5" width="3" height="1" fill="#922b21"/>
+          </svg>
           <span id="hud-quest-text" class="quest-text">虫を食べて成長しよう！</span>
         </div>
       </div>
@@ -71,12 +88,17 @@
           <canvas id="minimap" width="220" height="220"></canvas>
           <span id="hud-area-badge" class="area-caption">はじまりの草むら</span>
         </div>
-        <button id="btn-pause" class="icon-btn pause-fab" type="button" aria-label="ポーズ・セーブ・設定">⏸️</button>
+        <button id="btn-pause" class="icon-btn pause-fab" type="button" aria-label="ポーズ・セーブ・設定" title="ポーズ（P / Esc）">
+          <svg class="px-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="2" width="3" height="8" fill="#f5ecd7"/>
+            <rect x="7" y="2" width="3" height="8" fill="#f5ecd7"/>
+          </svg>
+        </button>
       </div>
     </div>
 
     <div id="boss-bar" class="boss-bar hidden">
-      <div id="boss-name" class="boss-name">👑 大カラス王</div>
+      <div id="boss-name" class="boss-name">大カラス王</div>
       <div class="boss-track">
         <div id="boss-hp-fill" class="boss-fill" style="width:100%"></div>
       </div>
@@ -95,10 +117,10 @@
       </div>
     </div>
 
-    <!-- 右下：人間工学に基づく同心円・二層親指アーク操作パッド -->
+    <!-- 右下：人間工学に基づく同心円・二層親指アーク操作パッド（ボクセルホットバー風） -->
     <div class="action-pad">
       <div class="attack-arc-cluster">
-        <!-- 内側アーク：基本戦闘アクション（使用頻度・即応性順に親指の軌道へ配置） -->
+        <!-- 内側アーク：基本戦闘アクション -->
         <button id="btn-dodge" class="skill-btn arc-btn basic-arc-btn sk-dodge pos-dodge" type="button" title="かいひ（Shift / X）">
           <div class="cd-curtain" id="cd-dodge"></div>
           <span class="cd-text hidden" id="cd-text-dodge"></span>
@@ -128,7 +150,7 @@
           <span class="btn-label" id="label-taildrop">しっぽ</span>
         </button>
 
-        <!-- 外側アーク：誤爆しにくい緊急回復＋解放済み特別技4種 -->
+        <!-- 外側アーク：緊急回復＋解放済み特別技4種 -->
         <button id="btn-potion" class="skill-btn arc-btn outer-arc-btn sk-potion pos-potion" type="button" title="回復ポーション（Q / R）">
           <span class="key-hint">Q</span>
           <span class="btn-icon">🧪</span>
@@ -175,80 +197,154 @@
 
   <!-- レベルアップ / ウロコ覚醒 -->
   <div id="levelup-modal" class="overlay hidden">
-    <div class="modal-inner">
-      <h2 id="levelup-title" class="levelup-title">✨ レベルアップ！ ✨</h2>
-      <p id="levelup-sub" class="modal-sub">カナヘビのパワーアップを 1つ えらぼう！</p>
+    <div class="modal-inner panel-frame levelup-panel">
+      <h2 id="levelup-title" class="levelup-title">レベルアップ！</h2>
+      <p id="levelup-sub" class="modal-sub">パワーアップを 1つ えらぼう</p>
       <div id="levelup-cards" class="enchant-cards"></div>
     </div>
   </div>
 
-  <!-- ポーズ＆セーブモーダル -->
+  <!-- ポーズ＆セーブモーダル（1枚石板＋ピクセル区切り線） -->
   <div id="pause-modal" class="overlay hidden">
-    <div class="modal-inner pause-box">
+    <div class="modal-inner panel-frame pause-box">
       <div class="pause-head">
-        <h2 class="pause-title">⏸️ いちじていし</h2>
-        <span id="pause-world-badge" class="world-badge">🏡 W1 はじまりの庭</span>
-        <span id="pause-diff-badge" class="diff-badge">⚔️ ふつう</span>
+        <div class="pause-head-left">
+          <h2 class="pause-title">いちじていし</h2>
+          <div class="pause-tags">
+            <span id="pause-world-badge" class="world-badge">W1 はじまりの庭</span>
+            <span id="pause-diff-badge" class="diff-badge">ふつう</span>
+          </div>
+        </div>
         <div class="pause-audio-btns">
-          <button id="btn-bgm" class="icon-btn" type="button" aria-label="BGM切替" title="BGMオン/オフ">🎵</button>
-          <button id="btn-sound" class="icon-btn" type="button" aria-label="サウンド切替" title="効果音オン/オフ">🔊</button>
+          <button id="btn-bgm" class="icon-btn" type="button" aria-label="BGM切替" title="BGMオン/オフ">
+            <svg class="px-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="4" y="2" width="6" height="2" fill="#f5ecd7"/>
+              <rect x="4" y="4" width="2" height="5" fill="#f5ecd7"/>
+              <rect x="8" y="4" width="2" height="4" fill="#f5ecd7"/>
+              <rect x="2" y="8" width="3" height="2" fill="#f4c44e"/>
+              <rect x="6" y="7" width="3" height="2" fill="#f4c44e"/>
+            </svg>
+          </button>
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="サウンド切替" title="効果音オン/オフ">
+            <svg class="px-svg px-sound-on" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="4" width="2" height="4" fill="#f5ecd7"/>
+              <rect x="4" y="3" width="2" height="6" fill="#f5ecd7"/>
+              <rect x="6" y="2" width="1" height="8" fill="#f5ecd7"/>
+              <rect x="8" y="4" width="1" height="4" fill="#7bc950"/>
+              <rect x="10" y="3" width="1" height="6" fill="#7bc950"/>
+            </svg>
+            <svg class="px-svg px-sound-off hidden" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="4" width="2" height="4" fill="#9c9385"/>
+              <rect x="4" y="3" width="2" height="6" fill="#9c9385"/>
+              <rect x="8" y="4" width="1" height="1" fill="#e05a3a"/>
+              <rect x="10" y="4" width="1" height="1" fill="#e05a3a"/>
+              <rect x="9" y="5" width="1" height="2" fill="#e05a3a"/>
+              <rect x="8" y="7" width="1" height="1" fill="#e05a3a"/>
+              <rect x="10" y="7" width="1" height="1" fill="#e05a3a"/>
+            </svg>
+          </button>
         </div>
       </div>
+
+      <div class="stats-grid" id="pause-stats"></div>
+
       <div class="build-section">
-        <div class="section-label">🏅 あつめた紋章（ワールド1）</div>
+        <div class="section-label">あつめた紋章（W1）</div>
         <div id="pause-crests" class="enchant-pills"></div>
       </div>
       <div id="pause-crests-w2-sec" class="build-section hidden">
-        <div class="section-label">⛰️ あつめた紋章（ワールド2）</div>
+        <div class="section-label">あつめた紋章（W2）</div>
         <div id="pause-crests-w2" class="enchant-pills"></div>
       </div>
       <div id="pause-crests-w3-sec" class="build-section hidden">
-        <div class="section-label">🌙 あつめた紋章（ワールド3）</div>
+        <div class="section-label">あつめた紋章（W3）</div>
         <div id="pause-crests-w3" class="enchant-pills"></div>
       </div>
       <div class="build-section">
-        <div class="section-label">🌟 スペシャル技</div>
+        <div class="section-label">スペシャル技</div>
         <div id="pause-skills" class="enchant-pills"></div>
       </div>
-      <div class="stats-grid" id="pause-stats"></div>
       <div class="build-section">
-        <div class="section-label">✨ おぼえたパワーアップ</div>
+        <div class="section-label">おぼえたパワーアップ</div>
         <div id="pause-enchants" class="enchant-pills"></div>
       </div>
-      <div class="btn-row">
-        <button id="btn-pause-resume" class="primary-btn small" type="button">▶ 冒険にもどる</button>
-        <button id="btn-pause-hero" class="secondary-btn" type="button">🗡️ ブロック剣士にチェンジ</button>
-        <button id="btn-pause-save" class="secondary-btn" type="button">💾 セーブする</button>
-        <button id="btn-pause-switch-world" class="secondary-btn hidden" type="button">⛰️ W2の渓谷へ</button>
-        <button id="btn-pause-exit-dungeon" class="secondary-btn hidden" type="button">🚪 ダンジョンを出る</button>
-        <button id="btn-pause-book" class="secondary-btn" type="button">📖 図鑑</button>
-        <button id="btn-pause-title" class="danger-btn small" type="button">🏠 タイトルへ</button>
+
+      <div class="pause-actions">
+        <button id="btn-pause-resume" class="primary-btn pause-main-cta" type="button">
+          <svg class="px-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="2" width="2" height="8" fill="#ffffff"/>
+            <rect x="5" y="3" width="2" height="6" fill="#ffffff"/>
+            <rect x="7" y="4" width="2" height="4" fill="#ffffff"/>
+            <rect x="9" y="5" width="1" height="2" fill="#ffffff"/>
+          </svg>
+          冒険にもどる
+        </button>
+        <div class="btn-row">
+          <button id="btn-pause-hero" class="secondary-btn" type="button">ブロック剣士にチェンジ</button>
+          <button id="btn-pause-save" class="secondary-btn" type="button">セーブする</button>
+          <button id="btn-pause-switch-world" class="secondary-btn hidden" type="button">W2の渓谷へ</button>
+          <button id="btn-pause-exit-dungeon" class="secondary-btn hidden" type="button">ダンジョンを出る</button>
+          <button id="btn-pause-book" class="secondary-btn" type="button">生き物図鑑</button>
+          <button id="btn-pause-title" class="danger-btn small" type="button">タイトルへ</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- 生き物図鑑モーダル -->
+  <!-- 生き物図鑑モーダル（固定ヘッダー＋W1/W2/W3タブ＋右上×ボタン） -->
   <div id="encyclopedia-modal" class="overlay hidden">
-    <div class="modal-inner book-box">
-      <h2 class="book-title">📖 3つの世界の生き物図鑑 <span id="book-progress" class="book-prog">0 / 49</span></h2>
-      <p class="modal-sub">食べたり たおしたりした生き物が 記録されるぞ！</p>
-      <div id="book-grid" class="book-grid"></div>
-      <button id="btn-book-close" class="primary-btn small" type="button">とじる</button>
+    <div class="modal-inner panel-frame book-box">
+      <div class="book-header">
+        <div class="book-header-top">
+          <h2 class="book-title">生き物図鑑 <span id="book-progress" class="book-prog">0 / 49</span></h2>
+          <button id="btn-book-close-x" class="icon-btn book-close-x" type="button" aria-label="図鑑をとじる" title="とじる（Esc）">
+            <svg class="px-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="2" width="2" height="2" fill="#f5ecd7"/>
+              <rect x="8" y="2" width="2" height="2" fill="#f5ecd7"/>
+              <rect x="4" y="4" width="4" height="4" fill="#f5ecd7"/>
+              <rect x="2" y="8" width="2" height="2" fill="#f5ecd7"/>
+              <rect x="8" y="8" width="2" height="2" fill="#f5ecd7"/>
+            </svg>
+          </button>
+        </div>
+        <div class="book-header-bar">
+          <p class="book-sub">食べたり たおしたりした生き物が 記録される</p>
+          <div id="book-tabs" class="book-tabs" role="tablist" aria-label="ワールド絞り込み">
+            <button type="button" class="book-tab active" data-world="all">すべて</button>
+            <button type="button" class="book-tab" data-world="world1">W1</button>
+            <button type="button" class="book-tab" data-world="world2">W2</button>
+            <button type="button" class="book-tab" data-world="world3">W3</button>
+          </div>
+        </div>
+      </div>
+      <div class="book-scroll">
+        <div id="book-grid" class="book-grid"></div>
+      </div>
+      <div class="book-footer">
+        <button id="btn-book-close" class="primary-btn small" type="button">とじる</button>
+      </div>
     </div>
   </div>
 
-  <!-- タイトル画面 -->
+  <!-- タイトル画面（脱・ビスケットピル＆ボクセルロゴ構成） -->
   <div id="title-overlay" class="overlay title-bg">
     <div class="modal-inner title-inner">
-      <div class="tag-pill">🦎 3D ボクセル・3ワールド冒険アクションRPG 🦎</div>
-      <h1 class="game-title">カナヘビ・ダンジョンズ</h1>
-      <p class="game-subtitle">〜 はじまりの庭・大渓谷、そして月影の樹海へ 〜</p>
+      <div class="title-logo-block">
+        <h1 class="game-title">カナヘビ・ダンジョンズ</h1>
+        <p class="game-subtitle">はじまりの庭・大渓谷・月影の樹海</p>
+      </div>
 
       <div id="title-record" class="record-pill hidden"></div>
 
-      <div id="hero-selector" class="hero-row" aria-label="主人公スタイル選択"></div>
+      <div class="title-picker-group">
+        <div class="picker-heading">主人公をえらぶ</div>
+        <div id="hero-selector" class="hero-row" aria-label="主人公スタイル選択"></div>
+      </div>
 
-      <div id="difficulty-selector" class="difficulty-row" aria-label="難易度選択"></div>
+      <div class="title-picker-group">
+        <div class="picker-heading">むずかしさ</div>
+        <div id="difficulty-selector" class="difficulty-row" aria-label="難易度選択"></div>
+      </div>
 
       <div class="continue-row">
         <button id="btn-continue-auto" class="continue-btn hidden" type="button"></button>
@@ -256,23 +352,40 @@
       </div>
 
       <div class="btn-row">
-        <button id="btn-start" class="primary-btn" type="button">🆕 はじめから</button>
-        <button id="btn-title-book" class="secondary-btn" type="button">📖 生き物図鑑</button>
+        <button id="btn-start" class="primary-btn" type="button">
+          <svg class="px-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="3" y="2" width="2" height="8" fill="#ffffff"/>
+            <rect x="5" y="3" width="2" height="6" fill="#ffffff"/>
+            <rect x="7" y="4" width="2" height="4" fill="#ffffff"/>
+            <rect x="9" y="5" width="1" height="2" fill="#ffffff"/>
+          </svg>
+          はじめから
+        </button>
+        <button id="btn-title-book" class="secondary-btn" type="button">
+          <svg class="px-svg" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="1" width="8" height="10" fill="#8b5a2b"/>
+            <rect x="3" y="2" width="6" height="8" fill="#ede3cf"/>
+            <rect x="2" y="1" width="2" height="10" fill="#5c3a1d"/>
+            <rect x="5" y="4" width="3" height="1" fill="#5c3a1d"/>
+            <rect x="5" y="6" width="3" height="1" fill="#5c3a1d"/>
+          </svg>
+          生き物図鑑
+        </button>
       </div>
-      <p class="tip-line">🌿 隠れ場所と月影を味方に、3つの世界を制覇せよ！ / 💻 PC: WASD・Space・1-7・Q・E・P</p>
+      <p class="tip-line">PC操作: WASD 移動 / Space 攻撃 / 1-7 技 / Q 回復 / E 覚醒 / P ポーズ</p>
     </div>
   </div>
 
   <!-- クリア画面 -->
   <div id="victory-overlay" class="overlay hidden">
-    <div class="modal-inner">
-      <div id="victory-new-record" class="new-record-badge hidden">🎉 NEW RECORD! 最速クリアこうしん！ 🎉</div>
-      <h2 id="victory-title" class="victory-title">👑 大カラス王をたおした！ 👑</h2>
+    <div class="modal-inner panel-frame result-panel">
+      <div id="victory-new-record" class="new-record-badge hidden">NEW RECORD! 最速クリアこうしん！</div>
+      <h2 id="victory-title" class="victory-title">大カラス王をたおした！</h2>
       <p id="victory-sub" class="modal-sub">4つの迷宮と技を極めた、しんわの王者カナヘビだ！</p>
       <div class="stats-grid" id="victory-stats"></div>
       <div class="btn-row">
-        <button id="btn-goto-world2" class="primary-btn world2-btn hidden" type="button">⛰️ ワールド2『裏山と大渓谷』へ！</button>
-        <button id="btn-goto-world3" class="primary-btn world3-btn hidden" type="button">🌙 ワールド3『月影の樹海』へ！</button>
+        <button id="btn-goto-world2" class="primary-btn world2-btn hidden" type="button">ワールド2『裏山と大渓谷』へ！</button>
+        <button id="btn-goto-world3" class="primary-btn world3-btn hidden" type="button">ワールド3『月影の樹海』へ！</button>
         <button id="btn-endless" class="secondary-btn" type="button">もっと探索をつづける</button>
         <button id="btn-victory-restart" class="primary-btn small" type="button">もういちど最初から</button>
       </div>
@@ -281,17 +394,17 @@
 
   <!-- 祠から復活画面 -->
   <div id="gameover-overlay" class="overlay hidden">
-    <div class="modal-inner">
-      <h2 class="gameover-title">💫 たおれてしまった…</h2>
+    <div class="modal-inner panel-frame result-panel">
+      <h2 class="gameover-title">たおれてしまった…</h2>
       <p id="respawn-sub" class="modal-sub">最後のセーブの祠から復活します</p>
       <div class="stats-grid" id="gameover-stats"></div>
       <div class="btn-row">
-        <button id="btn-respawn" class="primary-btn" type="button">🪨 最後の祠から復活する</button>
-        <button id="btn-gameover-title" class="secondary-btn" type="button">🏠 タイトルへ</button>
+        <button id="btn-respawn" class="primary-btn" type="button">最後の祠から復活する</button>
+        <button id="btn-gameover-title" class="secondary-btn" type="button">タイトルへ</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=22"></script>
+  <script type="module" src="./js/ui.js?v=23"></script>
 </body>
 </html>

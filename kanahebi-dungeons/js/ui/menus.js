@@ -36,7 +36,6 @@ export function renderHeroSelector(selectedId, onSelect) {
     btn.type = 'button';
     btn.dataset.heroSkin = id;
     btn.className = `hero-pill ${selectedId === id ? 'active' : ''}`;
-    btn.style.borderColor = selectedId === id ? h.color : 'rgba(255,255,255,0.28)';
     btn.innerHTML = `<span>${h.icon} ${h.name}</span><small>${h.desc}</small>`;
     btn.addEventListener('click', () => onSelect(id));
     container.appendChild(btn);
@@ -52,8 +51,7 @@ export function renderDifficultySelector(selectedId, onSelect) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `diff-pill ${selectedId === id ? 'active' : ''}`;
-    btn.style.borderColor = selectedId === id ? d.color : 'rgba(255,255,255,0.28)';
-    btn.innerHTML = `<span>${d.icon} ${d.name}</span><small>${d.desc}</small>`;
+    btn.innerHTML = `<span>${d.name}</span><small>${d.desc}</small>`;
     btn.addEventListener('click', () => onSelect(id));
     container.appendChild(btn);
   }
@@ -77,7 +75,7 @@ export function renderContinueButtons(summaries, onLoad) {
 
   if (summaries?.auto) {
     autoBtn.classList.remove('hidden');
-    autoBtn.innerHTML = `▶ つづきから（オート）<small>${formatSlotSub(summaries.auto)}</small>`;
+    autoBtn.innerHTML = `つづきから（オート）<small>${formatSlotSub(summaries.auto)}</small>`;
     autoBtn.onclick = () => onLoad('auto');
   } else {
     autoBtn.classList.add('hidden');
@@ -85,7 +83,7 @@ export function renderContinueButtons(summaries, onLoad) {
 
   if (summaries?.manual) {
     manualBtn.classList.remove('hidden');
-    manualBtn.innerHTML = `💾 手動セーブから<small>${formatSlotSub(summaries.manual)}</small>`;
+    manualBtn.innerHTML = `手動セーブから<small>${formatSlotSub(summaries.manual)}</small>`;
     manualBtn.onclick = () => onLoad('manual');
   } else {
     manualBtn.classList.add('hidden');
@@ -119,14 +117,16 @@ export function renderStats(targetEl, state, includeBest = false) {
 
 export function renderPauseModal(state) {
   const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
-  $('pause-diff-badge').textContent = `${diff.icon} ${diff.name}`;
-  $('pause-diff-badge').style.background = diff.color;
+  const diffEl = $('pause-diff-badge');
+  diffEl.textContent = diff.name;
+  diffEl.style.background = diff.color;
+  diffEl.style.color = '#14110e';
 
   const worldBadge = $('pause-world-badge');
   if (worldBadge) {
     worldBadge.textContent = state.worldId === 'world3'
-      ? '🌙 W3 月影の樹海'
-      : (state.worldId === 'world2' ? '⛰️ W2 裏山と大渓谷' : '🏡 W1 はじまりの庭');
+      ? 'W3 月影の樹海'
+      : (state.worldId === 'world2' ? 'W2 裏山と大渓谷' : 'W1 はじまりの庭');
     worldBadge.classList.toggle('w2', state.worldId === 'world2');
     worldBadge.classList.toggle('w3', state.worldId === 'world3');
   }
@@ -146,8 +146,7 @@ export function renderPauseModal(state) {
     const has = state.crests?.includes(cid);
     const el = document.createElement('span');
     el.className = `crest-pill ${has ? 'got' : ''}`;
-    el.style.borderColor = has ? c.color : 'rgba(148,163,184,0.35)';
-    el.textContent = has ? `${c.icon} ${c.name}` : `🔒 ${c.name}`;
+    el.textContent = has ? `${c.icon} ${c.name}` : `・ ${c.name}`;
     crestRow.appendChild(el);
   }
 
@@ -162,8 +161,7 @@ export function renderPauseModal(state) {
       const has = state.world2Crests?.includes(cid);
       const el = document.createElement('span');
       el.className = `crest-pill ${has ? 'got' : ''}`;
-      el.style.borderColor = has ? c.color : 'rgba(148,163,184,0.35)';
-      el.textContent = has ? `${c.icon} ${c.name}` : `🔒 ${c.name}`;
+      el.textContent = has ? `${c.icon} ${c.name}` : `・ ${c.name}`;
       w2Row.appendChild(el);
     }
   }
@@ -179,13 +177,12 @@ export function renderPauseModal(state) {
       const has = state.world3Crests?.includes(cid);
       const el = document.createElement('span');
       el.className = `crest-pill ${has ? 'got' : ''}`;
-      el.style.borderColor = has ? c.color : 'rgba(148,163,184,0.35)';
-      el.textContent = has ? `${c.icon} ${c.name}` : `🔒 ${c.name}`;
+      el.textContent = has ? `${c.icon} ${c.name}` : `・ ${c.name}`;
       w3Row.appendChild(el);
     }
   }
 
-  // 習得スペシャル技（Lv.1 / ★Lv.2 / 🌙Lv.3）
+  // 習得スペシャル技（Lv.1 / Lv.2 / Lv.3）
   const skillRow = $('pause-skills');
   skillRow.innerHTML = '';
   for (const sid of SPECIAL_SKILL_ORDER) {
@@ -193,11 +190,10 @@ export function renderPauseModal(state) {
     const lv = state.skillLevels?.[sid] || (state.unlockedSkills?.includes(sid) ? 1 : 0);
     const el = document.createElement('span');
     el.className = `enc-pill ${lv > 0 ? '' : 'locked'} ${lv >= 2 ? 'lv2' : ''}`;
-    el.style.borderColor = lv >= 3 ? '#c4b5fd' : (lv >= 2 ? '#facc15' : (lv > 0 ? s.color : 'rgba(148,163,184,0.3)'));
-    if (lv >= 3) el.textContent = `🌙 ${s.icon} ${s.lv3Name || s.lv2Name} Lv.3`;
-    else if (lv >= 2) el.textContent = `★ ${s.icon} ${s.lv2Name} Lv.2`;
+    if (lv >= 3) el.textContent = `${s.icon} ${s.lv3Name || s.lv2Name} Lv.3`;
+    else if (lv >= 2) el.textContent = `${s.icon} ${s.lv2Name} Lv.2`;
     else if (lv === 1) el.textContent = `${s.icon} ${s.name} Lv.1`;
-    else el.textContent = `🔒 ${s.shortName}`;
+    else el.textContent = `・ ${s.shortName}`;
     skillRow.appendChild(el);
   }
 
@@ -214,7 +210,6 @@ export function renderPauseModal(state) {
       const span = document.createElement('span');
       const isMax = rank >= (GAME_CONFIG.maxEnchantRank || 5);
       span.className = `enc-pill ${isMax ? 'lv2' : ''}`;
-      span.style.borderColor = isMax ? '#facc15' : enc.accent;
       span.textContent = `${enc.icon} ${enc.title} ${isMax ? 'MAX' : `Lv.${rank}`}`;
       pills.appendChild(span);
     }
@@ -224,20 +219,20 @@ export function renderPauseModal(state) {
   const heroBtn = $('btn-pause-hero');
   if (heroBtn) {
     heroBtn.textContent = state.heroSkin === 'swordsman'
-      ? '🦎 カナヘビにチェンジ'
-      : '🗡️ ブロック剣士にチェンジ';
+      ? 'カナヘビにチェンジ'
+      : 'ブロック剣士にチェンジ';
   }
 
   const saveBtn = $('btn-pause-save');
   saveBtn.disabled = !state.canManualSave;
-  saveBtn.textContent = state.canManualSave ? '💾 セーブする' : '💾 ボス戦中は不可';
+  saveBtn.textContent = state.canManualSave ? 'セーブする' : 'ボス戦中は不可';
 
   const exitBtn = $('btn-pause-exit-dungeon');
   const canExitHere = (state.mapMode === 'dungeon' && state.canManualSave) || state.mapMode === 'bossArena';
   exitBtn.classList.toggle('hidden', !canExitHere);
   exitBtn.textContent = state.mapMode === 'bossArena'
-    ? (state.canManualSave ? '🌍 ワールドへ戻る' : '🏃 ワールドへ退却')
-    : '🚪 ダンジョンを出る';
+    ? (state.canManualSave ? 'ワールドへ戻る' : 'ワールドへ退却')
+    : 'ダンジョンを出る';
 
   const warpBtn = $('btn-pause-switch-world');
   if (warpBtn) {
@@ -248,14 +243,17 @@ export function renderPauseModal(state) {
     const curIdx = unlockedWorlds.indexOf(state.worldId || 'world1');
     const nextW = unlockedWorlds[(curIdx + 1) % unlockedWorlds.length];
     warpBtn.textContent = nextW === 'world3'
-      ? '🌙 W3の樹海へ'
-      : (nextW === 'world2' ? '⛰️ W2の渓谷へ' : '🏡 W1の庭へ');
+      ? 'W3の樹海へ'
+      : (nextW === 'world2' ? 'W2の渓谷へ' : 'W1の庭へ');
   }
 }
 
-export function renderEncyclopedia(records) {
+export function renderEncyclopedia(records, worldFilter = 'all') {
   const encData = records?.encyclopedia || {};
-  const specs = Object.values(CREATURE_SPECS);
+  const allSpecs = Object.values(CREATURE_SPECS);
+  const specs = worldFilter === 'all'
+    ? allSpecs
+    : allSpecs.filter((s) => (s.world || 'world1') === worldFilter);
   const discoveredCount = specs.filter((s) => (encData[s.kind]?.count || 0) > 0).length;
   $('book-progress').textContent = `${discoveredCount} / ${specs.length}`;
 
@@ -290,7 +288,7 @@ export function renderEncyclopedia(records) {
         : (isW2 ? '裏山と大渓谷（W2）に生息しているらしい…' : '庭やダンジョン（W1）に生息しているらしい…');
       card.innerHTML = `
         <div class="book-card-head">
-          <span class="book-icon">❓ ${wTag}</span>
+          <span class="book-icon">[?] ${wTag}</span>
           <span class="book-count">${roleLabel[spec.role] || '未発見'}</span>
         </div>
         <div class="book-name">？？？</div>
