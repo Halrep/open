@@ -102,6 +102,8 @@ export function buildRoom(game, dungeonId, roomIndex) {
     mossNextOrder: 1,
     grapplePosts: [],
     remoteLevers: [],
+    bridges: [],
+    pitZones: [],
     lightEmitters: [],
     mirrors: [],
     sunCrystals: [],
@@ -173,6 +175,150 @@ export function buildRoom(game, dungeonId, roomIndex) {
     mesh.position.set((minX + maxX) * 0.5, -0.02, (minZ + maxZ) * 0.5);
     root.add(mesh);
     ctx.aabbObstacles.push({ kind: 'chasm', minX, maxX, minZ, maxZ, active: true });
+  }
+
+  // 光の橋（謎解き連動で出現・通行可能化）
+  const bridgeById = new Map();
+  for (const br of room.bridges || []) {
+    const bMinX = mapMinX(br.minX);
+    const bMaxX = mapMaxX(br.maxX);
+    const bMinZ = mapMinZ(br.minZ);
+    const bMaxZ = mapMaxZ(br.maxZ);
+    const bw = bMaxX - bMinX;
+    const bd = bMaxZ - bMinZ;
+    const unlocked = br.unlockedBy !== 'puzzle' || ctx.puzzleSolved;
+    const pillarMat = getMaterial(unlocked ? 0x4ade80 : 0xef4444, {
+      emissive: unlocked ? 0x22c55e : 0xb91c1c,
+      emissiveIntensity: 1.1,
+      unique: true,
+    });
+    const anchorCorners = [
+      [bMinX + 0.35, bMinZ],
+      [bMaxX - 0.35, bMinZ],
+      [bMinX + 0.35, bMaxZ],
+      [bMaxX - 0.35, bMaxZ],
+    ];
+    for (const [ax, az] of anchorCorners) {
+      const pBase = makeBox(0.42, 0.65, 0.42, 0x334155);
+      pBase.position.set(ax, 0.325, az);
+      const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), pillarMat);
+      pTop.position.set(ax, 0.82, az);
+      root.add(pBase, pTop);
+    }
+
+    const deck = new THREE.Group();
+    const isSwamp = dungeon.id === 'toxicSwamp';
+    const plankColor = isSwamp ? 0x34d399 : 0xfde047;
+    const plankEmissive = isSwamp ? 0x059669 : 0xd97706;
+    const curbColor = isSwamp ? 0xa7f3d0 : 0xfef9c3;
+    const plankCount = Math.max(4, Math.round(bd / 0.9));
+    const stepZ = bd / plankCount;
+    const plankDepth = Math.max(0.45, stepZ * 0.78);
+    const centerX = (bMinX + bMaxX) * 0.5;
+    for (let i = 0; i < plankCount; i++) {
+      const pz = bMinZ + (i + 0.5) * stepZ;
+      const plank = makeBox(bw - 0.16, 0.14, plankDepth, plankColor, {
+        emissive: plankEmissive,
+        emissiveIntensity: 0.75,
+        castShadow: false,
+      });
+      plank.position.set(centerX, 0.08, pz);
+      deck.add(plank);
+    }
+    const leftCurb = makeBox(0.22, 0.20, bd, curbColor, {
+      emissive: plankEmissive,
+      emissiveIntensity: 0.55,
+      castShadow: false,
+    });
+    leftCurb.position.set(bMinX + 0.14, 0.12, (bMinZ + bMaxZ) * 0.5);
+    const rightCurb = makeBox(0.22, 0.20, bd, curbColor, {
+      emissive: plankEmissive,
+      emissiveIntensity: 0.55,
+      castShadow: false,
+    });
+    rightCurb.position.set(bMaxX - 0.14, 0.12, (bMinZ + bMaxZ) * 0.5);
+    deck.add(leftCurb, rightCurb);
+    deck.visible = unlocked;
+    root.add(deck);
+
+    const bridgeObj = {
+      ...br,
+      minX: bMinX,
+      maxX: bMaxX,
+      minZ: bMinZ,
+      maxZ: bMaxZ,
+      unlocked,
+      deck,
+      pillarMat,
+      centerAabbs: [],
+    };
+    ctx.bridges.push(bridgeObj);
+    bridgeById.set(br.id, bridgeObj);
+  }
+
+  // W3 沼・深い谷ゾーン（pitZones）
+  for (const pz of room.pitZones || []) {
+    const minX = mapMinX(pz.minX);
+    const maxX = mapMaxX(pz.maxX);
+    const minZ = mapMinZ(pz.minZ);
+    const maxZ = mapMaxZ(pz.maxZ);
+    const cw = maxX - minX;
+    const cd = maxZ - minZ;
+    const isSwamp = dungeon.id === 'toxicSwamp';
+
+    const mesh = makeBox(
+      cw,
+      0.14,
+      cd,
+      isSwamp ? 0x1e1130 : 0x090814,
+      { emissive: isSwamp ? 0x4c1d95 : 0x1e1b4b, emissiveIntensity: isSwamp ? 0.55 : 0.35, castShadow: false }
+    );
+    mesh.position.set((minX + maxX) * 0.5, -0.02, (minZ + maxZ) * 0.5);
+    root.add(mesh);
+
+    const curbColor = isSwamp ? 0x6b21a8 : 0x312e81;
+    const curbEmit = isSwamp ? 0x581c87 : 0x1e1b4b;
+    const nCurb = makeBox(cw, 0.12, 0.24, curbColor, { emissive: curbEmit, emissiveIntensity: 0.4, castShadow: false });
+    nCurb.position.set((minX + maxX) * 0.5, 0.04, minZ + 0.12);
+    const sCurb = makeBox(cw, 0.12, 0.24, curbColor, { emissive: curbEmit, emissiveIntensity: 0.4, castShadow: false });
+    sCurb.position.set((minX + maxX) * 0.5, 0.04, maxZ - 0.12);
+    root.add(nCurb, sCurb);
+
+    if (isSwamp) {
+      const bubbleCount = 8;
+      for (let i = 0; i < bubbleCount; i++) {
+        const fx = minX + (cw / (bubbleCount + 1)) * (i + 1);
+        const fz = (minZ + maxZ) * 0.5 + (((i * 3) % 5) - 2) * (cd * 0.14);
+        const isGreen = i % 2 === 0;
+        const bubble = makeBox(0.42, 0.08, 0.42, isGreen ? 0x4ade80 : 0xa855f7, {
+          emissive: isGreen ? 0x22c55e : 0x7e22ce,
+          emissiveIntensity: 0.9,
+          castShadow: false,
+        });
+        bubble.position.set(fx, 0.05, fz);
+        root.add(bubble);
+      }
+    }
+
+    const br = pz.bridgeId ? bridgeById.get(pz.bridgeId) : null;
+    if (br) {
+      if (br.minX > minX + 0.05) {
+        ctx.aabbObstacles.push({ kind: 'chasm', minX, maxX: br.minX, minZ, maxZ, active: true });
+      }
+      if (maxX > br.maxX + 0.05) {
+        ctx.aabbObstacles.push({ kind: 'chasm', minX: br.maxX, maxX, minZ, maxZ, active: true });
+      }
+      const cMinX = Math.max(minX, br.minX);
+      const cMaxX = Math.min(maxX, br.maxX);
+      if (cMaxX > cMinX + 0.05) {
+        const centerAabb = { kind: 'chasm', minX: cMinX, maxX: cMaxX, minZ, maxZ, active: !br.unlocked };
+        ctx.aabbObstacles.push(centerAabb);
+        br.centerAabbs.push(centerAabb);
+      }
+    } else {
+      ctx.aabbObstacles.push({ kind: 'chasm', minX, maxX, minZ, maxZ, active: true });
+    }
+    ctx.pitZones.push({ ...pz, minX, maxX, minZ, maxZ });
   }
 
   // 固定壁（扉の両脇など）
@@ -323,7 +469,7 @@ export function buildRoom(game, dungeonId, roomIndex) {
   for (const gp of room.grapplePosts || []) {
     const gpx = sx(gp.x);
     const gpz = sz(gp.z);
-    const mesh = buildGrapplePost(!!gp.requiresLv2);
+    const mesh = buildGrapplePost(gp.requiresLv3 ? 3 : (gp.requiresLv2 ? 2 : 1));
     mesh.position.set(gpx, 0, gpz);
     root.add(mesh);
     ctx.grapplePosts.push({
@@ -528,11 +674,28 @@ export function buildRoom(game, dungeonId, roomIndex) {
     }
   }
 
-  // 初期光線トレース
+  // 初期光線トレース・既存セーブ解錠復旧・橋＆扉反映
   recomputeLightBeams(game, ctx);
+  checkRoomPuzzle(game, ctx, { silent: true, skipSave: true });
+  updateBridgeStates(ctx);
   updateDoorVisuals(game, ctx);
 
   return ctx;
+}
+
+function updateBridgeStates(ctx) {
+  for (const br of ctx.bridges || []) {
+    const unlocked = br.unlockedBy !== 'puzzle' || ctx.puzzleSolved;
+    br.unlocked = unlocked;
+    if (br.deck) br.deck.visible = unlocked;
+    if (br.pillarMat) {
+      br.pillarMat.color.setHex(unlocked ? 0x4ade80 : 0xef4444);
+      br.pillarMat.emissive.setHex(unlocked ? 0x22c55e : 0xb91c1c);
+    }
+    for (const aabb of br.centerAabbs || []) {
+      aabb.active = !unlocked;
+    }
+  }
 }
 
 function isDoorLocked(game, ctx, def) {
@@ -601,10 +764,16 @@ export function flipRemoteLever(game, lever) {
   lever.knobMat.emissive.setHex(0x22c55e);
   const prog = game.state.dungeonProgress[ctx.dungeon.id];
   if (!prog.flippedLevers.includes(lever.id)) prog.flippedLevers.push(lever.id);
-  soundEngine.play('puzzleSolve');
-  game.emitFloatingText('⚙️ レバー作動！報酬ポーション+1', lever.x, 2.2, lever.z, '#4ade80', true);
   game.state.potionCharge = Math.min(game.state.potionMaxCharge, game.state.potionCharge + 1);
-  game.saveAuto();
+  const wasSolved = ctx.puzzleSolved;
+  checkRoomPuzzle(game, ctx);
+  if (!wasSolved && ctx.puzzleSolved) {
+    game.emitFloatingText('⚙️ レバー作動！道が開いた！', lever.x, 2.2, lever.z, '#4ade80', true);
+  } else {
+    soundEngine.play('puzzleSolve');
+    game.emitFloatingText('⚙️ レバー作動！報酬ポーション+1', lever.x, 2.2, lever.z, '#4ade80', true);
+    game.saveAuto();
+  }
 }
 
 export function handleTackleImpact(game) {
@@ -823,31 +992,42 @@ function recomputeLightBeams(game, ctx) {
   }
 }
 
-function checkRoomPuzzle(game, ctx) {
+function checkRoomPuzzle(game, ctx, opts = {}) {
   if (ctx.puzzleSolved) {
+    updateBridgeStates(ctx);
     updateDoorVisuals(game, ctx);
     return;
   }
+  const hasPuzzleTarget = Object.values(ctx.doors || {}).some((d) => d.lockedBy === 'puzzle')
+    || (ctx.bridges || []).some((b) => b.unlockedBy === 'puzzle');
   const hasPlates = ctx.pressurePlates.length > 0;
   const hasSwitches = ctx.floorSwitches.length > 0;
   const hasMoss = ctx.mossSwitches.length > 0;
   const hasCrystals = ctx.sunCrystals.length > 0;
+  const hasLevers = hasPuzzleTarget && ctx.remoteLevers.length > 0;
 
   const platesOk = !hasPlates || ctx.pressurePlates.every((p) => p.active);
   const switchesOk = !hasSwitches || ctx.floorSwitches.every((s) => s.active);
   const mossOk = !hasMoss || ctx.mossSwitches.every((m) => m.lit);
   const crystalsOk = !hasCrystals || ctx.sunCrystals.every((c) => c.lit);
+  const leversOk = !hasLevers || ctx.remoteLevers.every((l) => l.flipped);
 
-  if ((hasPlates || hasSwitches || hasMoss || hasCrystals) && platesOk && switchesOk && mossOk && crystalsOk) {
+  if ((hasPlates || hasSwitches || hasMoss || hasCrystals || hasLevers) && platesOk && switchesOk && mossOk && crystalsOk && leversOk) {
     ctx.puzzleSolved = true;
     const prog = game.state.dungeonProgress[ctx.dungeon.id];
     if (!prog.solvedRooms.includes(ctx.room.index)) {
       prog.solvedRooms.push(ctx.room.index);
     }
-    soundEngine.play('puzzleSolve');
-    game.callbacks.onBanner('🔓 謎が解けた！扉が開いたぞ！');
+    updateBridgeStates(ctx);
     updateDoorVisuals(game, ctx);
-    game.saveAuto();
+    if (!opts.silent) {
+      soundEngine.play('puzzleSolve');
+      const hasBridge = (ctx.bridges || []).some((b) => b.unlockedBy === 'puzzle');
+      game.callbacks.onBanner(hasBridge ? '🔓 謎が解けた！光の橋が掛かり扉が開いたぞ！' : '🔓 謎が解けた！扉が開いたぞ！');
+    }
+    if (!opts.skipSave) {
+      game.saveAuto();
+    }
   }
 }
 
