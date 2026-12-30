@@ -144,19 +144,19 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     if (dot < minDot) return;
     // 高空・月高空ボス＆上位フック柱のLvチェック
     if (kind === 'airBoss' && obj.requiresLv3Hook && lv < 3) {
-      rejectedLv2 = { x: tx, z: tz, msg: '👅 月糸で高すぎる！『極・舌フック(Lv.3)』が必要！' };
+      rejectedLv2 = { x: tx, z: tz, needLv: 3, msg: '👅 月糸で高すぎる！『極・舌フック(Lv.3)』が必要！' };
       return;
     }
     if (kind === 'airBoss' && obj.highAltitude && lv < 2) {
-      rejectedLv2 = { x: tx, z: tz, msg: '👅 高すぎて届かない！『真・舌フック(Lv.2)』が必要！' };
+      rejectedLv2 = { x: tx, z: tz, needLv: 2, msg: '👅 高すぎて届かない！『真・舌フック(Lv.2)』が必要！' };
       return;
     }
     if (kind === 'post' && obj.requiresLv3 && lv < 3) {
-      rejectedLv2 = { x: tx, z: tz, msg: '👅 月光のフック柱だ！『極・舌フック(Lv.3)』が必要！' };
+      rejectedLv2 = { x: tx, z: tz, needLv: 3, msg: '👅 月光のフック柱だ！『極・舌フック(Lv.3)』が必要！' };
       return;
     }
     if (kind === 'post' && obj.requiresLv2 && lv < 2) {
-      rejectedLv2 = { x: tx, z: tz, msg: '👅 金のフック柱だ！『真・舌フック(Lv.2)』が必要！' };
+      rejectedLv2 = { x: tx, z: tz, needLv: 2, msg: '👅 金のフック柱だ！『真・舌フック(Lv.2)』が必要！' };
       return;
     }
     const score = dist - dot * 2.5 + priorityBonus;
@@ -190,7 +190,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
   if (!bestTarget) {
     if (rejectedLv2) {
       game.callbacks.onBanner(rejectedLv2.msg);
-      game.emitFloatingText('👅 Lv.2が必要！', rejectedLv2.x, 2.5, rejectedLv2.z, '#fde047', true);
+      game.emitFloatingText(rejectedLv2.needLv === 3 ? '👅 Lv.3が必要！' : '👅 Lv.2が必要！', rejectedLv2.x, 2.5, rejectedLv2.z, '#fde047', true);
       soundEngine.play('switchFail');
       return;
     }

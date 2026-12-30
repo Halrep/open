@@ -1905,21 +1905,35 @@ export function buildMossSwitch(orderNum) {
   return { root: g, pad, glowMat, label };
 }
 
-export function buildGrapplePost(isLv2 = false) {
+export function buildGrapplePost(tier = 1) {
+  const lv = tier === true ? 2 : (tier || 1);
   const g = new THREE.Group();
-  const base = makeBox(0.95, 0.35, 0.95, isLv2 ? 0x78350f : 0x57534e);
+  const baseColor = lv >= 3 ? 0x312e81 : (lv === 2 ? 0x78350f : 0x57534e);
+  const postColor = lv >= 3 ? 0x6366f1 : (lv === 2 ? 0xd97706 : 0x92400e);
+  const postOpts = lv >= 3
+    ? { emissive: 0x4338ca, emissiveIntensity: 0.45 }
+    : (lv === 2 ? { emissive: 0x92400e, emissiveIntensity: 0.35 } : {});
+  const ringRadius = lv >= 3 ? 0.54 : (lv === 2 ? 0.52 : 0.42);
+  const ringColor = lv >= 3 ? 0xc7d2fe : (lv === 2 ? 0xfacc15 : 0xf472b6);
+  const ringEmissive = lv >= 3 ? 0x818cf8 : 0xec4899;
+  const ringIntensity = lv >= 3 ? 1.35 : 1.25;
+
+  const base = makeBox(0.95, 0.35, 0.95, baseColor);
   base.position.y = 0.175;
-  const post = makeBox(0.45, 1.65, 0.45, isLv2 ? 0xd97706 : 0x92400e, isLv2 ? { emissive: 0x92400e, emissiveIntensity: 0.35 } : {});
+  const post = makeBox(0.45, 1.65, 0.45, postColor, postOpts);
   post.position.y = 1.0;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(isLv2 ? 0.52 : 0.42, 0.10, 8, 20),
-    getMaterial(isLv2 ? 0xfacc15 : 0xf472b6, { emissive: isLv2 ? 0xec4899 : 0xec4899, emissiveIntensity: 1.25 })
+    new THREE.TorusGeometry(ringRadius, 0.10, 8, 20),
+    getMaterial(ringColor, { emissive: ringEmissive, emissiveIntensity: ringIntensity })
   );
   ring.rotation.x = Math.PI / 2;
   ring.position.y = 1.9;
   g.add(base, post, ring);
-  if (isLv2) {
-    const cap = makeBox(0.32, 0.32, 0.32, 0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 1.1 });
+  if (lv >= 2) {
+    const capSize = lv >= 3 ? 0.34 : 0.32;
+    const capColor = lv >= 3 ? 0xe0e7ff : 0xfef08a;
+    const capEmissive = lv >= 3 ? 0x818cf8 : 0xfacc15;
+    const cap = makeBox(capSize, capSize, capSize, capColor, { emissive: capEmissive, emissiveIntensity: lv >= 3 ? 1.2 : 1.1 });
     cap.position.y = 2.25;
     cap.rotation.set(0.6, 0.6, 0);
     g.add(cap);

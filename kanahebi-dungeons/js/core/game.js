@@ -1321,6 +1321,18 @@ export class KanahebiGame {
     this.hidingSpots = ctx.hidingSpots;
     this.saveShrines = ctx.saveShrines;
 
+    // 既存セーブが沼・谷ゾーンの上に重なっていた場合は安全な岸へ退避
+    const spawnR = 0.65;
+    const limZ = GAME_CONFIG.dungeonRoomHalfD - 1.2;
+    for (const b of this.aabbObstacles) {
+      if (!b.active || b.kind !== 'chasm') continue;
+      if (px + spawnR > b.minX && px - spawnR < b.maxX && pz + spawnR > b.minZ && pz - spawnR < b.maxZ) {
+        const midZ = (b.minZ + b.maxZ) * 0.5;
+        pz = pz >= midZ ? b.maxZ + 0.85 : b.minZ - 0.85;
+        pz = Math.max(-limZ, Math.min(limZ, pz));
+      }
+    }
+
     // 訪問記録
     const prog = this.state.dungeonProgress[dungeonId];
     if (prog && !prog.visitedRooms.includes(roomIndex)) {
