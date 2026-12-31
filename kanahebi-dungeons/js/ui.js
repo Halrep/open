@@ -203,6 +203,7 @@ function syncUI(state) {
     if (rec?.totalWins > 0) parts.push(`👑 W1討伐 ${rec.totalWins}回`);
     if (rec?.world2TotalWins > 0) parts.push(`🦅 W2制覇 ${rec.world2TotalWins}回`);
     if (rec?.world3TotalWins > 0) parts.push(`🦉 W3制覇 ${rec.world3TotalWins}回`);
+    if (rec?.bestLoopLevel > 0) parts.push(`🔁 最高 Loop+${rec.bestLoopLevel}`);
     if (found > 0) parts.push(`📖 図鑑 ${found}/${totalSpecies}`);
     const recEl = $('title-record');
     if (parts.length > 0) {
@@ -255,21 +256,29 @@ function syncUI(state) {
     const vSub = $('victory-sub');
     const w2Btn = $('btn-goto-world2');
     const w3Btn = $('btn-goto-world3');
+    const loopBtn = $('btn-next-loop');
+    const nextLoop = (state.loopLevel || 0) + 1;
     if (isW3Win) {
       if (vTitle) vTitle.textContent = '大フクロウ王をたおした！';
-      if (vSub) vSub.textContent = '月影の樹海に朝が来た！3つの世界を制覇した伝説の勇者だ！';
+      if (vSub) vSub.textContent = `月影の樹海に朝が来た！『異界ループ +${nextLoop}』でさらに強い世界へ挑もう！`;
       if (w2Btn) w2Btn.classList.add('hidden');
       if (w3Btn) w3Btn.classList.add('hidden');
+      if (loopBtn) {
+        loopBtn.classList.remove('hidden');
+        loopBtn.textContent = `異界ループ +${nextLoop} へ挑む！`;
+      }
     } else if (isW2Win) {
       if (vTitle) vTitle.textContent = '大トンビ王をたおした！';
       if (vSub) vSub.textContent = '新たな世界『月影の樹海（ワールド3）』への月のゲートが開いた！';
       if (w2Btn) w2Btn.classList.add('hidden');
       if (w3Btn) w3Btn.classList.remove('hidden');
+      if (loopBtn) loopBtn.classList.add('hidden');
     } else {
       if (vTitle) vTitle.textContent = '大カラス王をたおした！';
       if (vSub) vSub.textContent = '新たな世界『裏山と大渓谷（ワールド2）』へのゲートが開いた！';
       if (w2Btn) w2Btn.classList.remove('hidden');
       if (w3Btn) w3Btn.classList.add('hidden');
+      if (loopBtn) loopBtn.classList.add('hidden');
     }
     renderStats($('victory-stats'), state, true);
   }
@@ -285,6 +294,16 @@ function syncUI(state) {
   $('hud-sun-badge').classList.toggle('hidden', !state.isSunBasking);
   $('hud-slab-badge').classList.toggle('hidden', !(state.onSunSlab || state.onSunTile));
   $('hud-water-badge').classList.toggle('hidden', !state.isWaterBoosted);
+
+  const loopBadge = $('hud-loop-badge');
+  if (loopBadge) {
+    const lv = state.loopLevel || 0;
+    loopBadge.classList.toggle('hidden', lv <= 0);
+    if (lv > 0) {
+      loopBadge.textContent = state.loopThemeName ? `Loop+${lv} ${state.loopThemeName}` : `Loop+${lv}`;
+      if (state.loopThemeAccent) loopBadge.style.borderColor = state.loopThemeAccent;
+    }
+  }
 
   const moonBadge = $('hud-moon-badge');
   if (moonBadge) {
@@ -583,6 +602,8 @@ const pauseHeroBtn = $('btn-pause-hero');
 if (pauseHeroBtn) pauseHeroBtn.addEventListener('click', () => game.toggleHeroSkin());
 $('btn-pause-save').addEventListener('click', () => game.saveManual());
 $('btn-pause-switch-world').addEventListener('click', () => game.switchWorldFromPause());
+const pauseNextLoopBtn = $('btn-pause-next-loop');
+if (pauseNextLoopBtn) pauseNextLoopBtn.addEventListener('click', () => game.enterNextLoop());
 $('btn-pause-exit-dungeon').addEventListener('click', () => game.exitDungeonFromPause());
 $('btn-pause-book').addEventListener('click', openEncyclopedia);
 $('btn-pause-title').addEventListener('click', () => game.returnToTitle());
@@ -592,6 +613,8 @@ if (bookCloseX) bookCloseX.addEventListener('click', closeEncyclopedia);
 $('btn-goto-world2').addEventListener('click', () => game.enterWorld2FromVictory());
 const gotoW3Btn = $('btn-goto-world3');
 if (gotoW3Btn) gotoW3Btn.addEventListener('click', () => game.enterWorld3FromVictory());
+const nextLoopBtn = $('btn-next-loop');
+if (nextLoopBtn) nextLoopBtn.addEventListener('click', () => game.enterNextLoop());
 $('btn-endless').addEventListener('click', () => game.continueEndless());
 $('btn-victory-restart').addEventListener('click', () => game.startNewGame());
 $('btn-respawn').addEventListener('click', () => game.respawnAtLastShrine());

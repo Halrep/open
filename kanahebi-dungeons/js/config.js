@@ -44,6 +44,107 @@ export const DIFFICULTIES = {
 
 export const DIFFICULTY_ORDER = ['easy', 'normal', 'hard'];
 
+export const LOOP_THEMES = [
+  {
+    id: 'twilight',
+    name: '紅の黄昏',
+    skyColor: 0x7c2d12,
+    fogColor: 0x9a3412,
+    sunColor: 0xfdba74,
+    accent: '#fb923c',
+    tintHex: 0xf97316,
+    cssFilter: 'sepia(0.24) saturate(1.22) hue-rotate(-14deg) contrast(1.04)',
+  },
+  {
+    id: 'abyss',
+    name: '蒼の深淵',
+    skyColor: 0x0f2f44,
+    fogColor: 0x164e63,
+    sunColor: 0x67e8f9,
+    accent: '#22d3ee',
+    tintHex: 0x06b6d4,
+    cssFilter: 'hue-rotate(148deg) saturate(1.12) contrast(1.05)',
+  },
+  {
+    id: 'phantom',
+    name: '紫苑の幻霧',
+    skyColor: 0x3b0764,
+    fogColor: 0x581c87,
+    sunColor: 0xe879f9,
+    accent: '#d946ef',
+    tintHex: 0xc026d3,
+    cssFilter: 'hue-rotate(242deg) saturate(1.18) contrast(1.05)',
+  },
+  {
+    id: 'frost',
+    name: '白銀の凍土',
+    skyColor: 0x94a3b8,
+    fogColor: 0xcbd5e1,
+    sunColor: 0xe0f2fe,
+    accent: '#bae6fd',
+    tintHex: 0x38bdf8,
+    cssFilter: 'saturate(0.62) brightness(1.08) contrast(1.08) hue-rotate(175deg)',
+  },
+  {
+    id: 'solaris',
+    name: '黄金の神域',
+    skyColor: 0x78350f,
+    fogColor: 0xb45309,
+    sunColor: 0xfef08a,
+    accent: '#facc15',
+    tintHex: 0xeab308,
+    cssFilter: 'sepia(0.38) saturate(1.38) brightness(1.05) contrast(1.05)',
+  },
+  {
+    id: 'crimson',
+    name: '真紅の終末',
+    skyColor: 0x450a0a,
+    fogColor: 0x7f1d1d,
+    sunColor: 0xf87171,
+    accent: '#ef4444',
+    tintHex: 0xdc2626,
+    cssFilter: 'sepia(0.32) hue-rotate(-40deg) saturate(1.35) contrast(1.10)',
+  },
+];
+
+export function getLoopTheme(loopLevel = 0) {
+  const lv = Math.max(0, Math.floor(loopLevel || 0));
+  if (lv <= 0) return null;
+  return LOOP_THEMES[(lv - 1) % LOOP_THEMES.length];
+}
+
+export function getLoopScaling(loopLevel = 0) {
+  const lv = Math.max(0, Math.floor(loopLevel || 0));
+  if (lv <= 0) {
+    return {
+      loopLevel: 0,
+      hpMult: 1,
+      atkMult: 1,
+      speedMult: 1,
+      rewardMult: 1,
+      maxEnchantRank: GAME_CONFIG.maxEnchantRank || 5,
+      extraOverworldSpawns: 0,
+      extraDungeonSpawns: 0,
+      eliteChance: 0,
+      gimmickCount: 0,
+      theme: null,
+    };
+  }
+  return {
+    loopLevel: lv,
+    hpMult: 1 + 0.9 * lv + 0.25 * lv * lv,
+    atkMult: 1 + 0.45 * lv,
+    speedMult: Math.min(1.45, 1 + 0.08 * lv),
+    rewardMult: 1 + 0.65 * lv,
+    maxEnchantRank: GAME_CONFIG.maxEnchantRankFor(lv),
+    extraOverworldSpawns: Math.min(12, lv * 3),
+    extraDungeonSpawns: Math.min(2, lv),
+    eliteChance: Math.min(0.28, 0.10 + lv * 0.03),
+    gimmickCount: Math.min(2, lv),
+    theme: getLoopTheme(lv),
+  };
+}
+
 export const HERO_SKINS = {
   kanahebi: {
     id: 'kanahebi',
@@ -159,6 +260,11 @@ export const GAME_CONFIG = {
   // Lv16〜18程度でW1最終ボス、Lv30〜35程度でW2最終ボスに挑めるカーブ
   xpRequired(level) {
     return 35 + (level - 1) * 35 + Math.floor((level - 1) * (level - 1) * 3.5);
+  },
+
+  // 異界ループ（周回 +1, +2, ...）カラーテーマ（6種循環・既存モデルを100%再利用）
+  maxEnchantRankFor(loopLevel = 0) {
+    return 5 + Math.max(0, Math.floor(loopLevel || 0)) * 3;
   },
 
   // 7段階進化（W1: 1〜5段階、W2: 6〜7段階）

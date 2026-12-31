@@ -97,6 +97,7 @@ export function loadMeta(storageArg) {
     world3BestClearSeconds: null,
     world3BestClearDifficulty: null,
     highestLevel: 1,
+    bestLoopLevel: 0,
     heroSkin: 'kanahebi',
     encyclopedia: {},
   };
@@ -121,6 +122,7 @@ export function loadMeta(storageArg) {
       world3BestClearSeconds: typeof parsed.world3BestClearSeconds === 'number' ? parsed.world3BestClearSeconds : null,
       world3BestClearDifficulty: typeof parsed.world3BestClearDifficulty === 'string' ? parsed.world3BestClearDifficulty : null,
       highestLevel: typeof parsed.highestLevel === 'number' ? parsed.highestLevel : 1,
+      bestLoopLevel: typeof parsed.bestLoopLevel === 'number' ? Math.max(0, Math.floor(parsed.bestLoopLevel)) : 0,
       heroSkin: parsed.heroSkin === 'swordsman' ? 'swordsman' : 'kanahebi',
       encyclopedia: parsed.encyclopedia && typeof parsed.encyclopedia === 'object' ? { ...parsed.encyclopedia } : {},
     };
@@ -183,6 +185,7 @@ export function saveGameSlot(slotType, snapshot, storageArg) {
     world2FinalBossDefeated: !!snapshot.world2FinalBossDefeated,
     world3Unlocked: !!(snapshot.world3Unlocked || snapshot.world2FinalBossDefeated),
     world3FinalBossDefeated: !!snapshot.world3FinalBossDefeated,
+    loopLevel: Math.max(0, Math.floor(snapshot.loopLevel || 0)),
     dungeonProgress: normalizeDungeonProgress(snapshot.dungeonProgress),
     location: snapshot.location && typeof snapshot.location === 'object'
       ? {
@@ -239,6 +242,7 @@ export function loadGameSlot(slotType, storageArg) {
       world2FinalBossDefeated,
       world3Unlocked: !!(parsed.world3Unlocked || world2FinalBossDefeated),
       world3FinalBossDefeated: !!parsed.world3FinalBossDefeated,
+      loopLevel: typeof parsed.loopLevel === 'number' ? Math.max(0, Math.floor(parsed.loopLevel)) : 0,
       enchantRanks: parsed.enchantRanks && typeof parsed.enchantRanks === 'object' ? { ...parsed.enchantRanks } : {},
       unlockedSkills,
       skillLevels: normalizeSkillLevels(parsed.skillLevels, unlockedSkills),
@@ -275,6 +279,7 @@ export function getSaveSummaries(storageArg) {
       worldId: slot.worldId || 'world1',
       world2Unlocked: !!slot.world2Unlocked,
       world3Unlocked: !!slot.world3Unlocked,
+      loopLevel: slot.loopLevel || 0,
       crestsCount: Array.isArray(slot.crests) ? slot.crests.length : 0,
       world2CrestsCount: Array.isArray(slot.world2Crests) ? slot.world2Crests.length : 0,
       world3CrestsCount: Array.isArray(slot.world3Crests) ? slot.world3Crests.length : 0,

@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=24" />
+  <link rel="stylesheet" href="./styles.css?v=25" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -64,6 +64,7 @@
               <b id="hud-scales">0</b>/<span id="hud-scale-cost">6</span>
               <span class="scale-ready-tag hidden" id="hud-scale-ready">覚醒!</span>
             </button>
+            <span id="hud-loop-badge" class="buff-badge buff-loop hidden">Loop +1</span>
             <span id="hud-moon-badge" class="buff-badge hidden">満月</span>
             <span id="hud-hide-badge" class="buff-badge hidden">かくれ中</span>
             <span id="hud-sun-badge" class="buff-badge buff-sun hidden">太陽強化</span>
@@ -283,6 +284,7 @@
           <button id="btn-pause-hero" class="secondary-btn" type="button">ブロック剣士にチェンジ</button>
           <button id="btn-pause-save" class="secondary-btn" type="button">セーブする</button>
           <button id="btn-pause-switch-world" class="secondary-btn hidden" type="button">W2の渓谷へ</button>
+          <button id="btn-pause-next-loop" class="primary-btn small loop-btn hidden" type="button">異界ループ +1 へ！</button>
           <button id="btn-pause-exit-dungeon" class="secondary-btn hidden" type="button">ダンジョンを出る</button>
           <button id="btn-pause-book" class="secondary-btn" type="button">生き物図鑑</button>
           <button id="btn-pause-title" class="danger-btn small" type="button">タイトルへ</button>
@@ -386,6 +388,7 @@
       <div class="btn-row">
         <button id="btn-goto-world2" class="primary-btn world2-btn hidden" type="button">ワールド2『裏山と大渓谷』へ！</button>
         <button id="btn-goto-world3" class="primary-btn world3-btn hidden" type="button">ワールド3『月影の樹海』へ！</button>
+        <button id="btn-next-loop" class="primary-btn loop-btn hidden" type="button">異界ループ +1 へ挑む！</button>
         <button id="btn-endless" class="secondary-btn" type="button">もっと探索をつづける</button>
         <button id="btn-victory-restart" class="primary-btn small" type="button">もういちど最初から</button>
       </div>
@@ -405,6 +408,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=24"></script>
+  <script type="module" src="./js/ui.js?v=25"></script>
 </body>
 </html>

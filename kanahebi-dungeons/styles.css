@@ -430,6 +430,7 @@ button {
 .buff-molt { background: #4e3b6e; color: #ede9fe; }
 .buff-moon-full { background: #44476e; color: #fef08a; }
 .buff-moon-new { background: #252333; color: #cbd5e1; }
+.buff-loop { background: #4f2014; color: #fdba74; border-color: #fb923c; }
 
 .quest-strip {
   display: flex;
@@ -1154,6 +1155,10 @@ button {
 .world3-btn {
   background: linear-gradient(180deg, #52599c, #34386b);
   color: #eef2ff;
+}
+.loop-btn {
+  background: linear-gradient(180deg, #c2410c, #7c2d12);
+  color: #fff7ed;
 }
 
 button:disabled {
