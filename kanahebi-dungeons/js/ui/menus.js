@@ -63,6 +63,7 @@ export function renderContinueButtons(summaries, onLoad) {
   if (!autoBtn || !manualBtn) return;
 
   const formatSlotSub = (s) => {
+    const loopTag = s.loopLevel > 0 ? `Loop+${s.loopLevel} ・ ` : '';
     const wTag = s.worldId === 'world3'
       ? `W3 ・ 紋章${s.world3CrestsCount || 0}/4`
       : (s.worldId === 'world2'
@@ -70,7 +71,7 @@ export function renderContinueButtons(summaries, onLoad) {
         : (s.world3Unlocked
           ? `W1 ・ 紋章${s.crestsCount}/4 (W3解放)`
           : (s.world2Unlocked ? `W1 ・ 紋章${s.crestsCount}/4 (W2解放)` : `紋章${s.crestsCount}/4`)));
-    return `Lv.${s.level} ・ ${wTag} ・ ${s.locationLabel} ・ ${formatPlayTime(s.playSeconds)}`;
+    return `${loopTag}Lv.${s.level} ・ ${wTag} ・ ${s.locationLabel} ・ ${formatPlayTime(s.playSeconds)}`;
   };
 
   if (summaries?.auto) {
@@ -100,6 +101,9 @@ export function renderStats(targetEl, state, includeBest = false) {
   const bestHtml = includeBest && bestSec != null
     ? `<div class="stat-cell"><small>最速クリア</small><b>${formatPlayTime(bestSec)}</b></div>`
     : '';
+  const loopHtml = (state.loopLevel || 0) > 0
+    ? `<div class="stat-cell"><small>異界ループ</small><b>Loop +${state.loopLevel}${state.loopThemeName ? ` (${state.loopThemeName})` : ''}</b></div>`
+    : '';
   const crestHtml = state.world3Unlocked
     ? `<div class="stat-cell"><small>紋章(W1/W2/W3)</small><b>${state.crests?.length || 0}/4 ・ ${state.world2Crests?.length || 0}/4 ・ ${state.world3Crests?.length || 0}/4</b></div>`
     : (state.world2Unlocked
@@ -108,6 +112,7 @@ export function renderStats(targetEl, state, includeBest = false) {
   targetEl.innerHTML = `
     <div class="stat-cell"><small>難易度</small><b>${diff.icon} ${diff.name}</b></div>
     <div class="stat-cell"><small>到達レベル</small><b>Lv.${state.level}</b></div>
+    ${loopHtml}
     ${crestHtml}
     <div class="stat-cell"><small>たおした天敵</small><b>${state.defeatedEnemies} 匹</b></div>
     <div class="stat-cell"><small>ぼうけん時間</small><b>${formatPlayTime(state.playSeconds)}</b></div>
@@ -208,7 +213,7 @@ export function renderPauseModal(state) {
       const enc = ENCHANTMENTS.find((e) => e.id === id);
       if (!enc) continue;
       const span = document.createElement('span');
-      const isMax = rank >= (GAME_CONFIG.maxEnchantRank || 5);
+      const isMax = rank >= GAME_CONFIG.maxEnchantRankFor(state.loopLevel || 0);
       span.className = `enc-pill ${isMax ? 'lv2' : ''}`;
       span.textContent = `${enc.icon} ${enc.title} ${isMax ? 'MAX' : `Lv.${rank}`}`;
       pills.appendChild(span);
@@ -245,6 +250,13 @@ export function renderPauseModal(state) {
     warpBtn.textContent = nextW === 'world3'
       ? 'W3の樹海へ'
       : (nextW === 'world2' ? 'W2の渓谷へ' : 'W1の庭へ');
+  }
+
+  const nextLoopBtn = $('btn-pause-next-loop');
+  if (nextLoopBtn) {
+    const canLoop = !!state.world3FinalBossDefeated && !!state.canManualSave;
+    nextLoopBtn.classList.toggle('hidden', !canLoop);
+    nextLoopBtn.textContent = `異界ループ +${(state.loopLevel || 0) + 1} へ！`;
   }
 }
 

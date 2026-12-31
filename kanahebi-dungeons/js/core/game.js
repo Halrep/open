@@ -17,6 +17,8 @@ import {
   WORLD3_BIOMES,
   CREATURE_SPECS,
   ENCHANTMENTS,
+  getLoopTheme,
+  getLoopScaling,
 } from '../config.js';
 import { soundEngine } from '../sound.js';
 import {
@@ -341,6 +343,9 @@ export class KanahebiGame {
       world2FinalBossDefeated: false,
       world3Unlocked: false,
       world3FinalBossDefeated: false,
+      loopLevel: 0,
+      loopThemeName: '',
+      loopThemeAccent: null,
       moonPhase: 'full',
       lastVictoryWorld: 'world1',
       hp: GAME_CONFIG.baseMaxHP,
@@ -839,6 +844,92 @@ export class KanahebiGame {
     this.switchWorld('world3', { immediate: true, force: true });
   }
 
+  applyLoopCanvasFilter() {
+    const theme = getLoopTheme(this.state?.loopLevel || 0);
+    if (this.renderer?.domElement) {
+      this.renderer.domElement.style.filter = theme ? theme.cssFilter : '';
+    }
+    this.state.loopThemeName = theme ? theme.name : '';
+    this.state.loopThemeAccent = theme ? theme.accent : null;
+  }
+
+  enterNextLoop() {
+    const nextLoop = (this.state.loopLevel || 0) + 1;
+    const theme = getLoopTheme(nextLoop);
+    this.clearDungeonScene();
+    this.clearBossArenaScene();
+    this.clearDynamicEntities();
+    this.resetTimers();
+
+    this.state.loopLevel = nextLoop;
+    this.meta.bestLoopLevel = Math.max(this.meta.bestLoopLevel || 0, nextLoop);
+    saveMeta(this.meta);
+    this.state.records = { ...this.meta, encyclopedia: { ...this.meta.encyclopedia } };
+
+    // 成長・技Lv・エンチャント・図鑑を引き継ぎ、紋章・ダンジョン・ボス撃破をリセット
+    this.state.crests = [];
+    this.state.world2Crests = [];
+    this.state.world3Crests = [];
+    this.state.finalBossDefeated = false;
+    this.state.world2FinalBossDefeated = false;
+    this.state.world3FinalBossDefeated = false;
+    this.state.world2Unlocked = false;
+    this.state.world3Unlocked = false;
+    this.state.dungeonProgress = createEmptyDungeonProgress();
+    this.state.healedShrines = [];
+    this.state.hp = this.state.maxHP;
+    this.state.potionCharge = this.state.potionMaxCharge;
+    this.overworlds.world1?.updateWorldGate?.(false);
+    this.overworlds.world2?.updateWorld3Gate?.(false);
+
+    this.mapMode = 'overworld';
+    this.currentDungeonId = null;
+    this.currentRoomIndex = 0;
+    this.state.mapMode = 'overworld';
+    this.state.currentDungeonId = null;
+    this.state.currentDungeonName = null;
+    this.setActiveWorld('world1');
+    this.bossIntroShown = false;
+    this.finalBossSpawned = false;
+    this.activeShrineId = 'shrine_meadow';
+
+    this.playerPos = { x: this.spawnPoint.x, z: this.spawnPoint.z };
+    this.playerY = 0;
+    this.playerFacing = 0.4;
+    this.moveInput = { x: 0, z: 0 };
+    this.playerRig.visual.visible = true;
+    this.playerRig.setOpacity(1, null);
+    this.playerRig.root.position.set(this.playerPos.x, 0, this.playerPos.z);
+    this.playerRig.root.rotation.set(0, this.playerFacing, 0);
+
+    this.applyLoopCanvasFilter();
+    this.phase = 'playing';
+    this.state.phase = 'playing';
+    this.lastTime = performance.now();
+    this.applyAtmosphereImmediate(BIOMES.meadow);
+    this.updateCameraImmediate();
+    this.populateInitialCreatures();
+    this.updateQuestDisplay();
+    this.syncStateStats();
+    this.syncMinimap();
+    this.saveAuto();
+    soundEngine.play('worldWarp');
+    soundEngine.setBgmMode('field');
+    if (this.callbacks.onCinematic) {
+      this.callbacks.onCinematic({
+        theme: 'enter',
+        kicker: `LOOP +${nextLoop}`,
+        icon: '🔁',
+        title: `異界ループ +${nextLoop}『${theme.name}』`,
+        sub: '強敵・異界ギミックが解放！',
+        accent: theme.accent,
+        durationMs: 2100,
+      });
+    }
+    this.callbacks.onBanner(`🔁 異界ループ +${nextLoop}『${theme.name}』へ突入！敵・報酬がパワーアップ＆上限解放！`);
+    this.callbacks.onStateChange(this.state);
+  }
+
   startNewGame(difficultyId = this.selectedDifficulty) {
     soundEngine.unlock();
     this.selectedDifficulty = DIFFICULTIES[difficultyId] ? difficultyId : 'normal';
@@ -847,6 +938,7 @@ export class KanahebiGame {
     this.clearDynamicEntities();
 
     this.state = this.createInitialState(this.selectedDifficulty);
+    this.applyLoopCanvasFilter();
     this.state.phase = 'playing';
     this.phase = 'playing';
     this.mapMode = 'overworld';
@@ -919,6 +1011,7 @@ export class KanahebiGame {
       world2FinalBossDefeated: !!this.state.world2FinalBossDefeated,
       world3Unlocked: !!this.state.world3Unlocked,
       world3FinalBossDefeated: !!this.state.world3FinalBossDefeated,
+      loopLevel: Math.max(0, Math.floor(this.state.loopLevel || 0)),
       dungeonProgress: this.state.dungeonProgress,
       location: {
         worldId: this.currentWorldId,
@@ -997,6 +1090,8 @@ export class KanahebiGame {
     this.state.world2FinalBossDefeated = !!data.world2FinalBossDefeated;
     this.state.world3Unlocked = !!(data.world3Unlocked || data.world2FinalBossDefeated);
     this.state.world3FinalBossDefeated = !!data.world3FinalBossDefeated;
+    this.state.loopLevel = Math.max(0, Math.floor(data.loopLevel || 0));
+    this.applyLoopCanvasFilter();
     this.state.dungeonProgress = data.dungeonProgress;
     this.state.lastShrine = { ...data.lastShrine };
     this.state.finalBossDefeated = !!data.finalBossDefeated;
@@ -1672,6 +1767,7 @@ export class KanahebiGame {
         this.spawnFinalBossIfReady();
       }
       this.spawnDefeatedFieldBosses();
+      this.spawnLoopOverworldMix();
       return;
     }
 
@@ -1706,6 +1802,7 @@ export class KanahebiGame {
         this.spawnFinalBossIfReady();
       }
       this.spawnDefeatedFieldBosses();
+      this.spawnLoopOverworldMix();
       return;
     }
 
@@ -1739,6 +1836,28 @@ export class KanahebiGame {
       this.spawnFinalBossIfReady();
     }
     this.spawnDefeatedFieldBosses();
+    this.spawnLoopOverworldMix();
+  }
+
+  spawnLoopOverworldMix() {
+    const sc = getLoopScaling(this.state?.loopLevel || 0);
+    if (sc.extraOverworldSpawns <= 0) return;
+    const mixPool = this.currentWorldId === 'world3'
+      ? ['soldierAnt', 'spider', 'bambooMantis', 'riverCrab', 'viperScout', 'hornetScout']
+      : (this.currentWorldId === 'world2'
+        ? ['nightSpider', 'nightMoth', 'swampToad', 'crowScout', 'snake', 'soldierAnt']
+        : ['bambooMantis', 'riverCrab', 'hornetScout', 'nightSpider', 'nightMoth', 'swampToad']);
+    const zones = [
+      [-18, -16],
+      [18, 16],
+      [18, -18],
+      [-20, 14],
+    ];
+    for (let i = 0; i < sc.extraOverworldSpawns; i++) {
+      const kind = mixPool[(i + sc.loopLevel) % mixPool.length];
+      const [zx, zz] = zones[i % zones.length];
+      this.spawnCreature(kind, zx, zz, 9);
+    }
   }
 
   spawnDefeatedFieldBosses() {
@@ -1791,12 +1910,24 @@ export class KanahebiGame {
       }
     }
     const diff = this.currentDifficulty;
-    const hpMult = spec.isPrey ? 1.0 : diff.enemyHpMult;
-    const atkMult = spec.isPrey ? 1.0 : diff.enemyAtkMult;
+    const loopSc = getLoopScaling(this.state?.loopLevel || 0);
+    const isElite = !spec.isPrey && !spec.isBoss && loopSc.loopLevel >= 1 && (opts.isElite ?? (Math.random() < loopSc.eliteChance));
+    const hpMult = spec.isPrey ? 1.0 : diff.enemyHpMult * loopSc.hpMult * (isElite ? 2.4 : 1.0);
+    const atkMult = spec.isPrey ? 1.0 : diff.enemyAtkMult * loopSc.atkMult * (isElite ? 1.25 : 1.0);
     const maxHP = Math.max(1, Math.round(spec.maxHP * hpMult));
     const effectiveAttack = Math.max(0, Math.round(spec.attack * atkMult));
 
     const rig = buildCreatureRig(kind, spec.isPrey, spec.isBoss);
+    if (isElite) {
+      rig.root.scale.setScalar(1.32);
+      const eliteRing = new THREE.Mesh(
+        new THREE.TorusGeometry(Math.max(0.7, spec.radius * 0.92), 0.08, 6, 16),
+        new THREE.MeshBasicMaterial({ color: loopSc.theme?.tintHex || 0xf97316, transparent: true, opacity: 0.85 })
+      );
+      eliteRing.rotation.x = Math.PI / 2;
+      eliteRing.position.y = 0.08;
+      rig.root.add(eliteRing);
+    }
     rig.root.position.set(px, 0, pz);
     this.dynamicRoot.add(rig.root);
 
@@ -1812,6 +1943,8 @@ export class KanahebiGame {
       hp: maxHP,
       maxHP,
       effectiveAttack,
+      isElite,
+      loopSpeedMult: spec.isPrey ? 1.0 : loopSc.speedMult,
       kbX: 0,
       kbZ: 0,
       wanderX: 0,
@@ -2190,7 +2323,7 @@ export class KanahebiGame {
   }
 
   openEnchantmentSelection(reason) {
-    const maxRank = GAME_CONFIG.maxEnchantRank || 5;
+    const maxRank = GAME_CONFIG.maxEnchantRankFor(this.state.loopLevel || 0);
     const available = ENCHANTMENTS.filter((e) => (this.state.enchantRanks[e.id] || 0) < maxRank);
     if (available.length === 0) {
       this.state.maxHP += 25;
@@ -2198,7 +2331,7 @@ export class KanahebiGame {
       this.state.potionCharge = Math.min(this.state.potionMaxCharge, this.state.potionCharge + 1);
       soundEngine.play('sunBask');
       this.emitFloatingText('✨ 全パワーMAX！HP上限+25！', this.playerPos.x, 2.1, this.playerPos.z, '#fde047', true);
-      this.callbacks.onBanner('✨ 全パワーアップがMAX(Lv.5)！最大HP+25＆ポーション回復！');
+      this.callbacks.onBanner(`✨ 全パワーアップがMAX(Lv.${maxRank})！最大HP+25＆ポーション回復！`);
       this.syncStateStats();
       this.callbacks.onStateChange(this.state);
       return;
@@ -2217,7 +2350,7 @@ export class KanahebiGame {
     if (this.phase !== 'levelUpSelection') return;
     const enc = ENCHANTMENTS.find((e) => e.id === id);
     if (!enc) return;
-    const maxRank = GAME_CONFIG.maxEnchantRank || 5;
+    const maxRank = GAME_CONFIG.maxEnchantRankFor(this.state.loopLevel || 0);
     this.state.enchantRanks[id] = Math.min(maxRank, (this.state.enchantRanks[id] || 0) + 1);
     if (id === 'toughScales') {
       this.state.maxHP += 30;
@@ -3474,10 +3607,12 @@ export class KanahebiGame {
       this.state.defeatedEnemies += 1;
     }
 
-    const orbCount = c.spec.isBoss ? 12 : (['snake', 'goldenBeetle', 'rainbowBeetle', 'crowScout', 'falconGuard', 'viperScout'].includes(c.spec.kind) ? 5 : 3);
-    const xpPerOrb = Math.max(4, Math.floor(c.spec.xp / orbCount));
+    const loopSc = getLoopScaling(this.state?.loopLevel || 0);
+    const rewardMult = loopSc.rewardMult * (c.isElite ? 2.0 : 1.0);
+    const orbCount = (c.spec.isBoss ? 12 : (['snake', 'goldenBeetle', 'rainbowBeetle', 'crowScout', 'falconGuard', 'viperScout'].includes(c.spec.kind) ? 5 : 3)) + (c.isElite ? 2 : 0);
+    const xpPerOrb = Math.max(4, Math.floor((c.spec.xp * rewardMult) / orbCount));
     for (let i = 0; i < orbCount; i++) {
-      const isScale = (i === 0 && !c.spec.isPrey) || c.spec.kind === 'goldenBeetle' || c.spec.kind === 'rainbowBeetle' || (c.spec.isBoss && i < 4);
+      const isScale = (i === 0 && !c.spec.isPrey) || (c.isElite && i < 2) || c.spec.kind === 'goldenBeetle' || c.spec.kind === 'rainbowBeetle' || (c.spec.isBoss && i < 4);
       const mesh = buildXPOrb(isScale);
       mesh.position.set(c.x, 0.65, c.z);
       this.dynamicRoot.add(mesh);
@@ -3685,6 +3820,7 @@ export class KanahebiGame {
 
   finalizeVictory() {
     this.meta.highestLevel = Math.max(this.meta.highestLevel, this.state.level);
+    this.meta.bestLoopLevel = Math.max(this.meta.bestLoopLevel || 0, this.state.loopLevel || 0);
     let isNewRecord = false;
     if (this.state.lastVictoryWorld === 'world3') {
       this.meta.world3TotalWins = (this.meta.world3TotalWins || 0) + 1;
@@ -3953,29 +4089,44 @@ export class KanahebiGame {
   }
 
   applyAtmosphereImmediate(area) {
-    this.scene.background.setHex(area.skyColor);
-    this.scene.fog.color.setHex(area.fogColor);
+    const lt = getLoopTheme(this.state?.loopLevel || 0);
+    const skyCol = new THREE.Color(area.skyColor);
+    const fogCol = new THREE.Color(area.fogColor);
+    const sunCol = new THREE.Color(area.sunColor);
+    if (lt) {
+      skyCol.lerp(new THREE.Color(lt.skyColor), 0.55);
+      fogCol.lerp(new THREE.Color(lt.fogColor), 0.52);
+      sunCol.lerp(new THREE.Color(lt.sunColor), 0.45);
+    }
+    this.scene.background.copy(skyCol);
+    this.scene.fog.color.copy(fogCol);
     this.scene.fog.near = this.mapMode === 'overworld' ? 28 : 34;
     this.scene.fog.far = this.mapMode === 'overworld' ? 62 : 86;
-    this.sunLight.color.setHex(area.sunColor);
+    this.sunLight.color.copy(sunCol);
     const isW3 = this.currentWorldId === 'world3' && (this.mapMode === 'overworld' || this.mapMode === 'bossArena');
     const moonMult = isW3 ? (this.state.moonPhase === 'new' ? 0.48 : 1.25) : 1.0;
     this.sunLight.intensity = area.sunIntensity * moonMult;
     if (this.ambientLight) {
       this.ambientLight.intensity = isW3 ? (this.state.moonPhase === 'new' ? 0.38 : 0.62) : 0.78;
     }
-    this.targetSkyColor.setHex(area.skyColor);
-    this.targetFogColor.setHex(area.fogColor);
-    this.targetSunColor.setHex(area.sunColor);
+    this.targetSkyColor.copy(skyCol);
+    this.targetFogColor.copy(fogCol);
+    this.targetSunColor.copy(sunCol);
   }
 
   updateAreaAndBoss(dt) {
     const area = this.getBiomeAtPos(this.playerPos.x, this.playerPos.z);
     if (area.id !== this.state.currentArea.id) {
       this.state.currentArea = area;
+      const lt = getLoopTheme(this.state?.loopLevel || 0);
       this.targetSkyColor.setHex(area.skyColor);
       this.targetFogColor.setHex(area.fogColor);
       this.targetSunColor.setHex(area.sunColor);
+      if (lt) {
+        this.targetSkyColor.lerp(new THREE.Color(lt.skyColor), 0.55);
+        this.targetFogColor.lerp(new THREE.Color(lt.fogColor), 0.52);
+        this.targetSunColor.lerp(new THREE.Color(lt.sunColor), 0.45);
+      }
       this.callbacks.onBanner(`🗺️ ${area.name} — ${area.subtitle}`);
     }
 

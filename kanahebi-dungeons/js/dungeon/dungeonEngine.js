@@ -674,6 +674,93 @@ export function buildRoom(game, dungeonId, roomIndex) {
     }
   }
 
+  // ④ 異界ループ（loopLevel >= 1）: 既存ギミック＆他ワールド敵を安全に混在注入（ボス・祠・祭壇・入口部屋は除外）
+  const loopLv = Math.max(0, Math.floor(game.state?.loopLevel || 0));
+  const isSpecialSafeRoom = !!(room.bosses || room.midBosses || room.saveShrine || room.exitPortal || room.skillAltar);
+  if (loopLv >= 1 && !isSpecialSafeRoom) {
+    const hashStr = `${dungeonId}:${roomIndex}:${loopLv}`;
+    let seed = 0;
+    for (let i = 0; i < hashStr.length; i++) seed = (seed * 31 + hashStr.charCodeAt(i)) >>> 0;
+    const pickCount = Math.min(2, loopLv);
+    const pool = ['laser', 'watcher', 'wind', 'lightning'];
+    const chosen = [];
+    for (let i = 0; i < pickCount; i++) {
+      const idx = (seed + i * 3) % pool.length;
+      const gName = pool[idx];
+      if (!chosen.includes(gName)) chosen.push(gName);
+    }
+    const sideSign = seed % 2 === 0 ? 1 : -1;
+    for (const gName of chosen) {
+      if (gName === 'laser' && ctx.rotatingLasers.length === 0) {
+        const rlx = sx(sideSign * 5.6);
+        const rlz = sz(0.6);
+        const rlen = 3.8 * S;
+        const built = buildRotatingLaser(rlen);
+        built.root.position.set(rlx, 0, rlz);
+        built.pivot.rotation.y = sideSign > 0 ? Math.PI * 0.5 : 0;
+        root.add(built.root);
+        ctx.obstacles.push({ x: rlx, z: rlz, radius: 0.65 });
+        ctx.rotatingLasers.push({
+          x: rlx,
+          z: rlz,
+          length: rlen,
+          speed: (1.05 + Math.min(0.8, loopLv * 0.12)) * sideSign,
+          damage: 65,
+          angle: sideSign > 0 ? Math.PI * 0.5 : 0,
+          ...built,
+        });
+      } else if (gName === 'watcher' && ctx.watchers.length === 0) {
+        const wx = sx(-sideSign * 6.8);
+        const wz = sz(-3.8);
+        const wrange = 6.2 * Math.min(1.2, S);
+        const baseYaw = -sideSign * 0.65;
+        const built = buildWatcher(wrange, 0.62);
+        built.root.position.set(wx, 0, wz);
+        built.head.rotation.y = baseYaw;
+        root.add(built.root);
+        ctx.obstacles.push({ x: wx, z: wz, radius: 0.5 });
+        ctx.watchers.push({
+          x: wx,
+          z: wz,
+          range: wrange,
+          angle: 0.62,
+          baseYaw,
+          sweepAmp: 0.55,
+          sweepSpeed: 1.35 + Math.min(0.6, loopLv * 0.1),
+          currentYaw: baseYaw,
+          ...built,
+        });
+      } else if (gName === 'wind' && ctx.windZones.length === 0) {
+        const minX = mapMinX(sideSign > 0 ? 2.5 : -9.0);
+        const maxX = mapMaxX(sideSign > 0 ? 9.0 : -2.5);
+        const minZ = mapMinZ(-2.2);
+        const maxZ = mapMaxZ(1.4);
+        const fx = -sideSign * (6.8 + Math.min(3.5, loopLv * 0.6));
+        const mesh = buildWindZone(maxX - minX, maxZ - minZ, fx, 0);
+        mesh.position.set((minX + maxX) * 0.5, 0, (minZ + maxZ) * 0.5);
+        root.add(mesh);
+        ctx.windZones.push({ minX, maxX, minZ, maxZ, forceX: fx, forceZ: 0, requiresLv2Stealth: true, mesh });
+      } else if (gName === 'lightning' && !ctx.room.roomLightning && !ctx.roomLightning) {
+        ctx.roomLightning = {
+          interval: Math.max(2.6, 5.2 - loopLv * 0.4),
+          radius: 2.1,
+          damage: 70,
+        };
+        ctx.lightningTimer = ctx.roomLightning.interval * 0.7;
+      }
+    }
+
+    // ①＋② 周回時の追加雑魚（他ワールド敵を最大2体まで混在）
+    const extraKinds = ['nightSpider', 'nightMoth', 'swampToad', 'bambooMantis', 'viperScout', 'hornetScout'];
+    const extraCount = Math.min(2, loopLv);
+    for (let i = 0; i < extraCount; i++) {
+      const ek = extraKinds[(seed + i * 2) % extraKinds.length];
+      const ex = sx((i % 2 === 0 ? -1 : 1) * 5.2);
+      const ez = sz(-4.0 + i * 1.4);
+      game.spawnCreature(ek, ex, ez, 0);
+    }
+  }
+
   // 初期光線トレース・既存セーブ解錠復旧・橋＆扉反映
   recomputeLightBeams(game, ctx);
   checkRoomPuzzle(game, ctx, { silent: true, skipSave: true });
@@ -1293,16 +1380,17 @@ export function updateDungeonRoom(game, dt) {
     }
   }
 
-  // 4.7) 部屋内の落雷ギミック（雷光の神殿）
-  if (ctx.room.roomLightning && !ctx.puzzleSolved && !(ctx.room.bosses && game.state.dungeonProgress[ctx.dungeon.id].bossDefeated)) {
+  // 4.7) 部屋内の落雷ギミック（雷光の神殿＋異界ループ注入）
+  const rLightning = ctx.roomLightning || ctx.room.roomLightning;
+  if (rLightning && !ctx.puzzleSolved && !(ctx.room.bosses && game.state.dungeonProgress[ctx.dungeon.id].bossDefeated)) {
     ctx.lightningTimer -= dt;
     if (ctx.lightningTimer <= 0) {
-      ctx.lightningTimer = ctx.room.roomLightning.interval || 4.8;
+      ctx.lightningTimer = rLightning.interval || 4.8;
       const limX = GAME_CONFIG.dungeonRoomHalfW - 2.0;
       const limZ = GAME_CONFIG.dungeonRoomHalfD - 2.0;
       const lx = Math.max(-limX, Math.min(limX, game.playerPos.x + (Math.random() * 2 - 1) * 1.4));
       const lz = Math.max(-limZ, Math.min(limZ, game.playerPos.z + (Math.random() * 2 - 1) * 1.4));
-      game.spawnHazard(lx, lz, ctx.room.roomLightning.radius || 2.2, 1.05, (ctx.room.roomLightning.damage || 95) * game.currentDifficulty.enemyAtkMult, 0xfacc15);
+      game.spawnHazard(lx, lz, rLightning.radius || 2.2, 1.05, (rLightning.damage || 95) * game.currentDifficulty.enemyAtkMult, 0xfacc15);
       soundEngine.play('thunder');
     }
   }

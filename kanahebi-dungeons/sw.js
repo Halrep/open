@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanahebi-dungeons-v24';
+const CACHE_NAME = 'kanahebi-dungeons-v25';
 const ASSETS = [
   './',
   './index.html',
