@@ -252,6 +252,7 @@ function syncUI(state) {
     renderPauseModal(state);
   }
   if (state.phase === 'victory' && lastPhase !== 'victory') {
+    const isW4Win = state.lastVictoryWorld === 'world4';
     const isW3Win = state.lastVictoryWorld === 'world3';
     const isW2Win = state.lastVictoryWorld === 'world2';
     $('victory-new-record').classList.toggle('hidden', !state.isNewRecord);
@@ -262,7 +263,17 @@ function syncUI(state) {
     const w4Btn = $('btn-goto-world4');
     const loopBtn = $('btn-next-loop');
     const nextLoop = (state.loopLevel || 0) + 1;
-    if (isW3Win) {
+    if (isW4Win) {
+      if (vTitle) vTitle.textContent = '大イワガニ王をたおした！';
+      if (vSub) vSub.textContent = '潮騒の磯に穏やかな波が戻った！全ワールド制覇、しんわの王者カナヘビだ！';
+      if (w2Btn) w2Btn.classList.add('hidden');
+      if (w3Btn) w3Btn.classList.add('hidden');
+      if (w4Btn) w4Btn.classList.add('hidden');
+      if (loopBtn) {
+        loopBtn.classList.remove('hidden');
+        loopBtn.textContent = `異界ループ +${nextLoop} へ挑む！`;
+      }
+    } else if (isW3Win) {
       if (vTitle) vTitle.textContent = '大フクロウ王をたおした！';
       if (vSub) vSub.textContent = `月影の樹海に朝が来た！真夏の海辺『潮騒の磯とタイドプール（ワールド4）』への潮騒ゲートが開いた！`;
       if (w2Btn) w2Btn.classList.add('hidden');

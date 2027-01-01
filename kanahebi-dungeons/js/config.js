@@ -474,6 +474,33 @@ export const WORLD4_CRESTS = {
 
 export const ALL_CRESTS = { ...CRESTS, ...WORLD2_CRESTS, ...WORLD3_CRESTS, ...WORLD4_CRESTS };
 
+// === ワールド4 連携覚醒（シナジー紋章）===
+// ボタンは増やさず、W4紋章を集めるごとに既存技の連携パッシブが解放される。
+// 異界ループで紋章がリセットされると連携も再び封印される（再入手で再解放）。
+export const SYNERGY_CRESTS = [
+  { id: 'splashTackle', name: '水しぶきタックル', icon: '💦', crestId: 'crest_hermit',
+    desc: '舌フック命中後2.5秒以内のタックルが水しぶき衝撃波（範囲・威力UP）になる' },
+  { id: 'prismBeam', name: 'プリズム反射ビーム', icon: '🔆', crestId: 'crest_coral',
+    desc: '脱皮の抜け殻に太陽ビームを当てると360°反射ビームが周囲を焼く' },
+  { id: 'tideAfterimage', name: '潮風の残像回避', icon: '🌬️', crestId: 'crest_pearl',
+    desc: 'ひなたぼっこ中／直後のかいひが残像回避（長く速く、大波もすり抜け）になる' },
+  { id: 'tideResonance', name: '潮汐共鳴', icon: '🌊', crestId: 'crest_lighthouse',
+    desc: 'ワールド4で満ち潮は移動速度+18%、引き潮は攻撃力+25%' },
+];
+export const SYNERGY_HOOK_WINDOW = 2.5;
+export function synergyUnlocked(id, world4Crests) {
+  const def = SYNERGY_CRESTS.find((d) => d.id === id);
+  if (!def) return false;
+  return Array.isArray(world4Crests) && world4Crests.includes(def.crestId);
+}
+export function tideResonanceMults(unlocked, inWorld4, tidePhase) {
+  if (!unlocked || !inWorld4) return { speedMult: 1, attackMult: 1 };
+  return tidePhase === 'high'
+    ? { speedMult: 1.18, attackMult: 1 }
+    : { speedMult: 1, attackMult: 1.25 };
+}
+
+
 export const BIOMES = {
   meadow: {
     id: 'meadow',
@@ -2003,6 +2030,28 @@ export const CREATURE_SPECS = {
     aggroRadius: 24.0,
     damageReduction: 0.22,
     attackRange: 4.4,
+    usesTelegraph: true,
+  },
+  // === ワールド4 最終ボス ===
+  bossRockCrabKing: {
+    kind: 'bossRockCrabKing',
+    name: '大イワガニ王',
+    icon: '🦀',
+    role: 'finalBoss',
+    world: 'world4',
+    trivia: '潮騒の磯を統べる岩甲の覇王。脱皮囮→背後タックル、泡バリアとウニ弾き返し、灯台レンズ照射、潮汐の嵐と岩柱激突の4形態！連携覚醒と潮汐を味方につけろ！',
+    isPrey: false,
+    isBoss: true,
+    isFinalBoss: true,
+    maxHP: 96000,
+    attack: 410,
+    speed: 4.6,
+    xp: 12000,
+    heal: 0,
+    radius: 2.55,
+    aggroRadius: 24.0,
+    damageReduction: 0.24,
+    attackRange: 4.6,
     usesTelegraph: true,
   },
 };

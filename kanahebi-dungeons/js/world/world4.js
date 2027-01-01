@@ -16,7 +16,7 @@ import {
   buildWorldGate,
 } from '../voxels.js';
 
-// ワールド4ダンジョン: ⑬⑭はPR2、⑮⑯はPR3で開通（最終ボス祭壇はPR4まで封印）
+// ワールド4ダンジョン: ⑬⑭はPR2、⑮⑯はPR3で開通（最終ボス祭壇はPR4で専用アリーナ接続）
 export const WORLD4_DUNGEONS_READY = true;
 export const WORLD4_READY_DUNGEON_IDS = ['hermitFortress', 'coralTideCorridor', 'pearlCavern', 'lighthouseSteps'];
 
@@ -321,7 +321,7 @@ export function buildWorld4Overworld() {
     x: -18, z: 25.5, radius: 2.2, targetWorld: 'world3', label: returnGateLabel, active: true, mesh: returnGateMesh,
   };
 
-  // 11. 最終ボス祭壇（PR4で専用アリーナ接続。現状は4紋章封印の見た目のみ）
+  // 11. 最終ボス祭壇（4紋章で封印解除→専用アリーナへ）
   const bossArenaCenter = { x: 21, z: -21 };
   const bossArenaRadius = 7.8;
   const arenaRing = new THREE.Mesh(
@@ -383,8 +383,7 @@ export function buildWorld4Overworld() {
     }
     const unlocked = list.length >= WORLD4_CREST_ORDER.length;
     sealBarrierMesh.visible = !unlocked;
-    // 最終ボスアリーナはPR4で接続するため、ポータルはまだ表示しない
-    bossArenaPortalMesh.visible = false;
+    bossArenaPortalMesh.visible = unlocked;
     return unlocked;
   }
 
