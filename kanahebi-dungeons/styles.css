@@ -430,6 +430,8 @@ button {
 .buff-molt { background: #4e3b6e; color: #ede9fe; }
 .buff-moon-full { background: #44476e; color: #fef08a; }
 .buff-moon-new { background: #252333; color: #cbd5e1; }
+.buff-tide-high { background: #155e75; color: #cffafe; }
+.buff-tide-low { background: #92400e; color: #fef3c7; }
 .buff-loop { background: #4f2014; color: #fdba74; border-color: #fb923c; }
 
 .quest-strip {
@@ -1156,6 +1158,10 @@ button {
   background: linear-gradient(180deg, #52599c, #34386b);
   color: #eef2ff;
 }
+.world4-btn {
+  background: linear-gradient(180deg, #22d3ee, #0e7490);
+  color: #ecfeff;
+}
 .loop-btn {
   background: linear-gradient(180deg, #c2410c, #7c2d12);
   color: #fff7ed;
@@ -1305,6 +1311,10 @@ button:disabled {
 .world-badge.w3 {
   color: #eef2ff;
   background: #3d4278;
+}
+.world-badge.w4 {
+  color: #ecfeff;
+  background: #0e7490;
 }
 .diff-badge {
   color: var(--ink);
@@ -1580,6 +1590,7 @@ button:disabled {
 .book-world-tag.w1 { background: var(--grass-bot); color: #f0fdf4; }
 .book-world-tag.w2 { background: #a86b1a; color: #fef3c7; }
 .book-world-tag.w3 { background: #3f4580; color: #eef2ff; }
+.book-world-tag.w4 { background: #0e7490; color: #ecfeff; }
 
 .result-panel {
   max-width: 560px;

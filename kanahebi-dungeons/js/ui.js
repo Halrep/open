@@ -6,6 +6,8 @@ import {
   WORLD2_CREST_ORDER,
   WORLD3_CRESTS,
   WORLD3_CREST_ORDER,
+  WORLD4_CRESTS,
+  WORLD4_CREST_ORDER,
   SPECIAL_SKILLS,
   SPECIAL_SKILL_ORDER,
 } from './config.js';
@@ -203,6 +205,7 @@ function syncUI(state) {
     if (rec?.totalWins > 0) parts.push(`👑 W1討伐 ${rec.totalWins}回`);
     if (rec?.world2TotalWins > 0) parts.push(`🦅 W2制覇 ${rec.world2TotalWins}回`);
     if (rec?.world3TotalWins > 0) parts.push(`🦉 W3制覇 ${rec.world3TotalWins}回`);
+    if (rec?.world4TotalWins > 0) parts.push(`🦀 W4制覇 ${rec.world4TotalWins}回`);
     if (rec?.bestLoopLevel > 0) parts.push(`🔁 最高 Loop+${rec.bestLoopLevel}`);
     if (found > 0) parts.push(`📖 図鑑 ${found}/${totalSpecies}`);
     const recEl = $('title-record');
@@ -256,13 +259,15 @@ function syncUI(state) {
     const vSub = $('victory-sub');
     const w2Btn = $('btn-goto-world2');
     const w3Btn = $('btn-goto-world3');
+    const w4Btn = $('btn-goto-world4');
     const loopBtn = $('btn-next-loop');
     const nextLoop = (state.loopLevel || 0) + 1;
     if (isW3Win) {
       if (vTitle) vTitle.textContent = '大フクロウ王をたおした！';
-      if (vSub) vSub.textContent = `月影の樹海に朝が来た！『異界ループ +${nextLoop}』でさらに強い世界へ挑もう！`;
+      if (vSub) vSub.textContent = `月影の樹海に朝が来た！真夏の海辺『潮騒の磯とタイドプール（ワールド4）』への潮騒ゲートが開いた！`;
       if (w2Btn) w2Btn.classList.add('hidden');
       if (w3Btn) w3Btn.classList.add('hidden');
+      if (w4Btn) w4Btn.classList.remove('hidden');
       if (loopBtn) {
         loopBtn.classList.remove('hidden');
         loopBtn.textContent = `異界ループ +${nextLoop} へ挑む！`;
@@ -272,12 +277,14 @@ function syncUI(state) {
       if (vSub) vSub.textContent = '新たな世界『月影の樹海（ワールド3）』への月のゲートが開いた！';
       if (w2Btn) w2Btn.classList.add('hidden');
       if (w3Btn) w3Btn.classList.remove('hidden');
+      if (w4Btn) w4Btn.classList.add('hidden');
       if (loopBtn) loopBtn.classList.add('hidden');
     } else {
       if (vTitle) vTitle.textContent = '大カラス王をたおした！';
       if (vSub) vSub.textContent = '新たな世界『裏山と大渓谷（ワールド2）』へのゲートが開いた！';
       if (w2Btn) w2Btn.classList.remove('hidden');
       if (w3Btn) w3Btn.classList.add('hidden');
+      if (w4Btn) w4Btn.classList.add('hidden');
       if (loopBtn) loopBtn.classList.add('hidden');
     }
     renderStats($('victory-stats'), state, true);
@@ -307,7 +314,11 @@ function syncUI(state) {
 
   const moonBadge = $('hud-moon-badge');
   if (moonBadge) {
-    if (state.worldId === 'world3') {
+    if (state.worldId === 'world4') {
+      const isHigh = state.tidePhase === 'high';
+      moonBadge.textContent = isHigh ? '🌊 満ち潮' : '🏖️ 引き潮';
+      moonBadge.className = `buff-badge ${isHigh ? 'buff-tide-high' : 'buff-tide-low'}`;
+    } else if (state.worldId === 'world3') {
       const isNew = state.moonPhase === 'new';
       moonBadge.textContent = isNew ? '新月' : '満月';
       moonBadge.className = `buff-badge ${isNew ? 'buff-moon-new' : 'buff-moon-full'}`;
@@ -339,11 +350,12 @@ function syncUI(state) {
   // 現在ワールドの4つの紋章ミニトラッカー
   const crestEl = $('hud-crests');
   if (crestEl) {
+    const isW4 = state.worldId === 'world4';
     const isW3 = state.worldId === 'world3';
     const isW2 = state.worldId === 'world2';
-    const order = isW3 ? WORLD3_CREST_ORDER : (isW2 ? WORLD2_CREST_ORDER : CREST_ORDER);
-    const dict = isW3 ? WORLD3_CRESTS : (isW2 ? WORLD2_CRESTS : CRESTS);
-    const owned = isW3 ? (state.world3Crests || []) : (isW2 ? (state.world2Crests || []) : (state.crests || []));
+    const order = isW4 ? WORLD4_CREST_ORDER : (isW3 ? WORLD3_CREST_ORDER : (isW2 ? WORLD2_CREST_ORDER : CREST_ORDER));
+    const dict = isW4 ? WORLD4_CRESTS : (isW3 ? WORLD3_CRESTS : (isW2 ? WORLD2_CRESTS : CRESTS));
+    const owned = isW4 ? (state.world4Crests || []) : (isW3 ? (state.world3Crests || []) : (isW2 ? (state.world2Crests || []) : (state.crests || [])));
     crestEl.innerHTML = order.map((cid) => {
       const has = owned.includes(cid);
       return `<span class="crest-dot ${has ? 'got' : ''}" title="${dict[cid].name}">${has ? dict[cid].icon : '・'}</span>`;
@@ -366,7 +378,7 @@ function syncUI(state) {
   if (questProgEl) questProgEl.textContent = state.questProgress;
 
   const areaBadge = $('hud-area-badge');
-  const wPrefix = state.worldId === 'world3' ? 'W3 ' : (state.worldId === 'world2' ? 'W2 ' : '');
+  const wPrefix = state.worldId === 'world4' ? 'W4 ' : (state.worldId === 'world3' ? 'W3 ' : (state.worldId === 'world2' ? 'W2 ' : ''));
   areaBadge.textContent = `${wPrefix}${state.currentArea.name}`;
   areaBadge.style.borderBottomColor = state.currentArea.badgeColor;
 
@@ -613,6 +625,8 @@ if (bookCloseX) bookCloseX.addEventListener('click', closeEncyclopedia);
 $('btn-goto-world2').addEventListener('click', () => game.enterWorld2FromVictory());
 const gotoW3Btn = $('btn-goto-world3');
 if (gotoW3Btn) gotoW3Btn.addEventListener('click', () => game.enterWorld3FromVictory());
+const gotoW4Btn = $('btn-goto-world4');
+if (gotoW4Btn) gotoW4Btn.addEventListener('click', () => game.enterWorld4FromVictory());
 const nextLoopBtn = $('btn-next-loop');
 if (nextLoopBtn) nextLoopBtn.addEventListener('click', () => game.enterNextLoop());
 $('btn-endless').addEventListener('click', () => game.continueEndless());

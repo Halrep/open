@@ -1197,6 +1197,78 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       darkBarrierMesh.visible = false;
       root.add(darkBarrierMesh);
       break;
+    case 'beachHopper': {
+      addPart(0.30, 0.26, 0.52, 0xfda4af, 0, 0.28, 0);
+      addPart(0.22, 0.20, 0.22, 0xfb7185, 0, 0.34, -0.34);
+      for (const s of [-1, 1]) {
+        addPart(0.08, 0.08, 0.08, 0x1c1917, s * 0.09, 0.44, -0.42);
+        const leg = addPart(0.34, 0.07, 0.07, 0xe11d48, s * 0.26, 0.14, 0.14);
+        leg.rotation.z = s * -0.5;
+        animParts.push(leg);
+        addPart(0.05, 0.05, 0.30, 0xfb7185, s * 0.10, 0.52, -0.5);
+      }
+      break;
+    }
+    case 'sandCrab': {
+      addPart(0.95, 0.42, 0.72, 0xf59e0b, 0, 0.42, 0);
+      addPart(0.7, 0.2, 0.5, 0xfbbf24, 0, 0.68, 0);
+      for (const s of [-1, 1]) {
+        addPart(0.10, 0.34, 0.10, 0x92400e, s * 0.22, 0.82, -0.3);
+        addPart(0.14, 0.14, 0.14, 0x1c1917, s * 0.22, 1.02, -0.3);
+        const claw = addPart(0.42, 0.34, 0.5, 0xea580c, s * 0.68, 0.42, -0.42);
+        animParts.push(claw);
+        for (const z of [-0.18, 0.05, 0.28]) {
+          const leg = addPart(0.5, 0.07, 0.07, 0xb45309, s * 0.66, 0.2, z);
+          leg.rotation.z = s * -0.4;
+          animParts.push(leg);
+        }
+      }
+      break;
+    }
+    case 'seaUrchin': {
+      addPart(0.78, 0.62, 0.78, 0x1e1b4b, 0, 0.42, 0);
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI * 2) / 10;
+        const spike = addPart(0.09, 0.72, 0.09, 0x312e81, Math.cos(a) * 0.42, 0.62, Math.sin(a) * 0.42);
+        spike.rotation.z = Math.cos(a) * -0.65;
+        spike.rotation.x = Math.sin(a) * 0.65;
+        animParts.push(spike);
+      }
+      addPart(0.12, 0.12, 0.12, 0xf43f5e, -0.16, 0.55, -0.4, body, { emissive: 0xe11d48, emissiveIntensity: 0.9 });
+      addPart(0.12, 0.12, 0.12, 0xf43f5e, 0.16, 0.55, -0.4, body, { emissive: 0xe11d48, emissiveIntensity: 0.9 });
+      break;
+    }
+    case 'starfishHunter': {
+      addPart(0.55, 0.34, 0.55, 0xf97316, 0, 0.4, 0);
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+        const arm = addPart(0.34, 0.26, 0.85, 0xfb923c, Math.cos(a) * 0.55, 0.36, Math.sin(a) * 0.55);
+        arm.rotation.y = -a + Math.PI / 2;
+        animParts.push(arm);
+        addPart(0.16, 0.12, 0.16, 0xffedd5, Math.cos(a) * 0.92, 0.42, Math.sin(a) * 0.92);
+      }
+      addPart(0.11, 0.11, 0.11, 0x1c1917, -0.14, 0.62, -0.2);
+      addPart(0.11, 0.11, 0.11, 0x1c1917, 0.14, 0.62, -0.2);
+      break;
+    }
+    case 'hermitCrab': {
+      addPart(0.85, 0.8, 0.95, 0xfda4af, 0, 0.72, 0.28);
+      addPart(0.6, 0.55, 0.6, 0xfb7185, 0, 0.98, 0.42);
+      addPart(0.38, 0.36, 0.38, 0xe11d48, 0, 1.22, 0.5, body, { emissive: 0xbe123c, emissiveIntensity: 0.35 });
+      addPart(0.55, 0.4, 0.55, 0xea580c, 0, 0.42, -0.42);
+      for (const s of [-1, 1]) {
+        addPart(0.09, 0.36, 0.09, 0x9a3412, s * 0.16, 0.82, -0.58);
+        addPart(0.14, 0.14, 0.14, 0x1c1917, s * 0.16, 1.04, -0.58);
+        const claw = addPart(0.4, 0.36, 0.44, s < 0 ? 0xc2410c : 0xf97316, s * 0.52, 0.4, -0.6);
+        animParts.push(claw);
+        for (const z of [-0.25, 0.05]) {
+          const leg = addPart(0.44, 0.07, 0.07, 0x9a3412, s * 0.55, 0.18, z);
+          leg.rotation.z = s * -0.4;
+          animParts.push(leg);
+        }
+      }
+      break;
+    }
     case 'glowBug': {
       addPart(0.34, 0.26, 0.46, 0x365314, 0, 0.26, 0);
       addPart(0.26, 0.24, 0.28, 0xbef264, 0, 0.26, 0.34, body, { emissive: 0xa3e635, emissiveIntensity: 1.3 });
