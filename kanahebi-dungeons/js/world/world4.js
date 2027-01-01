@@ -16,8 +16,9 @@ import {
   buildWorldGate,
 } from '../voxels.js';
 
-// ワールド4のダンジョンはPR2/PR3で実装予定。入口は封印表示のみ（進行不能にならないよう入場不可）
-export const WORLD4_DUNGEONS_READY = false;
+// ワールド4ダンジョン: ⑬⑭はPR2で開通、⑮⑯はPR3まで封印表示のみ
+export const WORLD4_DUNGEONS_READY = true;
+export const WORLD4_READY_DUNGEON_IDS = ['hermitFortress', 'coralTideCorridor'];
 
 // 潮汐サイクル（引き潮12秒 → 満ち潮12秒 の24秒周期）
 export const TIDE_CYCLE = { lowSeconds: 12, highSeconds: 12 };
@@ -293,7 +294,7 @@ export function buildWorld4Overworld() {
     return { ...s, mesh, crystal: mesh.getObjectByName('shrineCrystal') };
   });
 
-  // 9. ダンジョン入口（PR2/PR3まで封印。近づくと案内メッセージのみ）
+  // 9. ダンジョン入口（⑬⑭開通・⑮⑯はPR3まで封印）
   const sealedEntranceDefs = [
     { dungeonId: 'hermitFortress', name: '⑬ 砂浜のヤドカリ砦', crestId: 'crest_hermit', color: 0xf59e0b, x: -30, z: 30, exitPos: { x: -26, z: 26 }, radius: 2.0, recLv: 50, rotY: Math.PI * 0.25 },
     { dungeonId: 'coralTideCorridor', name: '⑭ サンゴの潮だまり回廊', crestId: 'crest_coral', color: 0xfb7185, x: -30, z: -30, exitPos: { x: -26, z: -26 }, radius: 2.0, recLv: 54, rotY: -Math.PI * 0.25 },
@@ -301,13 +302,14 @@ export function buildWorld4Overworld() {
     { dungeonId: 'lighthouseSteps', name: '⑯ 古灯台の石段', crestId: 'crest_lighthouse', color: 0xef4444, x: 9, z: -31, exitPos: { x: 9, z: -26.8 }, radius: 2.0, recLv: 62, rotY: 0 },
   ];
   const sealedEntrances = sealedEntranceDefs.map((p) => {
-    const mesh = buildDungeonPortal(p.color, `${p.name}（封印中）`);
+    const ready = WORLD4_READY_DUNGEON_IDS.includes(p.dungeonId);
+    const mesh = buildDungeonPortal(p.color, ready ? p.name : `${p.name}（封印中）`);
     mesh.position.set(p.x, 0, p.z);
     mesh.rotation.y = p.rotY;
     root.add(mesh);
-    return { ...p, mesh, sealed: !WORLD4_DUNGEONS_READY };
+    return { ...p, mesh, sealed: !ready };
   });
-  const dungeonPortals = WORLD4_DUNGEONS_READY ? sealedEntrances : [];
+  const dungeonPortals = sealedEntrances.filter((p) => !p.sealed);
 
   // 10. ワールド3へ戻るゲート
   const returnGateLabel = '🌙 ワールド3『月影の樹海』へ戻る';

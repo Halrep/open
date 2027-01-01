@@ -1414,6 +1414,117 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       }
       break;
     }
+    case 'giantSandCrab': {
+      const g = new THREE.Group();
+      g.scale.setScalar(1.8);
+      body.add(g);
+      addPart(1.05, 0.46, 0.8, 0xd97706, 0, 0.44, 0, g);
+      addPart(0.8, 0.22, 0.56, 0xf59e0b, 0, 0.72, 0, g, { emissive: 0x92400e, emissiveIntensity: 0.35 });
+      for (const sd of [-1, 1]) {
+        addPart(0.11, 0.38, 0.11, 0x92400e, sd * 0.24, 0.88, -0.32, g);
+        addPart(0.16, 0.16, 0.16, 0xef4444, sd * 0.24, 1.1, -0.32, g, { emissive: 0xdc2626, emissiveIntensity: 0.9 });
+        const claw = addPart(0.52, 0.42, 0.58, 0xea580c, sd * 0.76, 0.44, -0.46, g);
+        animParts.push(claw);
+        addPart(0.3, 0.18, 0.34, 0xfef3c7, sd * 0.76, 0.68, -0.62, g);
+        for (const z of [-0.2, 0.05, 0.3]) {
+          const leg = addPart(0.58, 0.08, 0.08, 0xb45309, sd * 0.74, 0.2, z, g);
+          leg.rotation.z = sd * -0.4;
+          animParts.push(leg);
+        }
+      }
+      armorMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(1.95, 16, 12),
+        getMaterial(0xf59e0b, { opacity: 0.34, emissive: 0xd97706, emissiveIntensity: 0.95, unique: true, doubleSide: true })
+      );
+      armorMesh.position.y = 1.0;
+      armorMesh.visible = false;
+      root.add(armorMesh);
+      break;
+    }
+    case 'bossHermitFortress': {
+      const g = new THREE.Group();
+      g.scale.setScalar(2.0);
+      body.add(g);
+      // 砦のような巨大な貝殻（塔・城壁風）
+      addPart(1.0, 0.95, 1.1, 0xfda4af, 0, 0.82, 0.3, g);
+      addPart(0.72, 0.66, 0.72, 0xfb7185, 0, 1.14, 0.46, g);
+      addPart(0.44, 0.44, 0.44, 0xe11d48, 0, 1.46, 0.56, g, { emissive: 0xbe123c, emissiveIntensity: 0.4 });
+      addPart(0.3, 0.62, 0.3, 0xfff1f2, -0.42, 1.55, 0.18, g);
+      addPart(0.3, 0.62, 0.3, 0xfff1f2, 0.42, 1.55, 0.18, g);
+      addPart(0.62, 0.16, 0.16, 0xf43f5e, 0, 1.9, 0.18, g, { emissive: 0xe11d48, emissiveIntensity: 0.7 });
+      addPart(0.6, 0.44, 0.6, 0xea580c, 0, 0.46, -0.46, g);
+      for (const sd of [-1, 1]) {
+        addPart(0.1, 0.42, 0.1, 0x9a3412, sd * 0.18, 0.92, -0.62, g);
+        addPart(0.17, 0.17, 0.17, 0xfde047, sd * 0.18, 1.18, -0.62, g, { emissive: 0xeab308, emissiveIntensity: 1.1 });
+        const claw = addPart(0.5, 0.44, 0.52, sd < 0 ? 0xc2410c : 0xf97316, sd * 0.6, 0.44, -0.66, g);
+        animParts.push(claw);
+        for (const z of [-0.28, 0.04]) {
+          const leg = addPart(0.52, 0.08, 0.08, 0x9a3412, sd * 0.62, 0.2, z, g);
+          leg.rotation.z = sd * -0.4;
+          animParts.push(leg);
+        }
+      }
+      armorMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.55, 18, 12),
+        getMaterial(0xfb7185, { opacity: 0.34, emissive: 0xe11d48, emissiveIntensity: 1.0, unique: true, doubleSide: true })
+      );
+      armorMesh.position.y = 1.5;
+      armorMesh.visible = false;
+      root.add(armorMesh);
+      break;
+    }
+    case 'giantMoray': {
+      const g = new THREE.Group();
+      g.scale.setScalar(1.7);
+      body.add(g);
+      addPart(0.52, 0.52, 1.5, 0x0f766e, 0, 0.5, 0.25, g, { emissive: 0x115e59, emissiveIntensity: 0.35 });
+      addPart(0.46, 0.46, 0.62, 0x14b8a6, 0, 0.56, -0.72, g);
+      addPart(0.4, 0.18, 0.5, 0x99f6e4, 0, 0.34, -0.78, g);
+      for (const sd of [-1, 1]) {
+        addPart(0.13, 0.13, 0.1, 0xfde047, sd * 0.16, 0.72, -0.98, g, { emissive: 0xeab308, emissiveIntensity: 1.2 });
+        const fin = addPart(0.4, 0.08, 0.62, 0x2dd4bf, sd * 0.42, 0.5, 0.1, g, { opacity: 0.85, emissive: 0x0d9488, emissiveIntensity: 0.5 });
+        animParts.push(fin);
+      }
+      for (let i = 0; i < 4; i++) {
+        addPart(0.54, 0.14, 0.16, 0xf0fdfa, 0, 0.72, -0.3 + i * 0.42, g);
+      }
+      // 巣穴の盛り土（潜伏中のみ表示）
+      moundMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 1.9, 0.55, 14),
+        getMaterial(0x155e75, { emissive: 0x0e7490, emissiveIntensity: 0.4, unique: true })
+      );
+      moundMesh.position.y = 0.24;
+      moundMesh.visible = false;
+      root.add(moundMesh);
+      break;
+    }
+    case 'bossOctopusMonk': {
+      const g = new THREE.Group();
+      g.scale.setScalar(2.0);
+      body.add(g);
+      addPart(0.95, 1.05, 0.95, 0xbe123c, 0, 1.05, 0, g, { emissive: 0x881337, emissiveIntensity: 0.4 });
+      addPart(0.72, 0.5, 0.72, 0xe11d48, 0, 1.72, 0, g);
+      addPart(0.5, 0.2, 0.5, 0xfda4af, 0, 2.02, 0, g, { emissive: 0xfb7185, emissiveIntensity: 0.55 });
+      for (const sd of [-1, 1]) {
+        addPart(0.18, 0.18, 0.1, 0xfef08a, sd * 0.24, 1.3, -0.48, g, { emissive: 0xfacc15, emissiveIntensity: 1.2 });
+        addPart(0.34, 0.12, 0.12, 0x881337, sd * 0.24, 1.56, -0.48, g);
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI * 2) / 8;
+        const tent = addPart(0.3, 0.34, 1.05, i % 2 ? 0xe11d48 : 0xfb7185, Math.cos(a) * 0.78, 0.34, Math.sin(a) * 0.78, g);
+        tent.rotation.y = -a + Math.PI / 2;
+        animParts.push(tent);
+        addPart(0.18, 0.14, 0.18, 0xfff1f2, Math.cos(a) * 1.28, 0.3, Math.sin(a) * 1.28, g);
+      }
+      darkBarrierMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(2.7, 18, 12),
+        getMaterial(0x312e81, { opacity: 0.4, emissive: 0x1e1b4b, emissiveIntensity: 1.1, unique: true, doubleSide: true })
+      );
+      darkBarrierMesh.position.y = 1.7;
+      darkBarrierMesh.visible = false;
+      root.add(darkBarrierMesh);
+      break;
+    }
     case 'bossOwlKing': {
       const g = new THREE.Group();
       g.scale.setScalar(2.35);

@@ -342,6 +342,10 @@ export class KanahebiGame {
     return worldId === 'world2' ? 'world2Field' : 'field';
   }
 
+  dungeonBgmFor() {
+    return this.dungeonCtx?.dungeon?.world === 'world4' ? 'world4Dungeon' : 'dungeon';
+  }
+
   isNewMoon() {
     return this.currentWorldId === 'world3' && this.state?.moonPhase === 'new';
   }
@@ -482,7 +486,7 @@ export class KanahebiGame {
       sunSlabs: ow.sunSlabs.map((s) => ({ x: s.x / half, z: s.z / half })),
       hidingSpots: ow.hidingSpots.map((h) => ({ x: h.x / half, z: h.z / half, type: h.type })),
       shrines: ow.saveShrines.map((s) => ({ x: s.x / half, z: s.z / half })),
-      portals: [...ow.dungeonPortals, ...(ow.sealedEntrances || [])].map((p) => ({
+      portals: [...ow.dungeonPortals, ...(ow.sealedEntrances || []).filter((p) => p.sealed)].map((p) => ({
         x: p.x / half,
         z: p.z / half,
         color: `#${p.color.toString(16).padStart(6, '0')}`,
@@ -1547,7 +1551,7 @@ export class KanahebiGame {
     this.updateCameraImmediate();
 
     const hasBoss = this.creatures.some((c) => c.spec.isBoss);
-    soundEngine.setBgmMode(hasBoss ? 'boss' : 'dungeon');
+    soundEngine.setBgmMode(hasBoss ? 'boss' : this.dungeonBgmFor());
     if (ctx.room.banner) {
       this.callbacks.onBanner(ctx.room.banner);
     }
@@ -2104,18 +2108,19 @@ export class KanahebiGame {
       airborne: kind === 'bossGreatSpider' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossMoonSpider' || (kind === 'bossTwinCrow' && opts.twinRole === 'hover'),
       highAltitude: kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossMoonSpider',
       requiresLv3Hook: kind === 'bossMoonSpider',
-      burrowed: false,
+      burrowed: kind === 'giantMoray',
       armorActive: kind === 'antCaptain' || kind === 'giantMantis' || kind === 'giantRiverCrab'
         || kind === 'bossQueenAnt' || kind === 'bossCrowKing' || kind === 'bossHornetQueen' || kind === 'bossKiteKing'
-        || kind === 'sporeToad' || kind === 'bossVenomToad',
-      requiresLv2Tackle: kind === 'giantRiverCrab' || kind === 'bossHornetQueen' || kind === 'bossKiteKing',
-      requiresLv3Tackle: kind === 'bossVenomToad',
-      requiresLv2Beam: kind === 'bossGoldenSnake',
-      darkBarrier: kind === 'bossGoldenSnake' || kind === 'bossMoonSpider',
+        || kind === 'sporeToad' || kind === 'bossVenomToad'
+        || kind === 'giantSandCrab' || kind === 'bossHermitFortress',
+      requiresLv2Tackle: kind === 'giantRiverCrab' || kind === 'bossHornetQueen' || kind === 'bossKiteKing' || kind === 'giantSandCrab',
+      requiresLv3Tackle: kind === 'bossVenomToad' || kind === 'bossHermitFortress',
+      requiresLv2Beam: kind === 'bossGoldenSnake' || kind === 'bossOctopusMonk',
+      darkBarrier: kind === 'bossGoldenSnake' || kind === 'bossMoonSpider' || kind === 'bossOctopusMonk',
       shadowVeil: kind === 'bossGreatMoth' || kind === 'bossShadowOwl' || kind === 'bossOwlKing',
       moonInvuln: false,
       diveState: null,
-      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || kind === 'bossMoonSpider' || kind === 'bossShadowOwl' || kind === 'bossOwlKing' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
+      gimmickShield: kind === 'bossBlueSnake' || kind === 'bossGiantToad' || kind === 'bossEagleGeneral' || kind === 'bossGreatMoth' || kind === 'bossMoonSpider' || kind === 'bossShadowOwl' || kind === 'bossOwlKing' || kind === 'giantMoray' || (kind === 'bossTwinCrow' && opts.twinRole !== 'hover'),
       darkBarrierTimer: 0,
       novaCd: 11.0,
       twinRole: opts.twinRole || 'swoop',
@@ -2137,6 +2142,11 @@ export class KanahebiGame {
     };
     if (entity.isOverworldRematch && rig.bossAuraMesh) {
       rig.bossAuraMesh.visible = true;
+    }
+    if (kind === 'giantMoray') {
+      // 巣穴に潜んだ状態で開始（フック/抜け殻で引きずり出す）
+      rig.body.visible = false;
+      if (rig.moundMesh) rig.moundMesh.visible = true;
     }
     this.creatures.push(entity);
     return entity;
@@ -3588,6 +3598,7 @@ export class KanahebiGame {
         if (c.spec.kind === 'bossBlueSnake') msg = '🛡 無効！太陽ビームで溶かせ！';
         else if (c.spec.kind === 'bossTwinCrow') msg = '🛡 影リンク無効！フックか脱皮！';
         else if (c.spec.kind === 'bossGiantToad' || c.spec.kind === 'bossEagleGeneral') msg = '🛡 無効！真・舌フック(Lv.2)！';
+        else if (c.spec.kind === 'giantMoray') msg = '🛡 巣穴に潜んで無効！舌フックか抜け殻！';
         this.emitFloatingText(msg, c.x, 3.4, c.z, '#cbd5e1', false);
         return { hit: false, crit: false, backstab: false, defeated: false };
       }
@@ -3893,7 +3904,7 @@ export class KanahebiGame {
             });
           }
           this.saveAuto();
-          soundEngine.setBgmMode('dungeon');
+          soundEngine.setBgmMode(this.dungeonBgmFor());
         } else {
           prog.bossDefeated = true;
           this.timers.bossSlowMo = 1.05;
@@ -3946,7 +3957,7 @@ export class KanahebiGame {
             this.extensions.dungeonEngine.onBossDefeated(this);
           }
           this.saveAuto();
-          soundEngine.setBgmMode('dungeon');
+          soundEngine.setBgmMode(this.dungeonBgmFor());
         }
       }
     } else if (this.mapMode === 'overworld' && c.spec.isBoss && !c.spec.isFinalBoss) {
@@ -4512,7 +4523,7 @@ export class KanahebiGame {
     if (this.currentWorldId === 'world4') {
       const w4Count = this.state.world4Crests.length;
       if (w4Count < WORLD4_CREST_ORDER.length) {
-        this.state.questText = '潮騒の磯を探検しよう！ダンジョンは潮の封印中…';
+        this.state.questText = '潮騒の磯のダンジョンで紋章を集めよう！（⑮⑯は潮の封印中）';
         this.state.questProgress = `W4紋章: ${w4Count} / 4 ・ ${this.state.tidePhase === 'high' ? '満ち潮' : '引き潮'}`;
       } else if (!this.state.world4FinalBossDefeated) {
         this.state.questText = '北東『古灯台の断崖』で大イワガニ王をたおせ！';

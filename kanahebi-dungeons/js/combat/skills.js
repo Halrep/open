@@ -179,9 +179,9 @@ function activateTongueHook(game, spec, cf, lv = 1) {
       evalCandidate('post', gp, gp.x, gp.z, -4, true);
     }
   }
-  // 3) 近くの生き物
+  // 3) 近くの生き物（大ウツボは巣穴に潜んでいてもフックで引きずり出せる）
   for (const c of game.creatures) {
-    if (!c.airborne && !c.burrowed) evalCandidate('creature', c, c.x, c.z, 0, false);
+    if (!c.airborne && (!c.burrowed || c.spec.kind === 'giantMoray')) evalCandidate('creature', c, c.x, c.z, c.spec.kind === 'giantMoray' ? -8 : 0, c.spec.kind === 'giantMoray');
   }
 
   setSkillCd(game, 'tongueHook', spec.cooldown * cf);
@@ -280,6 +280,19 @@ function activateTongueHook(game, spec, cf, lv = 1) {
   if (bestTarget.kind === 'creature') {
     const c = bestTarget.obj;
     if (game.state.isMoltStealth) game.endMoltStealth();
+    if (c.spec.kind === 'giantMoray' && c.burrowed) {
+      // 巣穴から引きずり出してブレイク！
+      c.burrowed = false;
+      c.gimmickShield = false;
+      c.bossTimer = 0;
+      if (c.rig.moundMesh) c.rig.moundMesh.visible = false;
+      c.rig.body.visible = true;
+      applyBreak(game, c, lv >= 3 ? 3.2 : 2.8, { brokeGimmick: true, forceExtend: true });
+      soundEngine.play('shatter');
+      game.spawnSlashEffect(4.4, 0x2dd4bf, c.x, c.z);
+      game.emitFloatingText('👅 巣穴から引きずり出してブレイク！', c.x, 3.0, c.z, '#5eead4', true);
+      game.callbacks.onBanner('💥 大ウツボを引きずり出した！今だ総攻撃！');
+    }
     if (c.spec.isPrey) {
       const pull = game.resolveMovement(game.playerPos.x, game.playerPos.z, Math.sin(-game.playerFacing) * 1.3, -Math.cos(game.playerFacing) * 1.3, c.spec.radius);
       c.x = pull.x;
