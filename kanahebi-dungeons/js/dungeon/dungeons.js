@@ -1,11 +1,12 @@
-// 全12ダンジョン × 6部屋のデータ統合モジュール（W1 + W2 + W3）
+// 全14ダンジョン × 6部屋のデータ統合モジュール（W1 + W2 + W3 + W4⑬⑭）
 // すべてのダンジョンは最初から自由に入場可能（必要なスペシャル技がなければヒントを表示）
 import { WORLD2_DUNGEONS, WORLD2_DUNGEON_ORDER } from './world2Dungeons.js';
 import { WORLD3_DUNGEONS, WORLD3_DUNGEON_ORDER } from './world3Dungeons.js';
+import { WORLD4_DUNGEONS, WORLD4_DUNGEON_ORDER } from './world4Dungeons.js';
 
 export const WORLD1_DUNGEON_ORDER = ['antLabyrinth', 'rottingCavern', 'lavaCavern', 'crowTower'];
-export { WORLD2_DUNGEON_ORDER, WORLD3_DUNGEON_ORDER };
-export const DUNGEON_ORDER = [...WORLD1_DUNGEON_ORDER, ...WORLD2_DUNGEON_ORDER, ...WORLD3_DUNGEON_ORDER];
+export { WORLD2_DUNGEON_ORDER, WORLD3_DUNGEON_ORDER, WORLD4_DUNGEON_ORDER };
+export const DUNGEON_ORDER = [...WORLD1_DUNGEON_ORDER, ...WORLD2_DUNGEON_ORDER, ...WORLD3_DUNGEON_ORDER, ...WORLD4_DUNGEON_ORDER];
 
 export const WORLD1_DUNGEONS = {
   // ============================================================
@@ -517,4 +518,5 @@ export const DUNGEONS = {
   ...WORLD1_DUNGEONS,
   ...WORLD2_DUNGEONS,
   ...WORLD3_DUNGEONS,
+  ...WORLD4_DUNGEONS,
 };

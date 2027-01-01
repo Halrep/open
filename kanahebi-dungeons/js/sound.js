@@ -78,12 +78,26 @@ const WORLD4_FIELD_BASS = [
   98.0, 0, 146.83, 0, 130.81, 0, 196.0, 0,
 ];
 
+// ワールド4ダンジョン: 潮騒マリンバ（地上より少し落ち着いた短調寄り）
+const WORLD4_DUNGEON_MELODY = [
+  523.25, 0, 659.25, 587.33, 523.25, 0, 440.0, 0,
+  493.88, 0, 587.33, 659.25, 783.99, 0, 659.25, 0,
+  523.25, 0, 659.25, 587.33, 493.88, 0, 440.0, 493.88,
+  523.25, 0, 0, 392.0, 440.0, 0, 0, 0,
+];
+const WORLD4_DUNGEON_BASS = [
+  110.0, 0, 164.81, 0, 130.81, 0, 196.0, 0,
+  98.0, 0, 146.83, 0, 110.0, 0, 164.81, 0,
+  110.0, 0, 164.81, 0, 98.0, 0, 146.83, 0,
+  130.81, 0, 98.0, 0, 110.0, 0, 164.81, 0,
+];
+
 class SoundEffectEngine {
   constructor() {
     this.ctx = null;
     this.enabled = true;
     this.bgmEnabled = true;
-    this.bgmMode = 'none'; // 'none' | 'field' | 'world2Field' | 'world3Field' | 'world4Field' | 'dungeon' | 'boss'
+    this.bgmMode = 'none'; // 'none' | 'field' | 'world2Field' | 'world3Field' | 'world4Field' | 'world4Dungeon' | 'dungeon' | 'boss'
     this.bgmTimer = null;
     this.bgmStep = 0;
   }
@@ -133,7 +147,7 @@ class SoundEffectEngine {
     if (this.bgmTimer || this.bgmMode === 'none') return;
     const stepMs = this.bgmMode === 'boss'
       ? 145
-      : (this.bgmMode === 'world2Field' ? 172 : (this.bgmMode === 'world3Field' ? 205 : (this.bgmMode === 'world4Field' ? 158 : (this.bgmMode === 'dungeon' ? 185 : 195))));
+      : (this.bgmMode === 'world2Field' ? 172 : (this.bgmMode === 'world3Field' ? 205 : (this.bgmMode === 'world4Field' ? 158 : (this.bgmMode === 'world4Dungeon' ? 175 : (this.bgmMode === 'dungeon' ? 185 : 195)))));
     this.bgmStep = 0;
     this.bgmTimer = setInterval(() => {
       if (!this.enabled || !this.bgmEnabled || this.bgmMode === 'none') return;
@@ -141,22 +155,26 @@ class SoundEffectEngine {
       const mode = this.bgmMode;
       const melody = mode === 'boss'
         ? BOSS_MELODY
-        : (mode === 'dungeon'
+        : (mode === 'world4Dungeon'
+          ? WORLD4_DUNGEON_MELODY
+          : (mode === 'dungeon'
           ? DUNGEON_MELODY
           : (mode === 'world4Field'
             ? WORLD4_FIELD_MELODY
             : (mode === 'world3Field'
               ? WORLD3_FIELD_MELODY
-              : (mode === 'world2Field' ? WORLD2_FIELD_MELODY : FIELD_MELODY))));
+              : (mode === 'world2Field' ? WORLD2_FIELD_MELODY : FIELD_MELODY)))));
       const bass = mode === 'boss'
         ? BOSS_BASS
-        : (mode === 'dungeon'
+        : (mode === 'world4Dungeon'
+          ? WORLD4_DUNGEON_BASS
+          : (mode === 'dungeon'
           ? DUNGEON_BASS
           : (mode === 'world4Field'
             ? WORLD4_FIELD_BASS
             : (mode === 'world3Field'
               ? WORLD3_FIELD_BASS
-              : (mode === 'world2Field' ? WORLD2_FIELD_BASS : FIELD_BASS))));
+              : (mode === 'world2Field' ? WORLD2_FIELD_BASS : FIELD_BASS)))));
       const idx = this.bgmStep % melody.length;
       const mFreq = melody[idx];
       const bFreq = bass[idx];

@@ -112,6 +112,8 @@ export function buildRoom(game, dungeonId, roomIndex) {
     lightBarriers: [],
     windZones: [],
     rotatingLasers: [],
+    quicksandZones: [],
+    tideGates: [],
     beamMeshes: [],
     skillAltar: null,
     exitPortal: null,
@@ -512,6 +514,19 @@ export function buildRoom(game, dungeonId, roomIndex) {
     const built = buildMirror();
     built.root.position.set(mrx, 0, mrz);
     built.stand.rotation.y = mirrorRotationY(mr.dir);
+    if (mr.shell) {
+      // 鏡貝リフレクター: 鏡の両脇に貝殻の装飾
+      for (const sideSign of [-1, 1]) {
+        const shellHalf = makeBox(0.55, 1.15, 0.28, 0xfda4af, { emissive: 0xbe123c, emissiveIntensity: 0.3 });
+        shellHalf.position.set(mrx + sideSign * 0.72, 0.85, mrz);
+        shellHalf.rotation.z = sideSign * -0.28;
+        root.add(shellHalf);
+        const shellTip = makeBox(0.34, 0.5, 0.24, 0xfff1f2);
+        shellTip.position.set(mrx + sideSign * 0.92, 1.55, mrz);
+        shellTip.rotation.z = sideSign * -0.5;
+        root.add(shellTip);
+      }
+    }
     root.add(built.root);
     ctx.obstacles.push({ x: mrx, z: mrz, radius: 0.75 });
     ctx.mirrors.push({ ...mr, x: mrx, z: mrz, ...built });
@@ -613,6 +628,64 @@ export function buildRoom(game, dungeonId, roomIndex) {
     ctx.obstacles.push({ x: rlx, z: rlz, radius: 0.65 });
     ctx.rotatingLasers.push({ ...rl, x: rlx, z: rlz, length: rlen, angle: rl.startAngle || 0, ...built });
   }
+
+  // 流砂ゾーン（W4: 足を取られて遅くなる。ダメージなし・脱出可能）
+  for (const qs of room.quicksandZones || []) {
+    const qsx = sx(qs.x);
+    const qsz = sz(qs.z);
+    const qsr = qs.radius * S;
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(qsr, qsr * 0.92, 0.16, 24),
+      getMaterial(0xd97706, { emissive: 0x92400e, emissiveIntensity: 0.35, unique: true })
+    );
+    disc.position.set(qsx, 0.02, qsz);
+    disc.receiveShadow = true;
+    root.add(disc);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(qsr * (0.35 + i * 0.24), 0.07, 6, 28),
+        getMaterial(0xfbbf24, { emissive: 0xb45309, emissiveIntensity: 0.55, unique: true })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(qsx, 0.12, qsz);
+      root.add(ring);
+    }
+    ctx.quicksandZones.push({ ...qs, x: qsx, z: qsz, radius: qsr, mesh: disc });
+  }
+
+  // 潮汐水門（W4: opensAt の潮の間だけ開く。周期12秒で必ず開くため進行不能にならない）
+  for (const tg of room.tideGates || []) {
+    const tgx = sx(tg.x);
+    const tgz = sz(tg.z);
+    const tgw = tg.w >= 20 ? hw * 2 : tg.w * S;
+    const tgd = tg.d * S;
+    const gateMesh = makeBox(tgw, 2.1, tgd, 0x06b6d4, {
+      emissive: 0x0891b2, emissiveIntensity: 0.85, opacity: 0.62, unique: true,
+    });
+    gateMesh.position.set(tgx, 1.05, tgz);
+    root.add(gateMesh);
+    for (const sideSign of [-1, 1]) {
+      const post = makeBox(0.55, 2.6, 0.55, 0x9f1239);
+      post.position.set(tgx + sideSign * (tgw * 0.5 - 0.3), 1.3, tgz);
+      root.add(post);
+      const orb = makeBox(0.42, 0.42, 0.42, tg.opensAt === 'high' ? 0x38bdf8 : 0xfde68a, {
+        emissive: tg.opensAt === 'high' ? 0x0284c7 : 0xd97706, emissiveIntensity: 1.1, unique: true,
+      });
+      orb.position.set(tgx + sideSign * (tgw * 0.5 - 0.3), 2.85, tgz);
+      root.add(orb);
+    }
+    const aabb = {
+      kind: 'tideGate',
+      minX: tgx - tgw * 0.5,
+      maxX: tgx + tgw * 0.5,
+      minZ: tgz - tgd * 0.5,
+      maxZ: tgz + tgd * 0.5,
+      active: true,
+    };
+    ctx.aabbObstacles.push(aabb);
+    ctx.tideGates.push({ ...tg, x: tgx, z: tgz, w: tgw, d: tgd, mesh: gateMesh, aabb, open: false });
+  }
+  updateTideGates(game, ctx);
 
   // スペシャル技の祭壇（Lv.1習得 / Lv.2真覚醒）
   if (room.skillAltar) {
@@ -793,7 +866,28 @@ function isDoorLocked(game, ctx, def) {
   if (def.lockedBy === 'boss') return !prog.bossDefeated && game.creatures.some((c) => c.spec.isBoss);
   if (def.lockedBy === 'fullMoon') return game.state?.moonPhase === 'new';
   if (def.lockedBy === 'newMoon') return game.state?.moonPhase !== 'new';
+  if (def.lockedBy === 'lowTide') return game.state?.tidePhase !== 'low';
+  if (def.lockedBy === 'highTide') return game.state?.tidePhase !== 'high';
   return false;
+}
+
+function updateTideGates(game, ctx) {
+  const tide = game.state?.tidePhase || 'low';
+  for (const tg of ctx.tideGates || []) {
+    const open = tide === tg.opensAt;
+    tg.open = open;
+    tg.aabb.active = !open;
+    if (tg.mesh) {
+      tg.mesh.visible = !open;
+    }
+    // 閉じる瞬間に水門の中にいたら近い側へ押し出す（挟まれ防止）
+    if (!open && game.playerPos
+      && game.playerPos.x > tg.aabb.minX && game.playerPos.x < tg.aabb.maxX
+      && game.playerPos.z > tg.aabb.minZ - 0.65 && game.playerPos.z < tg.aabb.maxZ + 0.65) {
+      const midZ = (tg.aabb.minZ + tg.aabb.maxZ) * 0.5;
+      game.playerPos.z = game.playerPos.z >= midZ ? tg.aabb.maxZ + 0.75 : tg.aabb.minZ - 0.75;
+    }
+  }
 }
 
 function updateDoorVisuals(game, ctx) {
@@ -801,7 +895,10 @@ function updateDoorVisuals(game, ctx) {
     const locked = isDoorLocked(game, ctx, door);
     door.locked = locked;
     door.gate.visible = locked;
-    if (door.lockedBy === 'fullMoon' || door.lockedBy === 'newMoon') {
+    if (door.lockedBy === 'lowTide' || door.lockedBy === 'highTide') {
+      door.gateMat.color.setHex(locked ? 0x0891b2 : 0x67e8f9);
+      door.gateMat.emissive.setHex(locked ? 0x155e75 : 0x22d3ee);
+    } else if (door.lockedBy === 'fullMoon' || door.lockedBy === 'newMoon') {
       door.gateMat.color.setHex(locked ? 0x6366f1 : 0xe0e7ff);
       door.gateMat.emissive.setHex(locked ? 0x3730a3 : 0xa5b4fc);
     } else {
@@ -1395,6 +1492,55 @@ export function updateDungeonRoom(game, dt) {
     }
   }
 
+  // 4.8) 潮汐水門の開閉（潮の満ち引きに連動・12秒周期で必ず開く）
+  if (ctx.tideGates.length > 0) {
+    updateTideGates(game, ctx);
+    for (const tg of ctx.tideGates) {
+      if (!tg.open && ctx.hintCd <= 0
+        && Math.abs(game.playerPos.x - tg.x) < tg.w * 0.5
+        && Math.abs(game.playerPos.z - tg.z) < 2.0) {
+        ctx.hintCd = 3.0;
+        soundEngine.play('splash');
+        game.callbacks.onBanner(tg.opensAt === 'high'
+          ? '🌊 潮汐水門は閉じている…『満ち潮』になると開くぞ！'
+          : '🏖️ 潮汐水門は閉じている…『引き潮』になると開くぞ！');
+      }
+    }
+  }
+
+  // 4.9) 流砂ゾーン（足を取られて遅くなる。かいひ・タックル・フックで脱出可能）
+  for (const qs of ctx.quicksandZones) {
+    const dx = game.playerPos.x - qs.x;
+    const dz = game.playerPos.z - qs.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < qs.radius && !game.grappleState && game.timers.tackleActive <= 0) {
+      const inputLen = Math.hypot(game.moveInput.x, game.moveInput.z);
+      let dragX = 0;
+      let dragZ = 0;
+      if (inputLen > 0.15) {
+        // 移動入力と逆向きに引いて実質速度を落とす
+        dragX = -(game.moveInput.x / inputLen) * 2.6 * dt;
+        dragZ = -(game.moveInput.z / inputLen) * 2.6 * dt;
+      } else if (dist > 0.4) {
+        // 立ち止まると中心へじわじわ沈む
+        dragX = -(dx / dist) * 0.85 * dt;
+        dragZ = -(dz / dist) * 0.85 * dt;
+      }
+      if (dragX !== 0 || dragZ !== 0) {
+        const moved = game.resolveMovement(game.playerPos.x, game.playerPos.z, dragX, dragZ, 0.65);
+        game.playerPos.x = moved.x;
+        game.playerPos.z = moved.z;
+      }
+      if (Math.random() < 0.3) {
+        game.spawnVoxelBurst(game.playerPos.x, game.playerPos.z, 0xfbbf24, 1);
+      }
+      if (ctx.hintCd <= 0) {
+        ctx.hintCd = 3.2;
+        game.callbacks.onBanner('🏜️ 流砂だ！足を取られる…かいひやタックルで抜け出せ！');
+      }
+    }
+  }
+
   // 5) 見張りカメラ（隠れ場所＆脱皮ステルスで無効）
   for (const w of ctx.watchers) {
     w.currentYaw = w.baseYaw + Math.sin(game.animClock * w.sweepSpeed) * w.sweepAmp;
@@ -1498,7 +1644,9 @@ export function updateDungeonRoom(game, dt) {
             soundEngine.play('switchFail');
             const msg = door.lockedBy === 'midboss'
               ? '🔒 中ボスをたおすと開くぞ！'
-              : (door.lockedBy === 'boss' ? '🔒 ボスをたおそう！' : '🔒 この部屋の謎を解くと開くぞ！');
+              : (door.lockedBy === 'boss' ? '🔒 ボスをたおそう！'
+                : (door.lockedBy === 'lowTide' ? '🏖️ 引き潮になると開く扉だ！'
+                  : (door.lockedBy === 'highTide' ? '🌊 満ち潮になると開く扉だ！' : '🔒 この部屋の謎を解くと開くぞ！')));
             game.callbacks.onBanner(msg);
           }
         } else {
