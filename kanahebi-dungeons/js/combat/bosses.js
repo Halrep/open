@@ -217,6 +217,9 @@ export function updateBossAI(game, c, dt) {
     case 'bossMantisShrimp':
       updateMantisShrimp(game, c, tx, tz, dist, nx, nz, dt, spdMult);
       break;
+    case 'bossRockCrabKing':
+      updateRockCrabKing(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
     default:
       break;
   }
@@ -2026,4 +2029,189 @@ function updateOwlKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     }
   }
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (c.bossPhase >= 4 ? 1.2 : 1.0), dt);
+}
+
+// ============================================================
+// ワールド4 最終ボス：大イワガニ王（全4段階・ゼロゴリ押しギミック戦）
+//   第1形態(100-75%): 岩甲の王（🌑脱皮囮にハサミを刺させ背後タックル / 💥極タックル）
+//   第2形態(75-50%):  泡バリア（☀️真ビームで割る / ウニ弾をかいひ・しっぽで弾き返す）
+//   第3形態(50-25%):  灯台レンズ（アリーナの鏡貝レンズへ☀️ビーム照射で眩惑ブレイク）
+//   第4形態(25-0%):   潮汐の嵐（潮汐加速＋大波動＋突進を岩柱へ誘導激突）
+// ============================================================
+function updateRockCrabKing(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  if (checkWorldBossReset(game, c, dt)) return;
+  const ratio = c.hp / Math.max(1, c.maxHP);
+  const bc = getBossArenaCenter(game);
+  const elderTrees = getBossElderTrees(game);
+  const decoy = game.activeDecoy || game.moltHusk;
+
+  const setStage = (stage) => {
+    c.bossPhase = stage;
+    c.bossTimer = 0;
+    c.diveState = null;
+    c.armorActive = stage === 1 || stage === 4;
+    c.requiresLv3Tackle = c.armorActive;
+    c.darkBarrier = stage === 2;
+    c.requiresLv2Beam = stage === 2;
+    c.gimmickShield = stage === 3;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.cameraShake = 0.6;
+    game.spawnSlashEffect(8.5, 0x22d3ee, c.x, c.z);
+  };
+  if (ratio <= 0.25 && c.bossPhase < 4) {
+    setStage(4);
+    c.novaCd = 6.0;
+    game.callbacks.onBanner('🌊 最終形態・潮汐の嵐！潮の満ち引きが速まる！突進を岩柱へ誘導して激突させろ！');
+    game.emitFloatingText('🌊 第4形態：潮汐の嵐！', c.x, 4.8, c.z, '#a5f3fc', true);
+  } else if (ratio <= 0.50 && c.bossPhase < 3) {
+    setStage(3);
+    game.callbacks.onBanner('🗼 第3形態・灯台レンズ！アリーナの鏡貝レンズへ『☀️太陽ビーム』を照射して眩惑させろ！');
+    game.emitFloatingText('🗼 第3形態：灯台レンズ！', c.x, 4.8, c.z, '#fef08a', true);
+  } else if (ratio <= 0.75 && c.bossPhase < 2) {
+    setStage(2);
+    c.urchinCd = 2.5;
+    game.callbacks.onBanner('🫧 第2形態・泡バリア！『☀️真・太陽ビーム(Lv.2)』で割るか、ウニ弾を弾き返せ！');
+    game.emitFloatingText('🫧 第2形態：泡バリア！', c.x, 4.8, c.z, '#a5f3fc', true);
+  }
+
+  // 守りの再生（ブレイク後の猶予つき）
+  c.bossTimer += dt;
+  const guardDown = !c.armorActive && !c.darkBarrier && !c.gimmickShield;
+  if (guardDown && c.bossTimer >= 6.2) {
+    c.bossTimer = 0;
+    if (c.bossPhase === 1 || c.bossPhase === 4) {
+      c.armorActive = true; c.requiresLv3Tackle = true;
+      game.emitFloatingText('🛡 岩甲再生！囮か岩柱か極タックル！', c.x, 4.4, c.z, '#fbbf24', true);
+    } else if (c.bossPhase === 2) {
+      c.darkBarrier = true; c.requiresLv2Beam = true;
+      game.emitFloatingText('🫧 泡バリア再生！真ビームかウニ弾き返し！', c.x, 4.4, c.z, '#a5f3fc', true);
+    } else if (c.bossPhase === 3) {
+      c.gimmickShield = true;
+      game.emitFloatingText('🗼 眩惑から回復！レンズへもう一度ビーム！', c.x, 4.4, c.z, '#fef08a', true);
+    }
+  }
+  c.rig.setAlertState(c.armorActive || c.darkBarrier || c.gimmickShield ? 'barrier' : null);
+
+  // 第1形態：脱皮囮にハサミが刺さる
+  if (c.bossPhase === 1 && c.armorActive && decoy
+      && Math.hypot(c.x - decoy.x, c.z - decoy.z) <= 6.0) {
+    c.armorActive = false;
+    c.bossTimer = 0;
+    setBossBreak(game, c, 3.2, true);
+    soundEngine.play('shatter');
+    game.cameraShake = 0.55;
+    game.spawnSlashEffect(5.2, 0x22d3ee, c.x, c.z);
+    game.emitFloatingText('🦀 ハサミが抜け殻に刺さった！', c.x, 4.4, c.z, '#a5f3fc', true);
+    game.callbacks.onBanner('💥 大イワガニ王のハサミが囮に刺さった！背後から総攻撃！');
+    if (game.detonateMoltHusk) game.detonateMoltHusk();
+    return;
+  }
+
+  // 第2形態：ウニ弾（かいひ／しっぽムチで弾き返すと泡バリアが割れる）
+  if (c.bossPhase === 2) {
+    c.urchinCd = Math.max(0, (c.urchinCd ?? 4.0) - dt);
+    if (c.urchinCd <= 0) {
+      c.urchinCd = 4.6;
+      game.spawnHazard(tx, tz, 2.5, 1.05, c.effectiveAttack * 0.95, 0x1f2937, { isUrchin: true, reflectable: true });
+      soundEngine.play('bossWarning');
+      game.emitFloatingText('🌰 ウニ弾！かいひかしっぽで弾き返せ！', c.x, 4.4, c.z, '#e5e7eb', false);
+    }
+  }
+
+  // 第4形態：潮汐の嵐（大波動＋突進）
+  if (c.bossPhase === 4) {
+    c.novaCd = Math.max(0, (c.novaCd ?? 8.0) - dt);
+    if (c.novaCd <= 0) {
+      c.novaCd = 10.0;
+      game.spawnHazard(bc.x, bc.z, 10.4, 2.2, c.effectiveAttack * 1.4, 0x0891b2, { isDarkNova: true, requiresLv2Stealth: true });
+      soundEngine.play('windGust');
+      game.callbacks.onBanner('🌊 必殺・潮汐の大波！『🌑真・脱皮ステルス(Lv.2)』以上ですり抜けろ！');
+      return;
+    }
+    if (c.diveState) {
+      if (c.diveState.phase === 'windup') {
+        c.diveState.left -= dt;
+        c.facing = Math.atan2(-c.diveState.dx, -c.diveState.dz);
+        if (c.diveState.left <= 0) {
+          c.diveState.phase = 'rush';
+          c.diveState.left = 0.9;
+          soundEngine.play('bossEnrage');
+          game.emitFloatingText('🦀 岩甲突進！！岩柱へ誘導しろ！', c.x, 4.2, c.z, '#fb7185', true);
+        }
+        return;
+      }
+      if (c.diveState.phase === 'rush') {
+        c.diveState.left -= dt;
+        const rushSpd = 17.5 * spdMult;
+        c.x += c.diveState.dx * rushSpd * dt;
+        c.z += c.diveState.dz * rushSpd * dt;
+        for (const tree of elderTrees) {
+          if (Math.hypot(c.x - tree.x, c.z - tree.z) <= 2.6) {
+            c.diveState = null;
+            c.armorActive = false;
+            c.bossTimer = 0;
+            setBossBreak(game, c, 3.5, true);
+            soundEngine.play('shatter');
+            game.cameraShake = 0.7;
+            game.spawnSlashEffect(6.0, 0xfef08a, c.x, c.z);
+            game.spawnVoxelBurst(tree.x, tree.z, 0x78716c, 22);
+            game.callbacks.onBanner('🪨 岩柱に激突！岩甲が砕けた！今だ総攻撃！');
+            game.emitFloatingText('🪨 岩柱激突＆大スタン！', c.x, 4.4, c.z, '#fde047', true);
+            return;
+          }
+        }
+        if (decoy && Math.hypot(c.x - decoy.x, c.z - decoy.z) <= 2.6) {
+          c.diveState = null;
+          c.armorActive = false;
+          c.bossTimer = 0;
+          setBossBreak(game, c, 3.0, true);
+          soundEngine.play('shatter');
+          game.emitFloatingText('🦀 囮に突進して転倒！', c.x, 4.4, c.z, '#a5f3fc', true);
+          if (game.detonateMoltHusk) game.detonateMoltHusk();
+          return;
+        }
+        if (Math.hypot(c.x - game.playerPos.x, c.z - game.playerPos.z) <= c.spec.radius + 0.9 && !game.state.isMoltStealth) {
+          game.damagePlayer(c.effectiveAttack * 1.15, c.x, c.z);
+          c.diveState = null;
+          c.attackCd = 1.6;
+          return;
+        }
+        if (c.diveState.left <= 0 || Math.hypot(c.x - bc.x, c.z - bc.z) > 21.5) {
+          c.diveState = null;
+          c.attackCd = 1.4;
+        }
+        return;
+      }
+    }
+    if (c.attackCd <= 0 && c.bossAttackCount % 3 === 2) {
+      c.bossAttackCount++;
+      c.attackCd = 3.6;
+      c.diveState = { phase: 'windup', left: 0.9, dx: nx, dz: nz };
+      game.spawnEnemyTelegraph(c, tx, tz, 3.8, 0xf43f5e);
+      game.emitFloatingText('⚠️ 突進予告！岩柱の陰へ！', c.x, 4.4, c.z, '#fb7185', true);
+      return;
+    }
+  }
+
+  // 通常攻撃（ハサミ波しぶき / 予告強打）
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1 && dist <= 16) {
+      c.attackCd = c.bossPhase === 4 ? 1.8 : 2.15;
+      for (let i = -1; i <= 1; i++) {
+        const ang = Math.atan2(nz, nx) + i * 0.55;
+        game.spawnHazard(c.x + Math.cos(ang) * 4.6, c.z + Math.sin(ang) * 4.6, 2.8, 1.15, c.effectiveAttack * 0.95, 0x06b6d4, { linger: 2.4, slow: true });
+      }
+      soundEngine.play('splash');
+      game.emitFloatingText('🦀 ハサミ波しぶき！', c.x, 4.2, c.z, '#a5f3fc', false);
+      return;
+    }
+    if (dist <= c.spec.attackRange + 1.8) {
+      c.telegraphLeft = c.bossPhase >= 4 ? 0.68 : 0.85;
+      game.spawnEnemyTelegraph(c, tx, tz, 4.5, 0x0891b2);
+      return;
+    }
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (c.bossPhase >= 4 ? 1.18 : 1.0), dt);
 }

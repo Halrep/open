@@ -1,5 +1,5 @@
 // 4つのスペシャル技（Lv.1習得 → Lv.2真覚醒）の実装
-import { GAME_CONFIG, SPECIAL_SKILLS } from '../config.js';
+import { GAME_CONFIG, SPECIAL_SKILLS, SYNERGY_HOOK_WINDOW } from '../config.js';
 import { soundEngine } from '../sound.js';
 import { buildMoltHusk, buildHeroHusk, disposeObject } from '../voxels.js';
 
@@ -60,6 +60,13 @@ function activateTackle(game, spec, cf, lv = 1) {
   game.tackleHitSet = new Set();
   game.tackleShockwaveDone = false;
   game.tackleLevel = lv;
+  // 連携覚醒『水しぶきタックル』: 舌フック命中直後のタックルが水しぶき衝撃波になる
+  game.splashTackleActive = !!(game.synergyUnlocked?.('splashTackle') && (game.timers.synergyHookWindow || 0) > 0);
+  if (game.splashTackleActive) {
+    game.timers.synergyHookWindow = 0;
+    game.emitFloatingText('💦 連携・水しぶきタックル！', game.playerPos.x, 2.4, game.playerPos.z, '#67e8f9', true);
+    soundEngine.play('splash');
+  }
 
   const len = Math.hypot(game.moveInput.x, game.moveInput.z);
   if (len > 0.15) {
@@ -77,10 +84,11 @@ function activateTackle(game, spec, cf, lv = 1) {
 
 function triggerTackleShockwave(game) {
   const lv = game.tackleLevel || 1;
-  if (game.tackleShockwaveDone || lv < 2) return;
+  const splash = !!game.splashTackleActive;
+  if (game.tackleShockwaveDone || (lv < 2 && !splash)) return;
   game.tackleShockwaveDone = true;
-  const rad = lv >= 3 ? GAME_CONFIG.tackleLv3ShockwaveRadius : GAME_CONFIG.tackleLv2ShockwaveRadius;
-  game.spawnSlashEffect(rad, lv >= 3 ? 0xc084fc : 0xfacc15, game.playerPos.x, game.playerPos.z);
+  const rad = (lv >= 3 ? GAME_CONFIG.tackleLv3ShockwaveRadius : GAME_CONFIG.tackleLv2ShockwaveRadius) + (splash ? 1.3 : 0);
+  game.spawnSlashEffect(rad, splash ? 0x22d3ee : (lv >= 3 ? 0xc084fc : 0xfacc15), game.playerPos.x, game.playerPos.z);
   game.spawnVoxelBurst(game.playerPos.x, game.playerPos.z, lv >= 3 ? 0xc084fc : 0xfb923c, lv >= 3 ? 18 : 12);
   soundEngine.play('shatter');
   game.cameraShake = Math.max(game.cameraShake, lv >= 3 ? 0.48 : 0.38);
@@ -110,7 +118,7 @@ function triggerTackleShockwave(game) {
     if (c.burrowed || c.airborne) continue;
     if (Math.hypot(c.x - game.playerPos.x, c.z - game.playerPos.z) <= rad + c.spec.radius) {
       if (!c.spec.isBoss) c.stunTimer = Math.max(c.stunTimer, lv >= 3 ? 2.4 : 1.8);
-      const res = game.applyDamageToCreature(c, game.effectiveAttack * (lv >= 3 ? 1.85 : 1.45), lv >= 3 ? 18.0 : 14.0, {
+      const res = game.applyDamageToCreature(c, game.effectiveAttack * (lv >= 3 ? 1.85 : 1.45) * (splash ? 1.5 : 1), lv >= 3 ? 18.0 : 14.0, {
         isTackle: true,
         tackleLv: lv,
         ignoreBackstab: true,
@@ -235,6 +243,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
       }
       game.callbacks.onBanner('💥 双子の連携を崩した！今が攻撃のチャンス！');
     }
+    game.timers.synergyHookWindow = SYNERGY_HOOK_WINDOW;
     game.applyDamageToCreature(boss, game.effectiveAttack * (lv >= 3 ? 2.4 : (lv >= 2 ? 1.85 : 1.4)), 2.0, { allowAirborne: true, ignoreBackstab: true });
     if (boss.hp <= 0) {
       const idx = game.creatures.indexOf(boss);
@@ -300,6 +309,7 @@ function activateTongueHook(game, spec, cf, lv = 1) {
     } else if (!c.spec.isBoss) {
       c.stunTimer = Math.max(c.stunTimer, lv >= 3 ? 2.5 : (lv >= 2 ? 1.3 : 0.9));
     }
+    game.timers.synergyHookWindow = SYNERGY_HOOK_WINDOW;
     const res = game.applyDamageToCreature(c, game.effectiveAttack * dmgMult, 3.0, { ignoreBackstab: true });
     if (res.defeated) {
       const idx = game.creatures.indexOf(c);
@@ -333,9 +343,14 @@ function activateSunBeam(game, spec, cf, lv = 1) {
     aimTargets.push({ x: bc.x, z: bc.z, prio: -7 });
   }
   for (const c of game.creatures) {
+    // 大イワガニ王第3形態はレンズ照射が正解なので、ボス本体への自動照準を外す
+    if (c.spec.kind === 'bossRockCrabKing' && c.bossPhase === 3) continue;
     if (c.darkBarrier || c.shadowVeil || c.gimmickShield || c.spec.kind === 'bossBlueSnake' || c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'viperCaptain') {
       aimTargets.push({ x: c.x, z: c.z, prio: -5 });
     }
+  }
+  if (game.mapMode === 'bossArena' && game.bossArenaCtx?.lensPosts) {
+    for (const lens of game.bossArenaCtx.lensPosts) aimTargets.push({ x: lens.x, z: lens.z, prio: -6 });
   }
   if (game.mapMode === 'dungeon' && game.dungeonCtx) {
     for (const cr of game.dungeonCtx.sunCrystals || []) {
@@ -518,6 +533,65 @@ function activateSunBeam(game, spec, cf, lv = 1) {
       game.extensions.dungeonEngine.handleSunBeamSegment(game, ox, oz, segEndX, segEndZ, lv);
     }
 
+    // 連携覚醒『プリズム反射ビーム』: 抜け殻にビームが当たると360°反射
+    const husk = game.moltHusk;
+    if (husk && !husk.prismUsed && game.synergyUnlocked?.('prismBeam')) {
+      const hx = husk.x - ox;
+      const hz = husk.z - oz;
+      const proj = hx * sx + hz * sz;
+      const perp = Math.abs(hx * -sz + hz * sx);
+      if (proj >= -0.5 && proj <= segLen + 0.8 && perp <= 1.5) {
+        husk.prismUsed = true;
+        soundEngine.play('shatter');
+        game.spawnSlashEffect(6.5, 0xf0abfc, husk.x, husk.z);
+        game.emitFloatingText('🔆 連携・プリズム反射ビーム！', husk.x, 2.6, husk.z, '#f0abfc', true);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          game.spawnBeamEffect(husk.x, husk.z, husk.x + Math.cos(a) * 6.5, husk.z + Math.sin(a) * 6.5, 0xf0abfc, 0.4, 0.45);
+        }
+        for (const c of [...game.creatures]) {
+          if (hitCreatures.has(c) || c.burrowed) continue;
+          if (Math.hypot(c.x - husk.x, c.z - husk.z) > 6.5 + c.spec.radius) continue;
+          hitCreatures.add(c);
+          let broke = false;
+          if (c.darkBarrier && lv >= 2) {
+            c.darkBarrier = false; c.gimmickShield = false; c.bossTimer = 0; broke = true;
+            applyBreak(game, c, 3.0, { brokeGimmick: true });
+          }
+          game.applyDamageToCreature(c, game.effectiveAttack * dmgMult * 0.9, 5.5, {
+            isSunBeam: true, sunBeamLv: lv, breakGimmick: broke, allowAirborne: true, ignoreBackstab: true,
+          });
+        }
+      }
+    }
+
+    // 大イワガニ王 第3形態：灯台レンズ（鏡貝）照射で眩惑ブレイク
+    if (game.mapMode === 'bossArena' && game.bossArenaCtx?.lensPosts?.length) {
+      const boss = game.creatures.find((b) => b.spec.kind === 'bossRockCrabKing' && b.bossPhase === 3 && b.gimmickShield);
+      if (boss) {
+        for (const lens of game.bossArenaCtx.lensPosts) {
+          const lx = lens.x - ox;
+          const lz = lens.z - oz;
+          const proj = lx * sx + lz * sz;
+          const perp = Math.abs(lx * -sz + lz * sx);
+          if (proj >= 0.5 && proj <= segLen + 0.8 && perp <= (lens.radius || 1.6)) {
+            boss.gimmickShield = false;
+            boss.bossTimer = 0;
+            applyBreak(game, boss, 3.4, { brokeGimmick: true, forceExtend: true });
+            game.spawnBeamEffect(lens.x, lens.z, boss.x, boss.z, 0xffffff, 0.85, 0.6);
+            soundEngine.play('shatter');
+            game.cameraShake = Math.max(game.cameraShake, 0.5);
+            game.emitFloatingText('🗼 レンズ照射で眩惑ブレイク！', boss.x, 4.6, boss.z, '#fef08a', true);
+            game.callbacks.onBanner('💥 灯台レンズの光が大イワガニ王を眩惑させた！今だ総攻撃！');
+            game.applyDamageToCreature(boss, game.effectiveAttack * dmgMult, 5.5, {
+              isSunBeam: true, sunBeamLv: lv, breakGimmick: true, ignoreBackstab: true,
+            });
+            break;
+          }
+        }
+      }
+    }
+
     if (hitMirror && game.extensions.dungeonEngine) {
       const reflected = game.extensions.dungeonEngine.reflectBeamDirection(hitMirror.dir, rx, rz);
       if (!reflected) break;
@@ -581,7 +655,7 @@ function activateMoltStealth(game, spec, cf, lv = 1) {
 
 export function updateActiveSkills(game, dt) {
   if (game.timers.tackleActive <= 0) {
-    if (game.tackleLevel >= 2 && !game.tackleShockwaveDone) {
+    if ((game.tackleLevel >= 2 || game.splashTackleActive) && !game.tackleShockwaveDone) {
       triggerTackleShockwave(game);
     }
     return;

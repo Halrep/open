@@ -1633,6 +1633,57 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
       root.add(armorMesh);
       break;
     }
+    case 'bossRockCrabKing': {
+      const g = new THREE.Group();
+      g.scale.setScalar(2.45);
+      body.add(g);
+      // 岩のような甲羅（ひび割れ模様つき）
+      addPart(1.35, 0.62, 1.05, 0x57534e, 0, 0.62, 0, g, { emissive: 0x292524, emissiveIntensity: 0.4 });
+      addPart(1.1, 0.42, 0.85, 0x78716c, 0, 1.02, 0.05, g);
+      addPart(0.72, 0.34, 0.6, 0x44403c, 0, 1.32, 0.12, g, { emissive: 0x1c1917, emissiveIntensity: 0.5 });
+      for (const [cx, cz] of [[-0.4, -0.2], [0.35, 0.25], [0.05, -0.45]]) {
+        const crack = addPart(0.1, 0.08, 0.62, 0x22d3ee, cx, 1.26, cz, g, { emissive: 0x06b6d4, emissiveIntensity: 1.15 });
+        crack.rotation.y = cx * 1.4;
+      }
+      // 王冠のような岩の突起
+      for (const s of [-1, 0, 1]) {
+        addPart(0.22, 0.5, 0.22, 0xfacc15, s * 0.34, 1.72, 0.12, g, { emissive: 0xeab308, emissiveIntensity: 0.9 });
+      }
+      // サンゴの飾り
+      for (const s of [-1, 1]) {
+        addPart(0.16, 0.5, 0.16, 0xfb7185, s * 0.78, 1.15, 0.42, g, { emissive: 0xe11d48, emissiveIntensity: 0.65 });
+        addPart(0.24, 0.24, 0.24, 0xfda4af, s * 0.78, 1.48, 0.42, g, { emissive: 0xfb7185, emissiveIntensity: 0.8 });
+      }
+      for (const sd of [-1, 1]) {
+        addPart(0.12, 0.44, 0.12, 0x292524, sd * 0.3, 1.12, -0.52, g);
+        addPart(0.2, 0.2, 0.14, 0x67e8f9, sd * 0.3, 1.4, -0.52, g, { emissive: 0x22d3ee, emissiveIntensity: 1.4 });
+        // 巨大な岩ハサミ
+        const claw = addPart(0.78, 0.66, 0.85, 0xdc2626, sd * 1.05, 0.58, -0.62, g, { emissive: 0x7f1d1d, emissiveIntensity: 0.45 });
+        animParts.push(claw);
+        addPart(0.5, 0.3, 0.5, 0xfef3c7, sd * 1.05, 0.98, -0.85, g);
+        addPart(0.34, 0.34, 0.6, 0x991b1b, sd * 0.78, 0.5, -0.28, g);
+        for (const z of [-0.32, 0.02, 0.36]) {
+          const leg = addPart(0.85, 0.11, 0.11, 0x7f1d1d, sd * 1.0, 0.24, z, g);
+          leg.rotation.z = sd * -0.42;
+          animParts.push(leg);
+        }
+      }
+      armorMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.45, 18, 12),
+        getMaterial(0x78716c, { opacity: 0.34, emissive: 0x57534e, emissiveIntensity: 0.95, unique: true, doubleSide: true })
+      );
+      armorMesh.position.y = 1.55;
+      armorMesh.visible = false;
+      root.add(armorMesh);
+      darkBarrierMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(3.85, 20, 14),
+        getMaterial(0x67e8f9, { opacity: 0.3, emissive: 0x0891b2, emissiveIntensity: 1.15, unique: true, doubleSide: true })
+      );
+      darkBarrierMesh.position.y = 1.65;
+      darkBarrierMesh.visible = false;
+      root.add(darkBarrierMesh);
+      break;
+    }
     case 'bossOwlKing': {
       const g = new THREE.Group();
       g.scale.setScalar(2.35);
@@ -1676,10 +1727,10 @@ export function buildCreatureRig(kind, isPrey, isBoss) {
   // ボスオーラ＆舌フックターゲットリング
   let bossAuraMesh = null;
   if (isBoss) {
-    const auraRadius = kind === 'bossOwlKing' ? 3.15 : (kind === 'bossKiteKing' ? 2.95 : (kind === 'bossCrowKing' ? 2.75 : 2.15));
+    const auraRadius = kind === 'bossRockCrabKing' ? 3.4 : (kind === 'bossOwlKing' ? 3.15 : (kind === 'bossKiteKing' ? 2.95 : (kind === 'bossCrowKing' ? 2.75 : 2.15)));
     const auraGeo = new THREE.TorusGeometry(auraRadius, 0.14, 8, 32);
-    const auraCol = kind === 'bossOwlKing' ? 0xa5b4fc : (kind === 'bossKiteKing' ? 0xf97316 : 0xc084fc);
-    const auraEmit = kind === 'bossOwlKing' ? 0x6366f1 : (kind === 'bossKiteKing' ? 0xea580c : 0xa855f7);
+    const auraCol = kind === 'bossRockCrabKing' ? 0x22d3ee : (kind === 'bossOwlKing' ? 0xa5b4fc : (kind === 'bossKiteKing' ? 0xf97316 : 0xc084fc));
+    const auraEmit = kind === 'bossRockCrabKing' ? 0x0891b2 : (kind === 'bossOwlKing' ? 0x6366f1 : (kind === 'bossKiteKing' ? 0xea580c : 0xa855f7));
     const auraMat = getMaterial(auraCol, { opacity: 0.72, emissive: auraEmit, emissiveIntensity: 1.2, unique: true });
     bossAuraMesh = new THREE.Mesh(auraGeo, auraMat);
     bossAuraMesh.rotation.x = Math.PI / 2;

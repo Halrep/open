@@ -1,4 +1,4 @@
-// ワールド1〜3 最終ボス専用円形アリーナ（乱入ゼロ・再戦対応・石柱／古木／日向石完備）
+// ワールド1〜4 最終ボス専用円形アリーナ（乱入ゼロ・再戦対応・石柱／古木／日向石完備）
 import * as THREE from '../../vendor/three.module.js';
 import {
   getMaterial,
@@ -56,6 +56,22 @@ export const BOSS_ARENA_CONFIGS = {
     fogColor: 0x0f172a,
     sunColor: 0xc7d2fe,
     sunIntensity: 0.72,
+  },
+  world4: {
+    worldId: 'world4',
+    bossKind: 'bossRockCrabKing',
+    name: '大イワガニ王の潮騒闘技場',
+    subtitle: '連携覚醒と潮汐を味方に、岩甲の覇王を崩せ！',
+    icon: '🦀',
+    accent: '#06b6d4',
+    badgeColor: '#0891b2',
+    floorColor: 0xd6c48f,
+    tileAltColor: 0xb8a06e,
+    ringColor: 0x06b6d4,
+    skyColor: 0x7dd3fc,
+    fogColor: 0xbae6fd,
+    sunColor: 0xfff7ed,
+    sunIntensity: 1.12,
   },
 };
 
@@ -210,6 +226,41 @@ export function buildWorldBossArena(worldId = 'world1') {
     root.add(moonMesh);
   }
 
+  // ワールド4専用：灯台レンズ（鏡貝）2基＆潮汐の海リング
+  const lensPosts = [];
+  let tideRingMat = null;
+  if (cfg.worldId === 'world4') {
+    for (const a of [Math.PI * 0.75, -Math.PI * 0.25]) {
+      const lx = Math.cos(a) * 15.5;
+      const lz = Math.sin(a) * 15.5;
+      const post = buildStonePillar();
+      post.position.set(lx, 0, lz);
+      root.add(post);
+      const lens = makeBox(1.5, 1.5, 0.28, 0xfde047, {
+        emissive: 0xfacc15, emissiveIntensity: 1.35, castShadow: false,
+      });
+      lens.position.set(lx, 3.1, lz);
+      lens.rotation.set(0.5, -a + Math.PI / 2, 0.5);
+      root.add(lens);
+      const shell = makeBox(1.9, 0.5, 1.9, 0xfda4af, { emissive: 0xfb7185, emissiveIntensity: 0.55 });
+      shell.position.set(lx, 2.15, lz);
+      root.add(shell);
+      obstacles.push({ x: lx, z: lz, radius: 0.95 });
+      lensPosts.push({ x: lx, z: lz, radius: 1.6 });
+    }
+    tideRingMat = getMaterial(0x0891b2, { opacity: 0.16, emissive: 0x06b6d4, emissiveIntensity: 0.7, unique: true });
+    const tideRing = new THREE.Mesh(new THREE.CylinderGeometry(23.6, 23.6, 0.1, 48), tideRingMat);
+    tideRing.position.set(0, 0.03, 0);
+    root.add(tideRing);
+  }
+
+  function updateTideVisual(level) {
+    if (!tideRingMat) return;
+    const lv = Math.max(0, Math.min(1, level));
+    tideRingMat.opacity = 0.10 + lv * 0.34;
+    innerRingMat.emissiveIntensity = 0.7 + lv * 0.8;
+  }
+
   function updateMoonPhase(isFull) {
     if (!moonMat) return;
     moonMat.emissiveIntensity = isFull ? 1.35 : 0.14;
@@ -231,6 +282,8 @@ export function buildWorldBossArena(worldId = 'world1') {
     elderTrees,
     sunSlabs,
     updateMoonPhase,
+    updateTideVisual,
+    lensPosts,
     setCleared,
   };
 }

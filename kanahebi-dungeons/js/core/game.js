@@ -20,6 +20,9 @@ import {
   ENCHANTMENTS,
   getLoopTheme,
   getLoopScaling,
+  synergyUnlocked,
+  tideResonanceMults,
+  SYNERGY_CRESTS,
 } from '../config.js';
 import { soundEngine } from '../sound.js';
 import {
@@ -249,6 +252,9 @@ export class KanahebiGame {
       slowTimer: 0,
       worldHazardCd: 4.0,
       windGustCd: 6.0,
+      synergyHookWindow: 0,
+      sunBaskGrace: 0,
+      afterimageDodge: 0,
     };
     this.dodgeDir = { x: 0, z: -1 };
     this.tackleDir = { x: 0, z: -1 };
@@ -740,6 +746,11 @@ export class KanahebiGame {
   syncTideVisual() {
     const ow4 = this.overworlds?.world4;
     if (!ow4 || !ow4.updateTideVisual) return;
+    if (this.bossArenaCtx?.updateTideVisual) {
+      const cyc = TIDE_CYCLE.lowSeconds + TIDE_CYCLE.highSeconds;
+      const tt = (this.tideClock || 0) % cyc;
+      this.bossArenaCtx.updateTideVisual(tt < TIDE_CYCLE.lowSeconds ? 0 : 1);
+    }
     const cycle = TIDE_CYCLE.lowSeconds + TIDE_CYCLE.highSeconds;
     const t = (this.tideClock || 0) % cycle;
     // 切り替わり前後2秒でなめらかに水位を上下させる
@@ -753,16 +764,21 @@ export class KanahebiGame {
 
   updateTidePhase(dt) {
     if (this.currentWorldId !== 'world4') return;
-    this.tideClock = (this.tideClock || 0) + dt;
+    // 大イワガニ王 第4形態『潮汐の嵐』では潮汐が2倍速になる
+    const storm = this.mapMode === 'bossArena'
+      && this.creatures.some((c) => c.spec.kind === 'bossRockCrabKing' && c.bossPhase >= 4);
+    this.tideClock = (this.tideClock || 0) + dt * (storm ? 2 : 1);
     const cycle = TIDE_CYCLE.lowSeconds + TIDE_CYCLE.highSeconds;
     const t = this.tideClock % cycle;
     const next = t < TIDE_CYCLE.lowSeconds ? 'low' : 'high';
     this.syncTideVisual();
     if (next !== this.state.tidePhase) {
       this.state.tidePhase = next;
-      this.callbacks.onBanner(next === 'high'
-        ? '🌊 満ち潮！浮きブイが浮上し、大波に気をつけろ！'
-        : '🏖️ 引き潮！海底の岩道と宝箱があらわれた！');
+      if (this.mapMode !== 'bossArena') {
+        this.callbacks.onBanner(next === 'high'
+          ? '🌊 満ち潮！浮きブイが浮上し、大波に気をつけろ！'
+          : '🏖️ 引き潮！海底の岩道と宝箱があらわれた！');
+      }
       this.callbacks.onStateChange(this.state);
     }
   }
@@ -1649,10 +1665,6 @@ export class KanahebiGame {
   // ワールド最終ボス専用アリーナ遷移（乱入ゼロ・完全タイマン決戦）
   // ============================================================
   enterWorldBossArena(worldId = this.currentWorldId) {
-    if (worldId === 'world4') {
-      this.callbacks.onBanner('🔒 大イワガニ王の潮騒闘技場は潮の封印で閉ざされている…（近日開放）');
-      return;
-    }
     if (this.timers.transitionLock > 0) return;
     const wid = ['world2', 'world3', 'world4'].includes(worldId) ? worldId : 'world1';
     const cfg = BOSS_ARENA_CONFIGS[wid] || BOSS_ARENA_CONFIGS.world1;
@@ -1755,11 +1767,13 @@ export class KanahebiGame {
     });
     soundEngine.setBgmMode('boss');
     this.callbacks.onBanner(
-      wid === 'world3'
+      wid === 'world4'
+        ? '🦀 最終ボス『大イワガニ王』との1対1決戦！連携覚醒と潮汐を味方につけろ！'
+        : (wid === 'world3'
         ? '🦉 最終ボス『大フクロウ王』との1対1決戦！光と月影、全4つの技を総動員しろ！'
         : (wid === 'world2'
           ? '🦅 最終ボス『大トンビ王』との1対1決戦！真覚醒した4つの技で挑め！'
-          : '👑 最終ボス『大カラス王』との1対1決戦！4つの技と石柱を総動員しろ！')
+          : '👑 最終ボス『大カラス王』との1対1決戦！4つの技と石柱を総動員しろ！'))
     );
     this.updateQuestDisplay();
     this.updateDungeonBossHud();
@@ -2112,9 +2126,9 @@ export class KanahebiGame {
       armorActive: kind === 'antCaptain' || kind === 'giantMantis' || kind === 'giantRiverCrab'
         || kind === 'bossQueenAnt' || kind === 'bossCrowKing' || kind === 'bossHornetQueen' || kind === 'bossKiteKing'
         || kind === 'sporeToad' || kind === 'bossVenomToad'
-        || kind === 'giantSandCrab' || kind === 'bossHermitFortress' || kind === 'bossSpinyLobster' || kind === 'bossMantisShrimp',
+        || kind === 'giantSandCrab' || kind === 'bossHermitFortress' || kind === 'bossSpinyLobster' || kind === 'bossMantisShrimp' || kind === 'bossRockCrabKing',
       requiresLv2Tackle: kind === 'giantRiverCrab' || kind === 'bossHornetQueen' || kind === 'bossKiteKing' || kind === 'giantSandCrab' || kind === 'bossMantisShrimp',
-      requiresLv3Tackle: kind === 'bossVenomToad' || kind === 'bossHermitFortress' || kind === 'bossSpinyLobster',
+      requiresLv3Tackle: kind === 'bossVenomToad' || kind === 'bossHermitFortress' || kind === 'bossSpinyLobster' || kind === 'bossRockCrabKing',
       requiresLv2Beam: kind === 'bossGoldenSnake' || kind === 'bossOctopusMonk' || kind === 'glowJelly',
       darkBarrier: kind === 'bossGoldenSnake' || kind === 'bossMoonSpider' || kind === 'bossOctopusMonk' || kind === 'glowJelly',
       shadowVeil: kind === 'bossGreatMoth' || kind === 'bossShadowOwl' || kind === 'bossOwlKing',
@@ -2174,6 +2188,18 @@ export class KanahebiGame {
     return Math.max(0.45, Math.pow(0.80, rank));
   }
 
+  synergyUnlocked(id) {
+    return synergyUnlocked(id, this.state?.world4Crests || []);
+  }
+
+  tideResonance() {
+    return tideResonanceMults(
+      this.synergyUnlocked('tideResonance'),
+      this.currentWorldId === 'world4',
+      this.state?.tidePhase,
+    );
+  }
+
   get effectiveMoveSpeed() {
     const rank = this.state.enchantRanks.swiftLegs || 0;
     let s = GAME_CONFIG.baseMoveSpeed * (1 + rank * 0.15);
@@ -2182,6 +2208,7 @@ export class KanahebiGame {
     if (this.state.isWaterBoosted) s *= 1.15;
     if (this.state.isMoltStealth) s *= 1.25;
     if (this.timers.slowTimer > 0) s *= 0.55;
+    s *= this.tideResonance().speedMult; // 連携『潮汐共鳴』満ち潮で速度UP
     return s;
   }
 
@@ -2190,6 +2217,7 @@ export class KanahebiGame {
     const lvBonus = (this.state.level - 1) * 3.8;
     let a = (GAME_CONFIG.baseAttack + lvBonus) * (1 + rank * 0.25);
     if (this.state.isSunBasking) a *= 1.35;
+    a *= this.tideResonance().attackMult; // 連携『潮汐共鳴』引き潮で威力UP
     return a;
   }
 
@@ -2346,9 +2374,17 @@ export class KanahebiGame {
 
   triggerDodge() {
     if (this.phase !== 'playing' || this.timers.dodgeCd > 0 || this.grappleState) return;
-    this.timers.dodgeCd = GAME_CONFIG.dodgeCooldown * this.cooldownFactor;
-    this.timers.dodgeActive = GAME_CONFIG.dodgeDuration;
-    this.timers.invuln = Math.max(this.timers.invuln, GAME_CONFIG.dodgeDuration + 0.14);
+    // 連携覚醒『潮風の残像回避』: ひなたぼっこ中／直後のかいひ強化
+    const afterimage = this.synergyUnlocked('tideAfterimage')
+      && (this.state.isSunBasking || (this.timers.sunBaskGrace || 0) > 0);
+    this.timers.dodgeCd = GAME_CONFIG.dodgeCooldown * this.cooldownFactor * (afterimage ? 0.7 : 1);
+    this.timers.dodgeActive = GAME_CONFIG.dodgeDuration * (afterimage ? 1.6 : 1);
+    this.timers.afterimageDodge = afterimage ? this.timers.dodgeActive : 0;
+    this.timers.invuln = Math.max(this.timers.invuln, this.timers.dodgeActive + (afterimage ? 0.5 : 0.14));
+    if (afterimage) {
+      this.emitFloatingText('🌬️ 連携・潮風の残像回避！', this.playerPos.x, 2.2, this.playerPos.z, '#a5f3fc', true);
+      this.spawnSlashEffect(2.6, 0x67e8f9, this.playerPos.x, this.playerPos.z);
+    }
 
     const len = Math.hypot(this.moveInput.x, this.moveInput.z);
     if (len > 0.15) {
@@ -2700,7 +2736,11 @@ export class KanahebiGame {
       this.state.specialCdLeft = 0;
     }
 
+    t.synergyHookWindow = Math.max(0, (t.synergyHookWindow || 0) - dt);
+    t.sunBaskGrace = Math.max(0, (t.sunBaskGrace || 0) - dt);
+    t.afterimageDodge = Math.max(0, (t.afterimageDodge || 0) - dt);
     if (t.sunBaskActive > 0) {
+      t.sunBaskGrace = 2.0; // ひなたぼっこ直後の残像回避受付
       t.sunBaskActive = Math.max(0, t.sunBaskActive - dt);
       t.sunBaskTick += dt;
       if (t.sunBaskTick >= 1.0) {
@@ -2985,7 +3025,7 @@ export class KanahebiGame {
       moved = true;
     } else if (this.timers.dodgeActive > 0) {
       this.timers.dodgeActive = Math.max(0, this.timers.dodgeActive - dt);
-      const spd = this.effectiveMoveSpeed * GAME_CONFIG.dodgeSpeedMultiplier * dt;
+      const spd = this.effectiveMoveSpeed * GAME_CONFIG.dodgeSpeedMultiplier * ((this.timers.afterimageDodge || 0) > 0 ? 1.35 : 1) * dt;
       const next = this.resolveMovement(this.playerPos.x, this.playerPos.z, this.dodgeDir.x * spd, this.dodgeDir.z * spd, 0.65);
       this.playerPos.x = next.x;
       this.playerPos.z = next.z;
@@ -3231,6 +3271,8 @@ export class KanahebiGame {
       slow: !!opts.slow,
       isDarkNova: !!opts.isDarkNova,
       requiresLv2Stealth: !!opts.requiresLv2Stealth,
+      isUrchin: !!opts.isUrchin,
+      reflectable: !!opts.reflectable,
       triggered: false,
     });
   }
@@ -3343,8 +3385,27 @@ export class KanahebiGame {
           this.cameraShake = Math.max(this.cameraShake, h.isDarkNova ? 0.55 : 0.22);
           soundEngine.play(h.isDarkNova ? 'bossEnrage' : 'hitEnemy');
 
-          if (Math.hypot(this.playerPos.x - h.x, this.playerPos.z - h.z) <= h.radius + 0.35) {
-            if (h.isDarkNova) {
+          // ウニ弾き返し：かいひ／しっぽムチ中なら大イワガニ王へ跳ね返して泡バリアを割る
+          if (h.reflectable && Math.hypot(this.playerPos.x - h.x, this.playerPos.z - h.z) <= h.radius + 1.7
+              && (this.timers.dodgeActive > 0 || this.timers.spinAnim > 0)) {
+            const boss = this.creatures.find((b) => b.spec.kind === 'bossRockCrabKing');
+            this.spawnBeamEffect(this.playerPos.x, this.playerPos.z, boss ? boss.x : h.x, boss ? boss.z : h.z, 0xe5e7eb, 0.4, 0.4);
+            this.emitFloatingText('🌰 ウニ弾き返し！', this.playerPos.x, 2.4, this.playerPos.z, '#fde047', true);
+            soundEngine.play('shatter');
+            if (boss && boss.darkBarrier) {
+              boss.darkBarrier = false;
+              boss.bossTimer = 0;
+              this.applyBossBreak(boss, 3.2, { brokeGimmick: true, forceExtend: true });
+              this.spawnSlashEffect(5.4, 0x67e8f9, boss.x, boss.z);
+              this.callbacks.onBanner('💥 ウニ弾が泡バリアを割った！今だ総攻撃！');
+            } else if (boss) {
+              this.applyDamageToCreature(boss, this.effectiveAttack * 1.6, 6.0, { ignoreBackstab: true, breakGimmick: true });
+            }
+          } else if (Math.hypot(this.playerPos.x - h.x, this.playerPos.z - h.z) <= h.radius + 0.35) {
+            if ((this.timers.afterimageDodge || 0) > 0 && !h.isDarkNova) {
+              // 潮風の残像回避：大波ハザードをすり抜ける
+              this.emitFloatingText('🌬️ 残像で波をすり抜けた！', this.playerPos.x, 2.2, this.playerPos.z, '#a5f3fc', false);
+            } else if (h.isDarkNova) {
               const canEvade = this.state.isMoltStealth && (!h.requiresLv2Stealth || this.getSkillLevel('moltStealth') >= 2);
               if (canEvade) {
                 this.emitFloatingText('🌑 脱皮ですり抜けた！', this.playerPos.x, 2.2, this.playerPos.z, '#c084fc', true);
@@ -3651,7 +3712,7 @@ export class KanahebiGame {
     let forcedRecoveryMsg = null;
     if (c.spec.isFinalBoss) {
       let gateRatio = 0;
-      if (c.spec.kind === 'bossOwlKing') {
+      if (c.spec.kind === 'bossOwlKing' || c.spec.kind === 'bossRockCrabKing') {
         gateRatio = c.bossPhase === 1 ? 0.75 : (c.bossPhase === 2 ? 0.50 : (c.bossPhase === 3 ? 0.25 : 0));
       } else if (c.spec.kind === 'bossCrowKing' || c.spec.kind === 'bossKiteKing') {
         gateRatio = c.bossPhase === 1 ? 0.66 : (c.bossPhase === 2 ? 0.33 : 0);
@@ -3819,7 +3880,8 @@ export class KanahebiGame {
       if (c.isOverworldRematch) {
         this.timers.bossSlowMo = 1.1;
         soundEngine.play('victory');
-        if (c.spec.kind === 'bossOwlKing') this.meta.world3TotalWins = (this.meta.world3TotalWins || 0) + 1;
+        if (c.spec.kind === 'bossRockCrabKing') this.meta.world4TotalWins = (this.meta.world4TotalWins || 0) + 1;
+        else if (c.spec.kind === 'bossOwlKing') this.meta.world3TotalWins = (this.meta.world3TotalWins || 0) + 1;
         else if (c.spec.kind === 'bossKiteKing') this.meta.world2TotalWins = (this.meta.world2TotalWins || 0) + 1;
         else this.meta.totalWins = (this.meta.totalWins || 0) + 1;
         saveMeta(this.meta);
@@ -3843,7 +3905,12 @@ export class KanahebiGame {
       soundEngine.setBgmMode('none');
       soundEngine.play('victory');
       let victorySub = '新たな世界への扉が開く！';
-      if (c.spec.kind === 'bossOwlKing') {
+      if (c.spec.kind === 'bossRockCrabKing') {
+        this.state.world4FinalBossDefeated = true;
+        this.state.lastVictoryWorld = 'world4';
+        victorySub = '潮騒の磯に穏やかな波が戻った！全ワールド制覇、しんわの王者カナヘビだ！';
+        this.callbacks.onBanner('🦀 最終ボス・大イワガニ王をたおした！！ワールド4『潮騒の磯とタイドプール』制覇！');
+      } else if (c.spec.kind === 'bossOwlKing') {
         this.state.world3FinalBossDefeated = true;
         this.state.world4Unlocked = true;
         this.state.lastVictoryWorld = 'world3';
@@ -3925,6 +3992,10 @@ export class KanahebiGame {
           const order = isW4D ? WORLD4_CREST_ORDER : (isW3D ? WORLD3_CREST_ORDER : (isW2D ? WORLD2_CREST_ORDER : CREST_ORDER));
           if (crestId && !targetCrests.includes(crestId)) {
             targetCrests.push(crestId);
+            const synergy = isW4D ? SYNERGY_CRESTS.find((d) => d.crestId === crestId) : null;
+            if (synergy) {
+              setTimeout(() => this.callbacks.onBanner(`✨ 連携覚醒『${synergy.icon} ${synergy.name}』解放！${synergy.desc}`), 2400);
+            }
             this.overworlds[isW4D ? 'world4' : (isW3D ? 'world3' : (isW2D ? 'world2' : 'world1'))].updateBossSeal(targetCrests);
             soundEngine.play('crestGet');
             const total = targetCrests.length;
@@ -4004,7 +4075,14 @@ export class KanahebiGame {
     this.meta.highestLevel = Math.max(this.meta.highestLevel, this.state.level);
     this.meta.bestLoopLevel = Math.max(this.meta.bestLoopLevel || 0, this.state.loopLevel || 0);
     let isNewRecord = false;
-    if (this.state.lastVictoryWorld === 'world3') {
+    if (this.state.lastVictoryWorld === 'world4') {
+      this.meta.world4TotalWins = (this.meta.world4TotalWins || 0) + 1;
+      if (this.meta.world4BestClearSeconds === null || this.state.playSeconds < this.meta.world4BestClearSeconds) {
+        this.meta.world4BestClearSeconds = this.state.playSeconds;
+        this.meta.world4BestClearDifficulty = this.state.difficulty;
+        isNewRecord = true;
+      }
+    } else if (this.state.lastVictoryWorld === 'world3') {
       this.meta.world3TotalWins = (this.meta.world3TotalWins || 0) + 1;
       if (this.meta.world3BestClearSeconds === null || this.state.playSeconds < this.meta.world3BestClearSeconds) {
         this.meta.world3BestClearSeconds = this.state.playSeconds;
@@ -4523,7 +4601,7 @@ export class KanahebiGame {
     if (this.currentWorldId === 'world4') {
       const w4Count = this.state.world4Crests.length;
       if (w4Count < WORLD4_CREST_ORDER.length) {
-        this.state.questText = '潮騒の磯のダンジョンで紋章を集めよう！（⑮⑯は潮の封印中）';
+        this.state.questText = '潮騒の磯の4ダンジョンで連携覚醒＆紋章を集めよう！';
         this.state.questProgress = `W4紋章: ${w4Count} / 4 ・ ${this.state.tidePhase === 'high' ? '満ち潮' : '引き潮'}`;
       } else if (!this.state.world4FinalBossDefeated) {
         this.state.questText = '北東『古灯台の断崖』で大イワガニ王をたおせ！';

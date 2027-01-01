@@ -17,6 +17,7 @@ import {
   GAME_CONFIG,
   SPECIAL_SKILLS,
   SPECIAL_SKILL_ORDER,
+  SYNERGY_CRESTS,
 } from '../config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,11 +100,14 @@ export function renderContinueButtons(summaries, onLoad) {
 
 export function renderStats(targetEl, state, includeBest = false) {
   const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
-  const isW3 = state.lastVictoryWorld === 'world3' || state.worldId === 'world3';
-  const isW2 = !isW3 && (state.lastVictoryWorld === 'world2' || state.worldId === 'world2');
-  const bestSec = isW3
+  const isW4 = state.lastVictoryWorld === 'world4' || state.worldId === 'world4';
+  const isW3 = !isW4 && (state.lastVictoryWorld === 'world3' || state.worldId === 'world3');
+  const isW2 = !isW4 && !isW3 && (state.lastVictoryWorld === 'world2' || state.worldId === 'world2');
+  const bestSec = isW4
+    ? state.records?.world4BestClearSeconds
+    : (isW3
     ? state.records?.world3BestClearSeconds
-    : (isW2 ? state.records?.world2BestClearSeconds : state.records?.bestClearSeconds);
+    : (isW2 ? state.records?.world2BestClearSeconds : state.records?.bestClearSeconds));
   const bestHtml = includeBest && bestSec != null
     ? `<div class="stat-cell"><small>最速クリア</small><b>${formatPlayTime(bestSec)}</b></div>`
     : '';
@@ -211,6 +215,22 @@ export function renderPauseModal(state) {
       el.className = `crest-pill ${has ? 'got' : ''}`;
       el.textContent = has ? `${c.icon} ${c.name}` : `・ ${c.name}`;
       w4Row.appendChild(el);
+    }
+  }
+
+  // 連携覚醒（シナジー紋章・W4紋章で解放）
+  const synSec = $('pause-synergy-sec');
+  const synRow = $('pause-synergy');
+  if (synSec && synRow) {
+    synSec.classList.toggle('hidden', !state.world4Unlocked);
+    synRow.innerHTML = '';
+    for (const d of SYNERGY_CRESTS) {
+      const has = state.world4Crests?.includes(d.crestId);
+      const el = document.createElement('span');
+      el.className = `crest-pill ${has ? 'got' : ''}`;
+      el.textContent = has ? `${d.icon} ${d.name}` : `・ ${d.name}`;
+      el.title = d.desc;
+      synRow.appendChild(el);
     }
   }
 
