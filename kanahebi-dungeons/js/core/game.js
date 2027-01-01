@@ -1912,7 +1912,7 @@ export class KanahebiGame {
     const diff = this.currentDifficulty;
     const loopSc = getLoopScaling(this.state?.loopLevel || 0);
     const isElite = !spec.isPrey && !spec.isBoss && loopSc.loopLevel >= 1 && (opts.isElite ?? (Math.random() < loopSc.eliteChance));
-    const hpMult = spec.isPrey ? 1.0 : diff.enemyHpMult * loopSc.hpMult * (isElite ? 2.4 : 1.0);
+    const hpMult = spec.isPrey ? 1.0 : diff.enemyHpMult * loopSc.hpMult * (spec.isBoss ? loopSc.bossHpMult : 1.0) * (isElite ? 2.4 : 1.0);
     const atkMult = spec.isPrey ? 1.0 : diff.enemyAtkMult * loopSc.atkMult * (isElite ? 1.25 : 1.0);
     const maxHP = Math.max(1, Math.round(spec.maxHP * hpMult));
     const effectiveAttack = Math.max(0, Math.round(spec.attack * atkMult));

@@ -119,6 +119,7 @@ export function getLoopScaling(loopLevel = 0) {
     return {
       loopLevel: 0,
       hpMult: 1,
+      bossHpMult: 1,
       atkMult: 1,
       speedMult: 1,
       rewardMult: 1,
@@ -133,6 +134,9 @@ export function getLoopScaling(loopLevel = 0) {
   return {
     loopLevel: lv,
     hpMult: 1 + 0.9 * lv + 0.25 * lv * lv,
+    // ボスは成長を引き継いだプレイヤーに溶かされないよう、周回ごとに別枠で上乗せする
+    // （周回1で通常倍率のさらに2.5倍、周回2で4倍、周回3で5.5倍）
+    bossHpMult: 1 + 1.5 * lv,
     atkMult: 1 + 0.45 * lv,
     speedMult: Math.min(1.45, 1 + 0.08 * lv),
     rewardMult: 1 + 0.65 * lv,
