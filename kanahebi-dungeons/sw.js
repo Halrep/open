@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kanahebi-dungeons-v26';
+const CACHE_NAME = 'kanahebi-dungeons-v27';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './js/world/overworld.js',
   './js/world/world2.js',
   './js/world/world3.js',
+  './js/world/world4.js',
   './js/world/bossArena.js',
   './js/combat/stealthAI.js',
   './js/combat/skills.js',

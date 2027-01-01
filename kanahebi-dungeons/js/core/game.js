@@ -11,6 +11,7 @@ import {
   WORLD2_CREST_ORDER,
   WORLD3_CRESTS,
   WORLD3_CREST_ORDER,
+  WORLD4_CREST_ORDER,
   ALL_CRESTS,
   BIOMES,
   WORLD2_BIOMES,
@@ -41,6 +42,7 @@ import {
 import { buildOverworld, getBiomeAt } from '../world/overworld.js';
 import { buildWorld2Overworld, getWorld2BiomeAt } from '../world/world2.js';
 import { buildWorld3Overworld, getWorld3BiomeAt, MOON_CYCLE } from '../world/world3.js';
+import { buildWorld4Overworld, getWorld4BiomeAt, TIDE_CYCLE } from '../world/world4.js';
 import { buildWorldBossArena, BOSS_ARENA_CONFIGS } from '../world/bossArena.js';
 import { findActiveHidingSpot, isPlayerStealthHidden } from '../world/hiding.js';
 import { updateStealthEnemyAI, isBackstabHit } from '../combat/stealthAI.js';
@@ -139,17 +141,20 @@ export class KanahebiGame {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // オーバーワールド構築（ワールド1・2・3）
+    // オーバーワールド構築（ワールド1・2・3・4）
     this.overworlds = {
       world1: buildOverworld(),
       world2: buildWorld2Overworld(),
       world3: buildWorld3Overworld(),
+      world4: buildWorld4Overworld(),
     };
     this.overworlds.world2.root.visible = false;
     this.overworlds.world3.root.visible = false;
+    this.overworlds.world4.root.visible = false;
     this.scene.add(this.overworlds.world1.root);
     this.scene.add(this.overworlds.world2.root);
     this.scene.add(this.overworlds.world3.root);
+    this.scene.add(this.overworlds.world4.root);
     this.currentWorldId = 'world1';
     this.overworld = this.overworlds.world1;
 
@@ -270,7 +275,10 @@ export class KanahebiGame {
     this.overworlds.world2.updateBossSeal(this.state.world2Crests);
     this.overworlds.world2.updateWorld3Gate(this.state.world3Unlocked);
     this.overworlds.world3.updateBossSeal(this.state.world3Crests);
+    this.overworlds.world3.updateWorld4Gate(this.state.world4Unlocked);
+    this.overworlds.world4.updateBossSeal(this.state.world4Crests);
     this.moonClock = 0;
+    this.tideClock = 0;
     this.playerRig.root.position.set(this.playerPos.x, 0, this.playerPos.z);
     this.populateTitleCreatures();
     this.updateCameraImmediate();
@@ -297,39 +305,49 @@ export class KanahebiGame {
   }
 
   getBiomeAtPos(x, z, worldId = this.currentWorldId) {
+    if (worldId === 'world4') return getWorld4BiomeAt(x, z);
     if (worldId === 'world3') return getWorld3BiomeAt(x, z);
     return worldId === 'world2' ? getWorld2BiomeAt(x, z) : getBiomeAt(x, z);
   }
 
   getCurrentCrestOrder(worldId = this.currentWorldId) {
+    if (worldId === 'world4') return WORLD4_CREST_ORDER;
     if (worldId === 'world3') return WORLD3_CREST_ORDER;
     return worldId === 'world2' ? WORLD2_CREST_ORDER : CREST_ORDER;
   }
 
   getCurrentCrests(worldId = this.currentWorldId) {
+    if (worldId === 'world4') return this.state?.world4Crests || [];
     if (worldId === 'world3') return this.state?.world3Crests || [];
     return worldId === 'world2' ? (this.state?.world2Crests || []) : (this.state?.crests || []);
   }
 
   isWorldUnlocked(worldId) {
+    if (worldId === 'world4') return !!this.state.world4Unlocked;
     if (worldId === 'world3') return !!this.state.world3Unlocked;
     if (worldId === 'world2') return !!this.state.world2Unlocked;
     return true;
   }
 
   isFinalDefeatedIn(worldId = this.currentWorldId) {
+    if (worldId === 'world4') return !!this.state.world4FinalBossDefeated;
     if (worldId === 'world3') return !!this.state.world3FinalBossDefeated;
     if (worldId === 'world2') return !!this.state.world2FinalBossDefeated;
     return !!this.state.finalBossDefeated;
   }
 
   fieldBgmFor(worldId = this.currentWorldId) {
+    if (worldId === 'world4') return 'world4Field';
     if (worldId === 'world3') return 'world3Field';
     return worldId === 'world2' ? 'world2Field' : 'field';
   }
 
   isNewMoon() {
     return this.currentWorldId === 'world3' && this.state?.moonPhase === 'new';
+  }
+
+  isHighTide() {
+    return this.currentWorldId === 'world4' && this.state?.tidePhase === 'high';
   }
 
   createInitialState(difficultyId = 'normal') {
@@ -343,10 +361,13 @@ export class KanahebiGame {
       world2FinalBossDefeated: false,
       world3Unlocked: false,
       world3FinalBossDefeated: false,
+      world4Unlocked: false,
+      world4FinalBossDefeated: false,
       loopLevel: 0,
       loopThemeName: '',
       loopThemeAccent: null,
       moonPhase: 'full',
+      tidePhase: 'low',
       lastVictoryWorld: 'world1',
       hp: GAME_CONFIG.baseMaxHP,
       maxHP: GAME_CONFIG.baseMaxHP,
@@ -392,6 +413,7 @@ export class KanahebiGame {
       crests: [],
       world2Crests: [],
       world3Crests: [],
+      world4Crests: [],
       healedShrines: [],
       dungeonProgress: createEmptyDungeonProgress(),
       mapMode: 'overworld',
@@ -460,7 +482,7 @@ export class KanahebiGame {
       sunSlabs: ow.sunSlabs.map((s) => ({ x: s.x / half, z: s.z / half })),
       hidingSpots: ow.hidingSpots.map((h) => ({ x: h.x / half, z: h.z / half, type: h.type })),
       shrines: ow.saveShrines.map((s) => ({ x: s.x / half, z: s.z / half })),
-      portals: ow.dungeonPortals.map((p) => ({
+      portals: [...ow.dungeonPortals, ...(ow.sealedEntrances || [])].map((p) => ({
         x: p.x / half,
         z: p.z / half,
         color: `#${p.color.toString(16).padStart(6, '0')}`,
@@ -662,13 +684,14 @@ export class KanahebiGame {
   // ゲーム開始・ロード・セーブ・復帰・タイトルへ
   // ============================================================
   setActiveWorld(worldId) {
-    const wid = ['world2', 'world3'].includes(worldId) ? worldId : 'world1';
+    const wid = ['world2', 'world3', 'world4'].includes(worldId) ? worldId : 'world1';
     this.currentWorldId = wid;
     this.state.worldId = wid;
     this.overworld = this.overworlds[wid];
     this.overworlds.world1.root.visible = wid === 'world1';
     this.overworlds.world2.root.visible = wid === 'world2';
     this.overworlds.world3.root.visible = wid === 'world3';
+    this.overworlds.world4.root.visible = wid === 'world4';
     this.spawnPoint = this.overworld.spawnPoint;
     this.bossArenaCenter = this.overworld.bossArenaCenter;
     this.bindOverworldRefs();
@@ -677,7 +700,10 @@ export class KanahebiGame {
     this.overworlds.world2.updateBossSeal(this.state.world2Crests);
     this.overworlds.world2.updateWorld3Gate(this.state.world3Unlocked);
     this.overworlds.world3.updateBossSeal(this.state.world3Crests);
+    this.overworlds.world3.updateWorld4Gate(this.state.world4Unlocked);
+    this.overworlds.world4.updateBossSeal(this.state.world4Crests);
     this.syncMoonVisual();
+    this.syncTideVisual();
   }
 
   syncMoonVisual() {
@@ -707,14 +733,48 @@ export class KanahebiGame {
     }
   }
 
+  syncTideVisual() {
+    const ow4 = this.overworlds?.world4;
+    if (!ow4 || !ow4.updateTideVisual) return;
+    const cycle = TIDE_CYCLE.lowSeconds + TIDE_CYCLE.highSeconds;
+    const t = (this.tideClock || 0) % cycle;
+    // 切り替わり前後2秒でなめらかに水位を上下させる
+    let level;
+    if (t < TIDE_CYCLE.lowSeconds - 2) level = 0;
+    else if (t < TIDE_CYCLE.lowSeconds) level = (t - (TIDE_CYCLE.lowSeconds - 2)) / 2;
+    else if (t < cycle - 2) level = 1;
+    else level = 1 - (t - (cycle - 2)) / 2;
+    ow4.updateTideVisual(level);
+  }
+
+  updateTidePhase(dt) {
+    if (this.currentWorldId !== 'world4') return;
+    this.tideClock = (this.tideClock || 0) + dt;
+    const cycle = TIDE_CYCLE.lowSeconds + TIDE_CYCLE.highSeconds;
+    const t = this.tideClock % cycle;
+    const next = t < TIDE_CYCLE.lowSeconds ? 'low' : 'high';
+    this.syncTideVisual();
+    if (next !== this.state.tidePhase) {
+      this.state.tidePhase = next;
+      this.callbacks.onBanner(next === 'high'
+        ? '🌊 満ち潮！浮きブイが浮上し、大波に気をつけろ！'
+        : '🏖️ 引き潮！海底の岩道と宝箱があらわれた！');
+      this.callbacks.onStateChange(this.state);
+    }
+  }
+
   switchWorld(targetWorldId, opts = {}) {
-    const wid = ['world2', 'world3'].includes(targetWorldId) ? targetWorldId : 'world1';
+    const wid = ['world2', 'world3', 'world4'].includes(targetWorldId) ? targetWorldId : 'world1';
     if (wid === 'world2' && !this.state.world2Unlocked) {
       this.callbacks.onBanner('🔒 ワールド1の最終ボス『大カラス王』をたおすと解放されます');
       return false;
     }
     if (wid === 'world3' && !this.state.world3Unlocked) {
       this.callbacks.onBanner('🔒 ワールド2の最終ボス『大トンビ王』をたおすと解放されます');
+      return false;
+    }
+    if (wid === 'world4' && !this.state.world4Unlocked) {
+      this.callbacks.onBanner('🔒 ワールド3の最終ボス『大フクロウ王』をたおすと解放されます');
       return false;
     }
     if (this.timers.transitionLock > 0 && !opts.force) return false;
@@ -740,10 +800,16 @@ export class KanahebiGame {
       let sp = { x: -14, z: 16 };
       if (wid === 'world1' && opts.toGate) sp = { x: 17.5, z: -25.5 };
       if (wid === 'world2' && opts.toGate && prevWorldId === 'world3') sp = { x: -3, z: -27.5 };
+      if (wid === 'world3' && opts.toGate && prevWorldId === 'world4') sp = { x: -3, z: -27.5 };
       if (wid === 'world3') {
         this.state.moonPhase = 'full';
         this.moonClock = 0;
         this.syncMoonVisual();
+      }
+      if (wid === 'world4') {
+        this.state.tidePhase = 'low';
+        this.tideClock = 0;
+        this.syncTideVisual();
       }
       this.playerPos = { x: sp.x, z: sp.z };
       this.playerY = 0;
@@ -756,7 +822,17 @@ export class KanahebiGame {
       this.timers.windGustCd = 5.5;
 
       // ワールド遷移時は到着ワールドの基準祠を更新
-      if (wid === 'world3') {
+      if (wid === 'world4') {
+        this.state.lastShrine = {
+          worldId: 'world4',
+          mode: 'overworld',
+          dungeonId: null,
+          roomIndex: 0,
+          x: -12,
+          z: 22,
+          label: '砂浜の祠',
+        };
+      } else if (wid === 'world3') {
         this.state.lastShrine = {
           worldId: 'world3',
           mode: 'overworld',
@@ -798,11 +874,13 @@ export class KanahebiGame {
       this.syncStateStats();
       this.syncMinimap();
       this.saveAuto();
-      this.callbacks.onBanner(wid === 'world3'
-        ? '🌙 ワールド3『月影の樹海』へようこそ！満月と新月を味方につけろ！'
-        : (wid === 'world2'
+      this.callbacks.onBanner(wid === 'world4'
+        ? '🌊 ワールド4『潮騒の磯とタイドプール』へようこそ！潮の満ち引きを味方につけろ！'
+        : (wid === 'world3'
+          ? '🌙 ワールド3『月影の樹海』へようこそ！満月と新月を味方につけろ！'
+          : (wid === 'world2'
           ? '⛰️ ワールド2『裏山と大渓谷』へようこそ！目指せ・大トンビ王！'
-          : '🏡 ワールド1『はじまりの庭』へ戻った！'));
+            : '🏡 ワールド1『はじまりの庭』へ戻った！')));
       this.callbacks.onStateChange(this.state);
       if (this.callbacks.onFade) this.callbacks.onFade(false);
     };
@@ -817,7 +895,7 @@ export class KanahebiGame {
 
   switchWorldFromPause() {
     if (!this.state.world2Unlocked || this.isBossFightActive()) return;
-    const order = ['world1', 'world2', 'world3'].filter((w) => this.isWorldUnlocked(w));
+    const order = ['world1', 'world2', 'world3', 'world4'].filter((w) => this.isWorldUnlocked(w));
     const idx = order.indexOf(this.currentWorldId);
     const target = order[(idx + 1) % order.length];
     this.resumeGame();
@@ -842,6 +920,16 @@ export class KanahebiGame {
     this.state.phase = 'playing';
     this.lastTime = performance.now();
     this.switchWorld('world3', { immediate: true, force: true });
+  }
+
+  enterWorld4FromVictory() {
+    this.state.world4Unlocked = true;
+    this.overworlds.world3.updateWorld4Gate(true);
+    this.state.hp = this.state.maxHP;
+    this.phase = 'playing';
+    this.state.phase = 'playing';
+    this.lastTime = performance.now();
+    this.switchWorld('world4', { immediate: true, force: true });
   }
 
   applyLoopCanvasFilter() {
@@ -870,17 +958,21 @@ export class KanahebiGame {
     this.state.crests = [];
     this.state.world2Crests = [];
     this.state.world3Crests = [];
+    this.state.world4Crests = [];
     this.state.finalBossDefeated = false;
     this.state.world2FinalBossDefeated = false;
     this.state.world3FinalBossDefeated = false;
+    this.state.world4FinalBossDefeated = false;
     this.state.world2Unlocked = false;
     this.state.world3Unlocked = false;
+    this.state.world4Unlocked = false;
     this.state.dungeonProgress = createEmptyDungeonProgress();
     this.state.healedShrines = [];
     this.state.hp = this.state.maxHP;
     this.state.potionCharge = this.state.potionMaxCharge;
     this.overworlds.world1?.updateWorldGate?.(false);
     this.overworlds.world2?.updateWorld3Gate?.(false);
+    this.overworlds.world3?.updateWorld4Gate?.(false);
 
     this.mapMode = 'overworld';
     this.currentDungeonId = null;
@@ -1005,12 +1097,15 @@ export class KanahebiGame {
       crests: [...this.state.crests],
       world2Crests: [...this.state.world2Crests],
       world3Crests: [...this.state.world3Crests],
+      world4Crests: [...this.state.world4Crests],
       healedShrines: [...(this.state.healedShrines || [])],
       worldId: this.currentWorldId,
       world2Unlocked: !!this.state.world2Unlocked,
       world2FinalBossDefeated: !!this.state.world2FinalBossDefeated,
       world3Unlocked: !!this.state.world3Unlocked,
       world3FinalBossDefeated: !!this.state.world3FinalBossDefeated,
+      world4Unlocked: !!this.state.world4Unlocked,
+      world4FinalBossDefeated: !!this.state.world4FinalBossDefeated,
       loopLevel: Math.max(0, Math.floor(this.state.loopLevel || 0)),
       dungeonProgress: this.state.dungeonProgress,
       location: {
@@ -1085,11 +1180,14 @@ export class KanahebiGame {
     this.state.crests = [...data.crests];
     this.state.world2Crests = Array.isArray(data.world2Crests) ? [...data.world2Crests] : [];
     this.state.world3Crests = Array.isArray(data.world3Crests) ? [...data.world3Crests] : [];
+    this.state.world4Crests = Array.isArray(data.world4Crests) ? [...data.world4Crests] : [];
     this.state.healedShrines = Array.isArray(data.healedShrines) ? [...data.healedShrines] : [];
     this.state.world2Unlocked = !!(data.world2Unlocked || data.finalBossDefeated);
     this.state.world2FinalBossDefeated = !!data.world2FinalBossDefeated;
     this.state.world3Unlocked = !!(data.world3Unlocked || data.world2FinalBossDefeated);
     this.state.world3FinalBossDefeated = !!data.world3FinalBossDefeated;
+    this.state.world4Unlocked = !!(data.world4Unlocked || data.world3FinalBossDefeated);
+    this.state.world4FinalBossDefeated = !!data.world4FinalBossDefeated;
     this.state.loopLevel = Math.max(0, Math.floor(data.loopLevel || 0));
     this.applyLoopCanvasFilter();
     this.state.dungeonProgress = data.dungeonProgress;
@@ -1103,7 +1201,7 @@ export class KanahebiGame {
     this.moveInput = { x: 0, z: 0 };
 
     const loc = data.location || { worldId: 'world1', mode: 'overworld', x: -12, z: 22 };
-    const wantWorld = ['world2', 'world3'].includes(loc.worldId) ? loc.worldId : (['world2', 'world3'].includes(data.worldId) ? data.worldId : 'world1');
+    const wantWorld = ['world2', 'world3', 'world4'].includes(loc.worldId) ? loc.worldId : (['world2', 'world3', 'world4'].includes(data.worldId) ? data.worldId : 'world1');
     const loadWorldId = this.isWorldUnlocked(wantWorld) ? wantWorld : 'world1';
     this.setActiveWorld(loadWorldId);
 
@@ -1118,6 +1216,7 @@ export class KanahebiGame {
       this.overworlds.world1.root.visible = false;
       this.overworlds.world2.root.visible = false;
       this.overworlds.world3.root.visible = false;
+      this.overworlds.world4.root.visible = false;
       this.enterDungeonRoomImmediate(loc.dungeonId, loc.roomIndex || 0, loc.x, loc.z);
     } else {
       this.mapMode = 'overworld';
@@ -1140,7 +1239,7 @@ export class KanahebiGame {
     this.updateQuestDisplay();
     this.syncStateStats();
     this.syncMinimap();
-    const wTag = this.currentWorldId === 'world3' ? 'W3 ' : (this.currentWorldId === 'world2' ? 'W2 ' : '');
+    const wTag = this.currentWorldId === 'world4' ? 'W4 ' : (this.currentWorldId === 'world3' ? 'W3 ' : (this.currentWorldId === 'world2' ? 'W2 ' : ''));
     const cCount = this.getCurrentCrests().length;
     this.callbacks.onBanner(`📂 冒険を再開！（${wTag}Lv.${this.state.level} / 紋章 ${cCount}/4）`);
     this.callbacks.onStateChange(this.state);
@@ -1168,7 +1267,7 @@ export class KanahebiGame {
     this.bossIntroShown = false;
     this.finalBossSpawned = false;
 
-    const targetWorld = ['world2', 'world3'].includes(sh.worldId) && this.isWorldUnlocked(sh.worldId) ? sh.worldId : 'world1';
+    const targetWorld = ['world2', 'world3', 'world4'].includes(sh.worldId) && this.isWorldUnlocked(sh.worldId) ? sh.worldId : 'world1';
     this.setActiveWorld(targetWorld);
 
     if (sh.mode === 'dungeon' && sh.dungeonId && this.extensions.dungeonEngine) {
@@ -1177,6 +1276,7 @@ export class KanahebiGame {
       this.overworlds.world1.root.visible = false;
       this.overworlds.world2.root.visible = false;
       this.overworlds.world3.root.visible = false;
+      this.overworlds.world4.root.visible = false;
       this.enterDungeonRoomImmediate(sh.dungeonId, sh.roomIndex || 0, sh.x, sh.z);
     } else {
       this.mapMode = 'overworld';
@@ -1378,6 +1478,7 @@ export class KanahebiGame {
     this.overworlds.world1.root.visible = false;
     this.overworlds.world2.root.visible = false;
     this.overworlds.world3.root.visible = false;
+    this.overworlds.world4.root.visible = false;
     this.compassArrow.visible = false;
 
     this.mapMode = 'dungeon';
@@ -1503,10 +1604,12 @@ export class KanahebiGame {
       this.callbacks.onStateChange(this.state);
       if (this.callbacks.onFade) this.callbacks.onFade(false);
 
-      const worldIcon = this.currentWorldId === 'world3' ? '🌙' : (this.currentWorldId === 'world2' ? '⛰️' : '🏡');
-      const worldTitle = this.currentWorldId === 'world3'
-        ? 'W3 月影の樹海'
-        : (this.currentWorldId === 'world2' ? 'W2 裏山と大渓谷' : 'W1 はじまりの庭');
+      const worldIcon = this.currentWorldId === 'world4' ? '🌊' : (this.currentWorldId === 'world3' ? '🌙' : (this.currentWorldId === 'world2' ? '⛰️' : '🏡'));
+      const worldTitle = this.currentWorldId === 'world4'
+        ? 'W4 潮騒の磯とタイドプール'
+        : (this.currentWorldId === 'world3'
+          ? 'W3 月影の樹海'
+          : (this.currentWorldId === 'world2' ? 'W2 裏山と大渓谷' : 'W1 はじまりの庭'));
       const sub = clearedBoss
         ? `⚔️ 撃破した『${clearedBoss.icon || ''}${clearedBoss.name}』がワールドにも現れた！`
         : `${area.name} へ帰還した！`;
@@ -1542,8 +1645,12 @@ export class KanahebiGame {
   // ワールド最終ボス専用アリーナ遷移（乱入ゼロ・完全タイマン決戦）
   // ============================================================
   enterWorldBossArena(worldId = this.currentWorldId) {
+    if (worldId === 'world4') {
+      this.callbacks.onBanner('🔒 大イワガニ王の潮騒闘技場は潮の封印で閉ざされている…（近日開放）');
+      return;
+    }
     if (this.timers.transitionLock > 0) return;
-    const wid = ['world2', 'world3'].includes(worldId) ? worldId : 'world1';
+    const wid = ['world2', 'world3', 'world4'].includes(worldId) ? worldId : 'world1';
     const cfg = BOSS_ARENA_CONFIGS[wid] || BOSS_ARENA_CONFIGS.world1;
     const isRematch = this.isFinalDefeatedIn(wid);
     const portalColor = parseInt(cfg.accent.replace('#', ''), 16) || 0xa855f7;
@@ -1578,7 +1685,7 @@ export class KanahebiGame {
   }
 
   enterWorldBossArenaImmediate(worldId = this.currentWorldId) {
-    const wid = ['world2', 'world3'].includes(worldId) ? worldId : 'world1';
+    const wid = ['world2', 'world3', 'world4'].includes(worldId) ? worldId : 'world1';
     const cfg = BOSS_ARENA_CONFIGS[wid] || BOSS_ARENA_CONFIGS.world1;
     const isRematch = this.isFinalDefeatedIn(wid);
 
@@ -1588,6 +1695,7 @@ export class KanahebiGame {
     this.overworlds.world1.root.visible = false;
     this.overworlds.world2.root.visible = false;
     this.overworlds.world3.root.visible = false;
+    this.overworlds.world4.root.visible = false;
     this.compassArrow.visible = false;
 
     if (wid !== this.currentWorldId) {
@@ -1701,10 +1809,12 @@ export class KanahebiGame {
       if (!opts.immediate && this.callbacks.onFade) this.callbacks.onFade(false);
 
       if (!opts.skipCinematic && this.callbacks.onCinematic) {
-        const worldIcon = this.currentWorldId === 'world3' ? '🌙' : (this.currentWorldId === 'world2' ? '⛰️' : '🏡');
-        const worldTitle = this.currentWorldId === 'world3'
-          ? 'W3 月影の樹海'
-          : (this.currentWorldId === 'world2' ? 'W2 裏山と大渓谷' : 'W1 はじまりの庭');
+        const worldIcon = this.currentWorldId === 'world4' ? '🌊' : (this.currentWorldId === 'world3' ? '🌙' : (this.currentWorldId === 'world2' ? '⛰️' : '🏡'));
+        const worldTitle = this.currentWorldId === 'world4'
+          ? 'W4 潮騒の磯とタイドプール'
+          : (this.currentWorldId === 'world3'
+            ? 'W3 月影の樹海'
+            : (this.currentWorldId === 'world2' ? 'W2 裏山と大渓谷' : 'W1 はじまりの庭'));
         const sub = defeatedBoss
           ? '🏆 決戦アリーナを制して帰還！祭壇からいつでも再戦できる！'
           : `${area.name} へ帰還した！態勢を整えて再挑戦しよう！`;
@@ -1739,6 +1849,35 @@ export class KanahebiGame {
   // 初期スポーン
   // ============================================================
   populateInitialCreatures() {
+    if (this.currentWorldId === 'world4') {
+      // 白い砂浜と流木ビーチ（SW）
+      for (let i = 0; i < 6; i++) this.spawnCreature('beachHopper', -16, 16, 12);
+      for (let i = 0; i < 3; i++) this.spawnCreature('sandCrab', -18, 12, 10);
+      for (let i = 0; i < 2; i++) this.spawnCreature('hermitCrab', -24, 18, 6);
+      this.spawnCreature('rainbowBeetle', -24, 10, 5);
+
+      // カラフルなタイドプール（NW）
+      for (let i = 0; i < 4; i++) this.spawnCreature('beachHopper', -16, -16, 12);
+      for (let i = 0; i < 3; i++) this.spawnCreature('starfishHunter', -16, -16, 11);
+      for (let i = 0; i < 2; i++) this.spawnCreature('seaUrchin', -20, -22, 7);
+
+      // 波しぶきの黒磯岬（SE）
+      for (let i = 0; i < 3; i++) this.spawnCreature('beachHopper', 18, 16, 10);
+      for (let i = 0; i < 3; i++) this.spawnCreature('seaUrchin', 18, 16, 10);
+      for (let i = 0; i < 2; i++) this.spawnCreature('sandCrab', 22, 22, 8);
+      this.spawnCreature('rainbowBeetle', 24, 20, 5);
+
+      // 古びた赤灯台の断崖（NE）
+      this.spawnCreature('hermitCrab', 12, -14, 4);
+      this.spawnCreature('starfishHunter', 28, -10, 4);
+      this.spawnCreature('seaUrchin', 20, -28, 4);
+      this.spawnCreature('sandCrab', 16, -26, 4);
+
+      this.spawnDefeatedFieldBosses();
+      this.spawnLoopOverworldMix();
+      return;
+    }
+
     if (this.currentWorldId === 'world3') {
       // ほたるの茂み（SW）
       for (let i = 0; i < 6; i++) this.spawnCreature('glowBug', -16, 16, 12);
@@ -1842,11 +1981,13 @@ export class KanahebiGame {
   spawnLoopOverworldMix() {
     const sc = getLoopScaling(this.state?.loopLevel || 0);
     if (sc.extraOverworldSpawns <= 0) return;
-    const mixPool = this.currentWorldId === 'world3'
+    const mixPool = this.currentWorldId === 'world4'
+      ? ['nightSpider', 'swampToad', 'falconGuard', 'viperScout', 'hornetScout', 'riverCrab']
+      : (this.currentWorldId === 'world3'
       ? ['soldierAnt', 'spider', 'bambooMantis', 'riverCrab', 'viperScout', 'hornetScout']
       : (this.currentWorldId === 'world2'
         ? ['nightSpider', 'nightMoth', 'swampToad', 'crowScout', 'snake', 'soldierAnt']
-        : ['bambooMantis', 'riverCrab', 'hornetScout', 'nightSpider', 'nightMoth', 'swampToad']);
+          : ['bambooMantis', 'riverCrab', 'hornetScout', 'nightSpider', 'nightMoth', 'swampToad']));
     const zones = [
       [-18, -16],
       [18, 16],
@@ -2430,8 +2571,9 @@ export class KanahebiGame {
       this.updateEffects(dt);
       this.updateAmbientMotes(dt);
       this.updateMoonPhase(dt);
+      this.updateTidePhase(dt);
       if (this.mapMode === 'overworld') {
-        if (this.currentWorldId === 'world2') {
+        if (this.currentWorldId === 'world2' || this.currentWorldId === 'world4') {
           this.updateOverworldHazards(dt);
         }
         this.updateRespawns(dt);
@@ -2709,6 +2851,16 @@ export class KanahebiGame {
             break;
           }
         }
+        for (const p of (this.overworld.sealedEntrances || [])) {
+          if (p.sealed && Math.hypot(this.playerPos.x - p.x, this.playerPos.z - p.z) <= p.radius) {
+            if (this.timers.sealHintCd <= 0) {
+              this.timers.sealHintCd = 2.6;
+              soundEngine.play('switchFail');
+              this.callbacks.onBanner(`🔒 『${p.name}』は潮の封印で閉ざされている…（近日開放）`);
+            }
+            break;
+          }
+        }
         const gates = [this.overworld.worldGate, ...(this.overworld.extraGates || [])];
         for (const gate of gates) {
           if (enteredDungeon) break;
@@ -2756,6 +2908,20 @@ export class KanahebiGame {
   updateOverworldHazards(dt) {
     if (this.timers.victoryDelay > 0) return;
     const areaId = this.state.currentArea?.id;
+    if (this.currentWorldId === 'world4') {
+      // 満ち潮の大波ハザード（予告円→波しぶき）
+      if (this.state.tidePhase === 'high') {
+        this.timers.worldHazardCd -= dt;
+        if (this.timers.worldHazardCd <= 0) {
+          this.timers.worldHazardCd = 5.2 + Math.random() * 2.6;
+          const lx = this.clampWorld(this.playerPos.x + (Math.random() * 2 - 1) * 2.4);
+          const lz = this.clampWorld(this.playerPos.z + (Math.random() * 2 - 1) * 2.4);
+          soundEngine.play('splash');
+          this.spawnHazard(lx, lz, 2.6, 1.15, Math.round(92 * this.currentDifficulty.enemyAtkMult), 0x06b6d4);
+        }
+      }
+      return;
+    }
     if (areaId === 'thunderCrag') {
       this.timers.worldHazardCd -= dt;
       if (this.timers.worldHazardCd <= 0) {
@@ -3668,9 +3834,11 @@ export class KanahebiGame {
       let victorySub = '新たな世界への扉が開く！';
       if (c.spec.kind === 'bossOwlKing') {
         this.state.world3FinalBossDefeated = true;
+        this.state.world4Unlocked = true;
         this.state.lastVictoryWorld = 'world3';
-        victorySub = '月影の樹海に朝が来た！';
-        this.callbacks.onBanner('🦉 最終ボス・大フクロウ王をたおした！！月影の樹海に朝が来た！！');
+        victorySub = '月影の樹海に朝が来た！真夏の海辺への潮騒ゲートが開いた！';
+        this.overworlds.world3.updateWorld4Gate(true);
+        this.callbacks.onBanner('🦉 最終ボス・大フクロウ王をたおした！！北の沼奥にワールド4『潮騒の磯とタイドプール』への潮騒ゲートが出現！');
       } else if (c.spec.kind === 'bossKiteKing') {
         this.state.world2FinalBossDefeated = true;
         this.state.world3Unlocked = true;
@@ -3739,21 +3907,24 @@ export class KanahebiGame {
           const crestId = this.dungeonCtx?.dungeon?.crestId;
           const crest = crestId ? ALL_CRESTS[crestId] : null;
           const dWorld = this.dungeonCtx?.dungeon?.world;
+          const isW4D = dWorld === 'world4';
           const isW3D = dWorld === 'world3';
           const isW2D = dWorld === 'world2';
-          const targetCrests = isW3D ? this.state.world3Crests : (isW2D ? this.state.world2Crests : this.state.crests);
-          const order = isW3D ? WORLD3_CREST_ORDER : (isW2D ? WORLD2_CREST_ORDER : CREST_ORDER);
+          const targetCrests = isW4D ? this.state.world4Crests : (isW3D ? this.state.world3Crests : (isW2D ? this.state.world2Crests : this.state.crests));
+          const order = isW4D ? WORLD4_CREST_ORDER : (isW3D ? WORLD3_CREST_ORDER : (isW2D ? WORLD2_CREST_ORDER : CREST_ORDER));
           if (crestId && !targetCrests.includes(crestId)) {
             targetCrests.push(crestId);
-            this.overworlds[isW3D ? 'world3' : (isW2D ? 'world2' : 'world1')].updateBossSeal(targetCrests);
+            this.overworlds[isW4D ? 'world4' : (isW3D ? 'world3' : (isW2D ? 'world2' : 'world1'))].updateBossSeal(targetCrests);
             soundEngine.play('crestGet');
             const total = targetCrests.length;
             if (total >= order.length) {
-              this.callbacks.onBanner(isW3D
+              this.callbacks.onBanner(isW4D
+                ? `🎉 ${crest.icon}『${crest.name}』入手！4つ全部揃った！大イワガニ王の封印が解けた！`
+                : (isW3D
                 ? `🎉 ${crest.icon}『${crest.name}』入手！4つ全部揃った！大フクロウ王の封印が解けた！`
                 : (isW2D
                   ? `🎉 ${crest.icon}『${crest.name}』入手！4つ全部揃った！大トンビ王の封印が解けた！`
-                  : `🎉 ${crest.icon}『${crest.name}』入手！4つ全部揃った！大カラス王の封印が解けた！`));
+                    : `🎉 ${crest.icon}『${crest.name}』入手！4つ全部揃った！大カラス王の封印が解けた！`)));
             } else {
               this.callbacks.onBanner(`🎉 ${crest.icon}『${crest.name}』入手！（${total}/4）外へのポータルが出現！`);
             }
@@ -4264,6 +4435,11 @@ export class KanahebiGame {
         if (Math.hypot(this.overworld.worldGate.x - this.playerPos.x, this.overworld.worldGate.z - this.playerPos.z) > 5) {
           target = this.overworld.worldGate;
         }
+      } else if (this.currentWorldId === 'world3' && this.state.world3FinalBossDefeated && this.state.world4Unlocked && !this.state.world4FinalBossDefeated) {
+        const w4Gate = (this.overworld.extraGates || []).find((g) => g.targetWorld === 'world4' && g.active);
+        if (w4Gate && Math.hypot(w4Gate.x - this.playerPos.x, w4Gate.z - this.playerPos.z) > 5) {
+          target = w4Gate;
+        }
       } else if (isW2 && this.state.world2FinalBossDefeated && this.state.world3Unlocked && !this.state.world3FinalBossDefeated) {
         const w3Gate = (this.overworld.extraGates || []).find((g) => g.targetWorld === 'world3' && g.active);
         if (w3Gate && Math.hypot(w3Gate.x - this.playerPos.x, w3Gate.z - this.playerPos.z) > 5) {
@@ -4300,6 +4476,10 @@ export class KanahebiGame {
     else if (biomeId === 'toxicSwamp') moteColor = 0xd8b4fe;
     else if (biomeId === 'elderWoods' || biomeId === 'elderMaze') moteColor = 0x6ee7b7;
     else if (biomeId === 'moonShrine' || biomeId === 'moonAltar') moteColor = 0xe0e7ff;
+    else if (biomeId === 'driftwoodBeach') moteColor = 0xfde68a;
+    else if (biomeId === 'tidePools') moteColor = 0x67e8f9;
+    else if (biomeId === 'blackReefCape') moteColor = 0x7dd3fc;
+    else if (biomeId === 'lighthouseCliff') moteColor = 0xfca5a5;
 
     for (const m of this.ambientMotes) {
       m.phase += dt * m.speed;
@@ -4329,6 +4509,20 @@ export class KanahebiGame {
       this.state.questProgress = r.hint || '謎を解いて奥へ進もう';
       return;
     }
+    if (this.currentWorldId === 'world4') {
+      const w4Count = this.state.world4Crests.length;
+      if (w4Count < WORLD4_CREST_ORDER.length) {
+        this.state.questText = '潮騒の磯を探検しよう！ダンジョンは潮の封印中…';
+        this.state.questProgress = `W4紋章: ${w4Count} / 4 ・ ${this.state.tidePhase === 'high' ? '満ち潮' : '引き潮'}`;
+      } else if (!this.state.world4FinalBossDefeated) {
+        this.state.questText = '北東『古灯台の断崖』で大イワガニ王をたおせ！';
+        this.state.questProgress = this.state.bossVisible ? '潮騒決戦！' : '封印解除！北東へ';
+      } else {
+        this.state.questText = '潮騒の磯に平和が戻った！探索をつづけよう';
+        this.state.questProgress = 'コンプリート！';
+      }
+      return;
+    }
     if (this.currentWorldId === 'world3') {
       const w3Count = this.state.world3Crests.length;
       if (w3Count < WORLD3_CREST_ORDER.length) {
@@ -4337,9 +4531,12 @@ export class KanahebiGame {
       } else if (!this.state.world3FinalBossDefeated) {
         this.state.questText = '北東『月の祭壇』で大フクロウ王をたおせ！';
         this.state.questProgress = this.state.bossVisible ? '月夜決戦！' : '封印解除！北東へ';
+      } else if (this.state.world4Unlocked && !this.state.world4FinalBossDefeated) {
+        this.state.questText = '北の沼奥の青いゲートからW4『潮騒の磯とタイドプール』へ！';
+        this.state.questProgress = 'W4解放済み！';
       } else {
-        this.state.questText = '夜の森に朝が来た！3つの世界を完全制覇！';
-        this.state.questProgress = '完全制覇！';
+        this.state.questText = '夜の森に朝が来た！探索をつづけよう';
+        this.state.questProgress = 'コンプリート！';
       }
       return;
     }

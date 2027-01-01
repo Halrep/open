@@ -5,7 +5,7 @@ export const AUTO_SAVE_KEY = 'kanahebi-dungeons-slot-auto-v2';
 export const MANUAL_SAVE_KEY = 'kanahebi-dungeons-slot-manual-v2';
 export const CURRENT_SCHEMA_VERSION = 4;
 
-const VALID_WORLD_IDS = new Set(['world1', 'world2', 'world3']);
+const VALID_WORLD_IDS = new Set(['world1', 'world2', 'world3', 'world4']);
 function normalizeWorldId(raw, fallback = 'world1') {
   return VALID_WORLD_IDS.has(raw) ? raw : fallback;
 }
@@ -23,6 +23,10 @@ const DUNGEON_IDS = [
   'toxicSwamp',
   'elderMaze',
   'moonAltar',
+  'hermitFortress',
+  'coralTideCorridor',
+  'pearlCavern',
+  'lighthouseSteps',
 ];
 
 const SKILL_IDS = ['tackle', 'tongueHook', 'sunBeam', 'moltStealth'];
@@ -96,6 +100,9 @@ export function loadMeta(storageArg) {
     world3TotalWins: 0,
     world3BestClearSeconds: null,
     world3BestClearDifficulty: null,
+    world4TotalWins: 0,
+    world4BestClearSeconds: null,
+    world4BestClearDifficulty: null,
     highestLevel: 1,
     bestLoopLevel: 0,
     heroSkin: 'kanahebi',
@@ -121,6 +128,9 @@ export function loadMeta(storageArg) {
       world3TotalWins: typeof parsed.world3TotalWins === 'number' ? parsed.world3TotalWins : 0,
       world3BestClearSeconds: typeof parsed.world3BestClearSeconds === 'number' ? parsed.world3BestClearSeconds : null,
       world3BestClearDifficulty: typeof parsed.world3BestClearDifficulty === 'string' ? parsed.world3BestClearDifficulty : null,
+      world4TotalWins: typeof parsed.world4TotalWins === 'number' ? parsed.world4TotalWins : 0,
+      world4BestClearSeconds: typeof parsed.world4BestClearSeconds === 'number' ? parsed.world4BestClearSeconds : null,
+      world4BestClearDifficulty: typeof parsed.world4BestClearDifficulty === 'string' ? parsed.world4BestClearDifficulty : null,
       highestLevel: typeof parsed.highestLevel === 'number' ? parsed.highestLevel : 1,
       bestLoopLevel: typeof parsed.bestLoopLevel === 'number' ? Math.max(0, Math.floor(parsed.bestLoopLevel)) : 0,
       heroSkin: parsed.heroSkin === 'swordsman' ? 'swordsman' : 'kanahebi',
@@ -180,11 +190,14 @@ export function saveGameSlot(slotType, snapshot, storageArg) {
     crests: Array.isArray(snapshot.crests) ? [...snapshot.crests] : [],
     world2Crests: Array.isArray(snapshot.world2Crests) ? [...snapshot.world2Crests] : [],
     world3Crests: Array.isArray(snapshot.world3Crests) ? [...snapshot.world3Crests] : [],
+    world4Crests: Array.isArray(snapshot.world4Crests) ? [...snapshot.world4Crests] : [],
     worldId,
     world2Unlocked: !!(snapshot.world2Unlocked || snapshot.finalBossDefeated),
     world2FinalBossDefeated: !!snapshot.world2FinalBossDefeated,
     world3Unlocked: !!(snapshot.world3Unlocked || snapshot.world2FinalBossDefeated),
     world3FinalBossDefeated: !!snapshot.world3FinalBossDefeated,
+    world4Unlocked: !!(snapshot.world4Unlocked || snapshot.world3FinalBossDefeated),
+    world4FinalBossDefeated: !!snapshot.world4FinalBossDefeated,
     loopLevel: Math.max(0, Math.floor(snapshot.loopLevel || 0)),
     dungeonProgress: normalizeDungeonProgress(snapshot.dungeonProgress),
     location: snapshot.location && typeof snapshot.location === 'object'
@@ -242,6 +255,8 @@ export function loadGameSlot(slotType, storageArg) {
       world2FinalBossDefeated,
       world3Unlocked: !!(parsed.world3Unlocked || world2FinalBossDefeated),
       world3FinalBossDefeated: !!parsed.world3FinalBossDefeated,
+      world4Unlocked: !!(parsed.world4Unlocked || parsed.world3FinalBossDefeated),
+      world4FinalBossDefeated: !!parsed.world4FinalBossDefeated,
       loopLevel: typeof parsed.loopLevel === 'number' ? Math.max(0, Math.floor(parsed.loopLevel)) : 0,
       enchantRanks: parsed.enchantRanks && typeof parsed.enchantRanks === 'object' ? { ...parsed.enchantRanks } : {},
       unlockedSkills,
@@ -249,6 +264,7 @@ export function loadGameSlot(slotType, storageArg) {
       crests: Array.isArray(parsed.crests) ? [...parsed.crests] : [],
       world2Crests: Array.isArray(parsed.world2Crests) ? [...parsed.world2Crests] : [],
       world3Crests: Array.isArray(parsed.world3Crests) ? [...parsed.world3Crests] : [],
+      world4Crests: Array.isArray(parsed.world4Crests) ? [...parsed.world4Crests] : [],
       dungeonProgress: normalizeDungeonProgress(parsed.dungeonProgress),
       location: parsed.location && typeof parsed.location === 'object'
         ? {
@@ -279,10 +295,12 @@ export function getSaveSummaries(storageArg) {
       worldId: slot.worldId || 'world1',
       world2Unlocked: !!slot.world2Unlocked,
       world3Unlocked: !!slot.world3Unlocked,
+      world4Unlocked: !!slot.world4Unlocked,
       loopLevel: slot.loopLevel || 0,
       crestsCount: Array.isArray(slot.crests) ? slot.crests.length : 0,
       world2CrestsCount: Array.isArray(slot.world2Crests) ? slot.world2Crests.length : 0,
       world3CrestsCount: Array.isArray(slot.world3Crests) ? slot.world3Crests.length : 0,
+      world4CrestsCount: Array.isArray(slot.world4Crests) ? slot.world4Crests.length : 0,
       skillsCount: Array.isArray(slot.unlockedSkills) ? slot.unlockedSkills.length : 0,
       difficulty: slot.difficulty || 'normal',
       locationLabel: slot.location?.label || slot.lastShrine?.label || 'はじまりの草むら',

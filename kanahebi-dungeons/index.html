@@ -15,7 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=25" />
+  <link rel="stylesheet" href="./styles.css?v=27" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -261,6 +261,10 @@
         <div class="section-label">あつめた紋章（W3）</div>
         <div id="pause-crests-w3" class="enchant-pills"></div>
       </div>
+      <div id="pause-crests-w4-sec" class="build-section hidden">
+        <div class="section-label">あつめた紋章（W4）</div>
+        <div id="pause-crests-w4" class="enchant-pills"></div>
+      </div>
       <div class="build-section">
         <div class="section-label">スペシャル技</div>
         <div id="pause-skills" class="enchant-pills"></div>
@@ -316,6 +320,7 @@
             <button type="button" class="book-tab" data-world="world1">W1</button>
             <button type="button" class="book-tab" data-world="world2">W2</button>
             <button type="button" class="book-tab" data-world="world3">W3</button>
+            <button type="button" class="book-tab" data-world="world4">W4</button>
           </div>
         </div>
       </div>
@@ -333,7 +338,7 @@
     <div class="modal-inner title-inner">
       <div class="title-logo-block">
         <h1 class="game-title">カナヘビ・ダンジョンズ</h1>
-        <p class="game-subtitle">はじまりの庭・大渓谷・月影の樹海</p>
+        <p class="game-subtitle">はじまりの庭・大渓谷・月影の樹海・潮騒の磯</p>
       </div>
 
       <div id="title-record" class="record-pill hidden"></div>
@@ -388,6 +393,7 @@
       <div class="btn-row">
         <button id="btn-goto-world2" class="primary-btn world2-btn hidden" type="button">ワールド2『裏山と大渓谷』へ！</button>
         <button id="btn-goto-world3" class="primary-btn world3-btn hidden" type="button">ワールド3『月影の樹海』へ！</button>
+        <button id="btn-goto-world4" class="primary-btn world4-btn hidden" type="button">ワールド4『潮騒の磯とタイドプール』へ！</button>
         <button id="btn-next-loop" class="primary-btn loop-btn hidden" type="button">異界ループ +1 へ挑む！</button>
         <button id="btn-endless" class="secondary-btn" type="button">もっと探索をつづける</button>
         <button id="btn-victory-restart" class="primary-btn small" type="button">もういちど最初から</button>
@@ -408,6 +414,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ui.js?v=25"></script>
+  <script type="module" src="./js/ui.js?v=27"></script>
 </body>
 </html>

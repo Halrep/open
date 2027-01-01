@@ -212,6 +212,17 @@ export function buildWorld3Overworld() {
     x: -18, z: 25.5, radius: 2.2, targetWorld: 'world2', label: returnGateLabel, active: true, mesh: returnGateMesh,
   };
 
+  // 8.6 ワールド4『潮騒の磯とタイドプール』へのゲート（大フクロウ王撃破後に出現）
+  const w4GateLabel = '🌊 ワールド4『潮騒の磯とタイドプール』へ';
+  const w4GateMesh = buildWorldGate(0x22d3ee, w4GateLabel);
+  w4GateMesh.position.set(-3, 0, -31);
+  w4GateMesh.rotation.y = 0;
+  w4GateMesh.visible = false;
+  root.add(w4GateMesh);
+  const worldGate4 = {
+    x: -3, z: -31, radius: 2.2, targetWorld: 'world4', label: w4GateLabel, active: false, mesh: w4GateMesh,
+  };
+
   // 9. 月の祭壇（最終ボスアリーナ＋4紋章封印バリア）
   const bossArenaCenter = { x: 21, z: -21 };
   const bossArenaRadius = 7.8;
@@ -294,6 +305,11 @@ export function buildWorld3Overworld() {
     worldGate.mesh.visible = true;
   }
 
+  function updateWorld4Gate(unlocked) {
+    worldGate4.active = !!unlocked;
+    worldGate4.mesh.visible = !!unlocked;
+  }
+
   // 月の満ち欠けの見た目（満月: 月が明るくリングが光る / 新月: 暗い）
   function updateMoonPhase(isFull) {
     moonMat.emissiveIntensity = isFull ? 1.3 : 0.12;
@@ -328,6 +344,7 @@ export function buildWorld3Overworld() {
     saveShrines,
     dungeonPortals,
     worldGate,
+    extraGates: [worldGate4],
     spawnPoint: { x: -14, z: 16 },
     bossArenaCenter,
     bossArenaRadius,
@@ -336,6 +353,7 @@ export function buildWorld3Overworld() {
     elderTrees,
     updateBossSeal,
     updateWorldGate,
+    updateWorld4Gate,
     updateMoonPhase,
     minimapColors: {
       nw: '#3b0764',

@@ -170,9 +170,11 @@ function drawOverworldMinimap(ctx, w, h, mm) {
   for (const gate of allGates) {
     const gx = toX(gate.x);
     const gz = toZ(gate.z);
-    ctx.fillStyle = gate.targetWorld === 'world3'
-      ? '#a5b4fc'
-      : (gate.targetWorld === 'world2' ? '#facc15' : '#4ade80');
+    ctx.fillStyle = gate.targetWorld === 'world4'
+      ? '#22d3ee'
+      : (gate.targetWorld === 'world3'
+        ? '#a5b4fc'
+        : (gate.targetWorld === 'world2' ? '#facc15' : '#4ade80'));
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -183,7 +185,7 @@ function drawOverworldMinimap(ctx, w, h, mm) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#0f172a';
-    ctx.fillText(gate.targetWorld === 'world3' ? '🌙' : '★', gx, gz + 0.5);
+    ctx.fillText(gate.targetWorld === 'world4' ? '🌊' : (gate.targetWorld === 'world3' ? '🌙' : '★'), gx, gz + 0.5);
   }
 
   // ボスアリーナ封印/リング
