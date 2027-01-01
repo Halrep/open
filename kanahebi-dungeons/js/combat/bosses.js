@@ -65,12 +65,12 @@ export function updateBossAI(game, c, dt) {
         c.x = c.homeX;
         c.z = c.homeZ;
         c.enragedTriggered = false;
-        c.airborne = ['bossGreatSpider', 'bossGiantToad', 'bossEagleGeneral', 'bossMoonSpider'].includes(c.spec.kind) || (c.spec.kind === 'bossTwinCrow' && c.twinRole === 'hover');
+        c.airborne = ['bossGreatSpider', 'bossGiantToad', 'bossEagleGeneral', 'bossMoonSpider', 'giantSeagull'].includes(c.spec.kind) || (c.spec.kind === 'bossTwinCrow' && c.twinRole === 'hover');
         c.highAltitude = ['bossGiantToad', 'bossEagleGeneral', 'bossMoonSpider'].includes(c.spec.kind);
-        c.gimmickShield = ['bossBlueSnake', 'bossGiantToad', 'bossEagleGeneral', 'bossGreatMoth', 'bossMoonSpider', 'bossShadowOwl', 'giantMoray'].includes(c.spec.kind) || (c.spec.kind === 'bossTwinCrow' && c.twinRole !== 'hover');
-        c.darkBarrier = c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'bossMoonSpider' || c.spec.kind === 'bossOctopusMonk';
+        c.gimmickShield = ['bossBlueSnake', 'bossGiantToad', 'bossEagleGeneral', 'bossGreatMoth', 'bossMoonSpider', 'bossShadowOwl', 'giantMoray', 'giantSeagull'].includes(c.spec.kind) || (c.spec.kind === 'bossTwinCrow' && c.twinRole !== 'hover');
+        c.darkBarrier = c.spec.kind === 'bossGoldenSnake' || c.spec.kind === 'bossMoonSpider' || c.spec.kind === 'bossOctopusMonk' || c.spec.kind === 'glowJelly';
         c.shadowVeil = c.spec.kind === 'bossGreatMoth' || c.spec.kind === 'bossShadowOwl';
-        c.armorActive = c.spec.kind === 'bossQueenAnt' || c.spec.kind === 'bossHornetQueen' || c.spec.kind === 'bossVenomToad' || c.spec.kind === 'giantSandCrab' || c.spec.kind === 'bossHermitFortress';
+        c.armorActive = c.spec.kind === 'bossQueenAnt' || c.spec.kind === 'bossHornetQueen' || c.spec.kind === 'bossVenomToad' || c.spec.kind === 'giantSandCrab' || c.spec.kind === 'bossHermitFortress' || c.spec.kind === 'bossSpinyLobster' || c.spec.kind === 'bossMantisShrimp';
         c.stunTimer = 0;
         c.breakImmuneTimer = 0;
         c.breakDamageTaken = 0;
@@ -203,6 +203,19 @@ export function updateBossAI(game, c, dt) {
       break;
     case 'bossOctopusMonk':
       updateOctopusMonk(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    // ワールド4 ボス群（PR3: ⑮真珠窟・⑯古灯台の石段）
+    case 'glowJelly':
+      updateGlowJelly(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'bossSpinyLobster':
+      updateSpinyLobster(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'giantSeagull':
+      updateGiantSeagull(game, c, tx, tz, dist, nx, nz, dt, spdMult);
+      break;
+    case 'bossMantisShrimp':
+      updateMantisShrimp(game, c, tx, tz, dist, nx, nz, dt, spdMult);
       break;
     default:
       break;
@@ -1608,6 +1621,162 @@ function updateOctopusMonk(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
     return;
   }
   chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.12 : 1.0), dt);
+}
+
+// ============================================================
+// ワールド4 ダンジョン⑮・⑯ 中ボス＆ボス
+// ============================================================
+function updateGlowJelly(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  if (!c.darkBarrier && c.bossTimer >= 6.8) {
+    c.darkBarrier = true;
+    c.requiresLv2Beam = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🛡 光の膜再生！真ビームで焼き切れ！', c.x, 3.0, c.z, '#67e8f9', true);
+  }
+  c.rig.setAlertState(c.darkBarrier ? 'barrier' : null);
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1) {
+      c.attackCd = 2.4;
+      game.spawnHazard(tx, tz, 2.9, 1.05, c.effectiveAttack * 0.85, 0x22d3ee, { linger: 2.2, slow: true });
+      soundEngine.play('splash');
+      game.emitFloatingText('🪼 電撃パルス！', c.x, 3.0, c.z, '#a5f3fc', false);
+      return;
+    }
+    c.telegraphLeft = 0.82;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.6, 0x06b6d4);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
+}
+
+function updateSpinyLobster(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  const enraged = c.hp <= c.maxHP * 0.5;
+  if (enraged && !c.enragedTriggered) {
+    c.enragedTriggered = true;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🦞 大イセエビが激昂！『💥極・突進タックル(Lv.3)』で真珠の甲殻を砕き続けろ！');
+  }
+  if (!c.armorActive && c.bossTimer >= (enraged ? 5.5 : 6.8)) {
+    c.armorActive = true;
+    c.requiresLv3Tackle = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🛡 真珠の甲殻再生！極タックルで砕け！', c.x, 3.6, c.z, '#f5d0fe', true);
+  }
+  c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+  c.novaCd = Math.max(0, (c.novaCd ?? 11.0) - dt);
+  if (c.novaCd <= 0) {
+    c.novaCd = enraged ? 9.5 : 11.5;
+    game.spawnHazard(c.x, c.z, 9.4, 2.0, c.effectiveAttack * 1.2, 0x155e75, { isDarkNova: true, requiresLv2Stealth: true });
+    soundEngine.play('windGust');
+    game.callbacks.onBanner('🦞 触角の大波動！『🌑真・脱皮ステルス(Lv.2)』以上ですり抜けろ！');
+    return;
+  }
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1) {
+      c.attackCd = enraged ? 1.9 : 2.4;
+      for (let i = 0; i < (enraged ? 3 : 2); i++) {
+        const ang = (i * Math.PI * 2) / (enraged ? 3 : 2) + game.animClock * 1.2;
+        game.spawnHazard(tx + Math.cos(ang) * 3.0, tz + Math.sin(ang) * 3.0, 2.8, 1.25, c.effectiveAttack * 0.9, 0xdc2626, { linger: 2.6, slow: true });
+      }
+      soundEngine.play('splash');
+      game.emitFloatingText('🦞 触角スラム！', c.x, 3.6, c.z, '#fda4af', false);
+      return;
+    }
+    c.telegraphLeft = enraged ? 0.75 : 0.88;
+    game.spawnEnemyTelegraph(c, tx, tz, 4.3, 0xe11d48);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.12 : 1.0), dt);
+}
+
+function updateGiantSeagull(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  if (c.airborne) {
+    c.gimmickShield = true;
+    c.rig.setAlertState('hookTarget');
+    if (c.attackCd <= 0) {
+      c.attackCd = 2.0;
+      spawnFeatherFan(game, tx, tz, c.effectiveAttack * 0.8, 3, 0xe2e8f0);
+      soundEngine.play('bossWarning');
+    }
+    chaseMove(game, c, nx, nz, c.spec.speed * 0.72 * spdMult, dt);
+    return;
+  }
+  c.rig.setAlertState(null);
+  if (c.bossTimer >= 7.0) {
+    c.bossTimer = 0;
+    c.airborne = true;
+    c.gimmickShield = true;
+    game.emitFloatingText('🕊️ 飛び立った！『👅舌フック』で落とせ！', c.x, 3.5, c.z, '#f472b6', true);
+    game.callbacks.onBanner('🕊️ 大ウミネコが再び空へ！『👅舌フック』で引きずり下ろせ！');
+    return;
+  }
+  if (c.attackCd <= 0) {
+    c.telegraphLeft = 0.78;
+    game.spawnEnemyTelegraph(c, tx, tz, 3.7, 0x38bdf8);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult, dt);
+}
+
+function updateMantisShrimp(game, c, tx, tz, dist, nx, nz, dt, spdMult) {
+  c.bossTimer += dt;
+  const enraged = c.hp <= c.maxHP * 0.5;
+  if (enraged && !c.enragedTriggered) {
+    c.enragedTriggered = true;
+    if (c.rig.bossAuraMesh) c.rig.bossAuraMesh.visible = true;
+    soundEngine.play('bossEnrage');
+    game.callbacks.onBanner('🦐 大シャコ拳王が激昂！『🌑脱皮』の抜け殻に拳を受けさせてブレイクしろ！');
+  }
+  if (!c.armorActive && c.bossTimer >= (enraged ? 5.5 : 6.8)) {
+    c.armorActive = true;
+    c.requiresLv2Tackle = true;
+    c.bossTimer = 0;
+    game.emitFloatingText('🛡 拳の構え再生！抜け殻か真タックル！', c.x, 3.6, c.z, '#5eead4', true);
+  }
+  c.rig.setAlertState(c.armorActive ? 'barrier' : null);
+  const decoy = game.activeDecoy || game.moltHusk;
+  if (c.armorActive && decoy && Math.hypot(c.x - decoy.x, c.z - decoy.z) <= 5.5) {
+    c.armorActive = false;
+    c.bossTimer = 0;
+    setBossBreak(game, c, 3.0, true);
+    soundEngine.play('shatter');
+    game.spawnSlashEffect(4.6, 0x2dd4bf, c.x, c.z);
+    game.emitFloatingText('🦐 抜け殻に拳が刺さってブレイク！', c.x, 3.6, c.z, '#5eead4', true);
+    game.callbacks.onBanner('💥 大シャコ拳王の拳が抜け殻に刺さった！今だ総攻撃！');
+    if (game.detonateMoltHusk) game.detonateMoltHusk();
+    return;
+  }
+  c.novaCd = Math.max(0, (c.novaCd ?? 11.0) - dt);
+  if (c.novaCd <= 0) {
+    c.novaCd = enraged ? 9.5 : 11.5;
+    game.spawnHazard(c.x, c.z, 9.4, 2.0, c.effectiveAttack * 1.25, 0x134e4a, { isDarkNova: true, requiresLv2Stealth: true });
+    soundEngine.play('windGust');
+    game.callbacks.onBanner('🦐 シャコパンチ衝撃波！『🌑真・脱皮ステルス(Lv.2)』以上ですり抜けろ！');
+    return;
+  }
+  if (c.attackCd <= 0) {
+    c.bossAttackCount++;
+    if (c.bossAttackCount % 2 === 1) {
+      c.attackCd = enraged ? 1.85 : 2.35;
+      for (let i = -1; i <= 1; i++) {
+        const ang = Math.atan2(nz, nx) + i * 0.55;
+        game.spawnHazard(c.x + Math.cos(ang) * 4.2, c.z + Math.sin(ang) * 4.2, 2.7, 1.15, c.effectiveAttack * 0.95, 0x14b8a6, { linger: 2.4, slow: true });
+      }
+      soundEngine.play('splash');
+      game.emitFloatingText('🦐 シャコパンチ！', c.x, 3.6, c.z, '#5eead4', false);
+      return;
+    }
+    c.telegraphLeft = enraged ? 0.72 : 0.85;
+    game.spawnEnemyTelegraph(c, tx, tz, 4.3, 0x0d9488);
+    return;
+  }
+  chaseMove(game, c, nx, nz, c.spec.speed * spdMult * (enraged ? 1.14 : 1.0), dt);
 }
 
 // ============================================================

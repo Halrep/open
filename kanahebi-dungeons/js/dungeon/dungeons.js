@@ -1,4 +1,4 @@
-// 全14ダンジョン × 6部屋のデータ統合モジュール（W1 + W2 + W3 + W4⑬⑭）
+// 全16ダンジョン × 6部屋のデータ統合モジュール（W1 + W2 + W3 + W4⑬〜⑯）
 // すべてのダンジョンは最初から自由に入場可能（必要なスペシャル技がなければヒントを表示）
 import { WORLD2_DUNGEONS, WORLD2_DUNGEON_ORDER } from './world2Dungeons.js';
 import { WORLD3_DUNGEONS, WORLD3_DUNGEON_ORDER } from './world3Dungeons.js';

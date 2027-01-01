@@ -16,9 +16,9 @@ import {
   buildWorldGate,
 } from '../voxels.js';
 
-// ワールド4ダンジョン: ⑬⑭はPR2で開通、⑮⑯はPR3まで封印表示のみ
+// ワールド4ダンジョン: ⑬⑭はPR2、⑮⑯はPR3で開通（最終ボス祭壇はPR4まで封印）
 export const WORLD4_DUNGEONS_READY = true;
-export const WORLD4_READY_DUNGEON_IDS = ['hermitFortress', 'coralTideCorridor'];
+export const WORLD4_READY_DUNGEON_IDS = ['hermitFortress', 'coralTideCorridor', 'pearlCavern', 'lighthouseSteps'];
 
 // 潮汐サイクル（引き潮12秒 → 満ち潮12秒 の24秒周期）
 export const TIDE_CYCLE = { lowSeconds: 12, highSeconds: 12 };
@@ -294,7 +294,7 @@ export function buildWorld4Overworld() {
     return { ...s, mesh, crystal: mesh.getObjectByName('shrineCrystal') };
   });
 
-  // 9. ダンジョン入口（⑬⑭開通・⑮⑯はPR3まで封印）
+  // 9. ダンジョン入口（⑬〜⑯開通）
   const sealedEntranceDefs = [
     { dungeonId: 'hermitFortress', name: '⑬ 砂浜のヤドカリ砦', crestId: 'crest_hermit', color: 0xf59e0b, x: -30, z: 30, exitPos: { x: -26, z: 26 }, radius: 2.0, recLv: 50, rotY: Math.PI * 0.25 },
     { dungeonId: 'coralTideCorridor', name: '⑭ サンゴの潮だまり回廊', crestId: 'crest_coral', color: 0xfb7185, x: -30, z: -30, exitPos: { x: -26, z: -26 }, radius: 2.0, recLv: 54, rotY: -Math.PI * 0.25 },
